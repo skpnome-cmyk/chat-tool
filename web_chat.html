@@ -707,7 +707,15 @@
             <button type="button" onclick="closeFriendProfileModal()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">💬</span><span>Message</span></button>
             <button type="button" onclick="appAlert('Notifications muted for this chat.')" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">🔔</span><span>Mute</span></button>
             <button type="button" onclick="closeFriendProfileModal();startCall('voice');" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">📞</span><span>Call</span></button>
-            <button type="button" onclick="closeFriendProfileModal();openHeaderMenu();" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">⋯</span><span>More</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu(event)" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;"><span style="font-size:17px;">⋯</span><span>More</span></button>
+          </div>
+          <div id="fpm-more-menu" style="display:none;position:absolute;right:18px;top:210px;width:210px;background:#1e2c3a;border:1px solid rgba(255,255,255,0.12);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,0.6);z-index:10002;padding:6px 0;text-align:left;font-size:13.5px;">
+            <button type="button" onclick="toggleFpmMoreMenu();appAlert('Auto-Delete timer enabled (24h).');" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>⏱️</span><span>Auto-Delete</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();shareFriendContact();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>↪️</span><span>Share this contact</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();appAlert('Contact info is synced with user profile.');" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>✏️</span><span>Edit contact</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();exportFriendChatHistory();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>📥</span><span>Export chat history</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();closeFriendProfileModal();appAlert('User blocked.');" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>🚫</span><span>Block user</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();deleteFriendContact();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f87171;font-weight:600;cursor:pointer;text-align:left;"><span>🗑️</span><span>Delete contact</span></button>
           </div>
         </div>
         <div style="padding:10px 18px;border-top:1px solid rgba(255,255,255,0.07);border-bottom:1px solid rgba(255,255,255,0.07);font-size:13px;display:flex;justify-content:space-between;align-items:center;">
@@ -3545,8 +3553,25 @@ function openFriendProfileModal() {
   if (m) m.style.display = "flex";
 }
 function closeFriendProfileModal() {
+  const mm = document.getElementById("fpm-more-menu");
+  if (mm) mm.style.display = "none";
   const m = document.getElementById("friend-profile-modal");
   if (m) m.style.display = "none";
+}
+function toggleFpmMoreMenu(e) {
+  if (e) e.stopPropagation();
+  const mm = document.getElementById("fpm-more-menu");
+  if (!mm) return;
+  mm.style.display = mm.style.display === "block" ? "none" : "block";
+}
+function exportFriendChatHistory() {
+  const list = (typeof messages !== "undefined" && Array.isArray(messages)) ? messages : [];
+  const lines = list.map(m => `[${m.created_at || ""}] ${m.sender_id}: ${m.content || m.msg_type || ""}`);
+  const blob = new Blob([lines.join("\n") || "No messages"], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `chat_${(activeTarget && activeTarget.id) || "history"}.txt`;
+  a.click();
 }
 function shareFriendContact() {
   if (!activeTarget) return;
