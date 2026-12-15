@@ -1,0 +1,3985 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#00557f" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/static/asset/app_icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/asset/app_icon_180.png" />
+  <title>Siv Mey Chat</title>
+  <style>
+    :root {
+      --primary: #00557f;
+      --accent: #008dce;
+      --accent-dark: #0072a8;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --online: #22c55e;
+      --danger: #ef4444;
+      --app-h: 100dvh;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    button, a { touch-action: manipulation; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; height: var(--app-h); width: 100%;
+      position: fixed; inset: 0; overscroll-behavior: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Khmer OS Siemreap", sans-serif;
+      background: var(--primary); color: var(--text); overflow: hidden;
+    }
+
+    /* LOGIN SCREEN */
+    #login-screen {
+      display: flex; align-items: center; justify-content: center;
+      height: 100%; overflow-y: auto;
+      padding: calc(20px + var(--sat)) 20px calc(20px + var(--sab));
+      background: linear-gradient(145deg, #003d5c 0%, #00557f 55%, #008dce 100%);
+    }
+    .login-card {
+      width: 100%; max-width: 375px; background: #fff; border-radius: 18px;
+      padding: 26px 24px 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); text-align: center;
+    }
+    .login-card img { width: 72px; height: 72px; border-radius: 50%; margin-bottom: 6px; }
+    .login-card h2 { margin: 0 0 22px; color: #0095db; font-size: 25px; font-weight: 800; letter-spacing: 0.3px; }
+    .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+    .dl-btn-win {
+      display: flex; align-items: center; justify-content: center; width: 100%;
+      padding: 12px 10px; border-radius: 10px; background: #173c73; color: #fff;
+      text-decoration: none; font-size: 18px; font-weight: 900; letter-spacing: 0.8px;
+      margin-bottom: 9px;
+    }
+    .dl-btn-win:active { background: #102a52; }
+    .dl-btn-row { display: flex; gap: 9px; }
+    .dl-btn-ios, .dl-btn-and {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 12px 8px; border-radius: 10px; color: #fff; text-decoration: none;
+      font-size: 18px; font-weight: 900; letter-spacing: 0.6px;
+    }
+    .dl-btn-ios { background: #0d1626; }
+    .dl-btn-ios:active { background: #000000; }
+    .dl-btn-and { background: #1ea34c; }
+    .dl-btn-and:active { background: #15803d; }
+    .contact-admin-foot {
+      margin-top: 12px; font-size: 12.5px; font-weight: 800; color: #0f172a;
+    }
+    .contact-admin-foot a { color: #0f172a; text-decoration: none; }
+    .login-card input {
+      width: 100%; padding: 13px 14px; font-size: 16px; font-weight: 700;
+      text-align: center; letter-spacing: 1px; border: 2px solid #cbd5e1;
+      border-radius: 10px; outline: none; margin-bottom: 12px; color: var(--primary);
+    }
+    .login-card input:focus { border-color: var(--accent); }
+    .login-card button {
+      width: 100%; padding: 13px; border: none; border-radius: 10px;
+      background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .login-card button:active { background: var(--accent-dark); }
+    .pw-wrap { position: relative; margin-bottom: 10px; }
+    .pw-wrap input { margin-bottom: 0; padding-right: 44px; }
+    .pw-eye {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 34px !important; height: 34px; padding: 0 !important; border-radius: 8px !important;
+      background: #f1f5f9 !important; color: var(--primary) !important; font-size: 15px !important;
+    }
+    .login-opts {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 4px 0 14px; font-size: 13px;
+    }
+    .login-opts label { display: inline-flex; align-items: center; gap: 6px; color: #334155; font-weight: 600; cursor: pointer; }
+    .login-opts input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+    .forgot-link {
+      background: transparent !important; color: var(--accent) !important;
+      width: auto !important; padding: 2px 4px !important; font-size: 12.5px !important;
+      text-decoration: underline;
+    }
+    #forgot-modal {
+      display: none; position: fixed; inset: 0; z-index: 1200;
+      background: rgba(15,23,42,0.82); align-items: center; justify-content: center; padding: 18px;
+    }
+    .forgot-card {
+      width: 100%; max-width: 370px; background: #fff; border-radius: 14px;
+      padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+    .forgot-card h3 { margin: 0 0 10px; color: var(--primary); font-size: 18px; }
+    .forgot-card input {
+      width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px;
+      margin-bottom: 8px; font-size: 14px; font-weight: 600;
+    }
+    .forgot-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .forgot-tabs button {
+      flex: 1; padding: 8px; border: 1.5px solid #cbd5e1; border-radius: 8px;
+      background: #f1f5f9; color: #334155; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .forgot-tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .forgot-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .forgot-actions button {
+      flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; color: #fff; background: var(--accent);
+    }
+    .forgot-actions button.cancel { background: #64748b; }
+    #login-error { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 18px; font-weight: 600; }
+
+    /* MAIN APP SHELL */
+    #app-screen {
+      display: none; height: 100%; width: 100%; background: var(--primary);
+      padding-top: var(--sat); padding-left: var(--sal); padding-right: var(--sar);
+    }
+    .app-layout { display: flex; height: 100%; width: 100%; background: var(--bg); }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 320px; min-width: 280px; background: var(--primary); color: #fff;
+      display: flex; flex-direction: column; border-right: 1px solid rgba(255,255,255,0.12);
+    }
+    .my-profile {
+      display: flex; align-items: center; gap: 10px; padding: 12px;
+      background: rgba(0,0,0,0.18); border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .avatar {
+      width: 42px; height: 42px; border-radius: 50%; object-fit: cover;
+      background: #008dce; color: #fff; font-weight: 800; font-size: 16px;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; border: 2px solid rgba(255,255,255,0.45); overflow: hidden;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .avatar-sm { width: 32px; height: 32px; font-size: 12px; border-width: 1.5px; }
+    .avatar-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+    .online-dot {
+      position: absolute; right: 0; bottom: 0; width: 11px; height: 11px;
+      border-radius: 50%; border: 2px solid var(--primary); background: #94a3b8;
+    }
+    .online-dot.on { background: var(--online); }
+
+    .my-info { flex: 1; min-width: 0; }
+    .my-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .my-id { font-size: 11px; color: #bae6fd; font-weight: 600; }
+
+    .sidebar-actions {
+      display: flex; gap: 6px; padding: 8px 10px; flex-wrap: wrap;
+      background: rgba(0,0,0,0.1); border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .s-btn {
+      flex: 1; min-width: 70px; padding: 7px 8px; border: none; border-radius: 7px;
+      background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .s-btn:hover { background: var(--accent-dark); }
+    .s-btn.secondary { background: rgba(255,255,255,0.16); }
+
+    .contact-list {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 6px; padding-bottom: calc(16px + var(--sab));
+    }
+    .contact-item {
+      display: flex; align-items: center; gap: 10px; padding: 10px;
+      border-radius: 10px; cursor: pointer; margin-bottom: 4px;
+      background: rgba(255,255,255,0.06); transition: background 0.15s;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    }
+    .contact-item.pinned {
+      background: rgba(56, 189, 248, 0.16);
+      border-left: 3px solid #38bdf8;
+    }
+    .contact-item:hover { background: rgba(255,255,255,0.14); }
+    .contact-item.active { background: var(--accent); }
+    .c-body { flex: 1; min-width: 0; }
+    .c-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .c-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .c-time { font-size: 11px; color: #cbd5e1; flex-shrink: 0; }
+    .c-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px; }
+    .c-preview { font-size: 12px; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .unread-badge {
+      background: #0284c7; color: #fff; font-size: 11px; font-weight: 800;
+      padding: 1px 7px; border-radius: 999px; flex-shrink: 0;
+    }
+    .unread-badge.muted { background: #64748b; }
+
+    /* CLEAN IN-APP DIALOG MODAL (NO UGLY BROWSER URL HEADER) */
+    #app-dialog-modal {
+      display: none; position: fixed; inset: 0; z-index: 11000;
+      background: rgba(15, 23, 42, 0.58); align-items: center; justify-content: center; padding: 20px;
+    }
+    .app-dlg-card {
+      width: 100%; max-width: 340px; background: #ffffff; border-radius: 12px;
+      padding: 24px 22px 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      color: #0f172a;
+    }
+    .app-dlg-label {
+      font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 12px;
+      line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+    }
+    .app-dlg-input {
+      width: 100%; border: none; border-bottom: 2px solid #94a3b8;
+      padding: 8px 2px; font-size: 16px; font-weight: 600; color: #0f172a;
+      background: transparent; outline: none; margin-bottom: 18px;
+    }
+    .app-dlg-input:focus { border-bottom-color: #008dce; }
+    .app-dlg-actions {
+      display: flex; justify-content: flex-end; gap: 18px; padding-top: 6px;
+    }
+    .app-dlg-btn {
+      border: none; background: transparent; color: #008dce;
+      font-size: 14px; font-weight: 800; padding: 8px 10px;
+      letter-spacing: 0.4px; cursor: pointer; text-transform: uppercase;
+    }
+    .app-dlg-btn:active { opacity: 0.65; }
+
+    /* CHAT LIST ACTION SHEET (MOBILE LONG-PRESS & PC RIGHT-CLICK) */
+    #chat-sheet-modal {
+      display: none; position: fixed; inset: 0; z-index: 1250;
+      background: rgba(15, 23, 42, 0.65); align-items: flex-end; justify-content: center;
+      padding: 12px; padding-bottom: calc(14px + var(--sab));
+    }
+    .chat-sheet-card {
+      width: 100%; max-width: 390px; background: #0f172a; color: #f8fafc;
+      border: 1px solid #38bdf8; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .chat-sheet-hdr {
+      padding: 12px 16px; background: rgba(56,189,248,0.12);
+      border-bottom: 1px solid #1e293b; font-weight: 800; font-size: 14px; color: #7dd3fc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .chat-sheet-btn {
+      display: flex; align-items: center; gap: 10px; width: 100%;
+      padding: 13px 16px; border: none; border-bottom: 1px solid #1e293b;
+      background: transparent; color: #f8fafc; font-size: 14.5px; font-weight: 700;
+      text-align: left; cursor: pointer;
+    }
+    .chat-sheet-btn:active, .chat-sheet-btn:hover { background: rgba(0, 141, 206, 0.25); }
+    .chat-sheet-btn.danger { color: #f87171; }
+    .chat-sheet-btn.cancel {
+      justify-content: center; color: #94a3b8; border-bottom: none;
+      background: rgba(255,255,255,0.04);
+    }
+
+    /* CHAT PANEL */
+    .chat-panel {
+      flex: 1; display: flex; flex-direction: column; min-width: 0; background: #e8eef5;
+    }
+    .chat-header {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      background: #fff; border-bottom: 1px solid #cbd5e1; min-height: 58px;
+    }
+    .back-btn {
+      display: none; border: none; background: #e2e8f0; color: var(--primary);
+      width: 34px; height: 34px; border-radius: 50%; font-size: 18px; font-weight: 800; cursor: pointer;
+    }
+    .ch-info { flex: 1; min-width: 0; }
+    .ch-name { font-weight: 800; font-size: 14.5px; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch-status { font-size: 11.5px; color: var(--muted); }
+    .ch-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      border: none; background: #f1f5f9; color: var(--primary); width: 36px; height: 36px;
+      border-radius: 10px; font-size: 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .icon-btn svg { width: 19px; height: 19px; display: block; flex-shrink: 0; }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn:hover { background: #e2e8f0; }
+
+    /* Vibrant Color Icon Pills (matches Admin / Agent PC UI) */
+    .icon-btn.ic-call { background: #f0fdf4; color: #16a34a; }
+    .icon-btn.ic-call:hover { background: #dcfce7; }
+    .icon-btn.ic-video { background: #f5f3ff; color: #7c3aed; }
+    .icon-btn.ic-video:hover { background: #ede9fe; }
+    .icon-btn.ic-search { background: #eff6ff; color: #2563eb; }
+    .icon-btn.ic-search:hover { background: #dbeafe; }
+    .icon-btn.ic-loc { background: #fef2f2; color: #ef4444; }
+    .icon-btn.ic-loc:hover { background: #fee2e2; }
+    .icon-btn.ic-clear { background: #fff7ed; color: #ea580c; }
+    .icon-btn.ic-clear:hover { background: #ffedd5; }
+    .icon-btn.ic-file { background: #f0fdfa; color: #0d9488; }
+    .icon-btn.ic-file:hover { background: #ccfbf1; }
+    .icon-btn.ic-photo { background: #e0f2fe; color: #0284c7; }
+    .icon-btn.ic-photo:hover { background: #bae6fd; }
+    .icon-btn.ic-emoji { background: #fffbeb; color: #f59e0b; }
+    .icon-btn.ic-emoji:hover { background: #fef3c7; }
+    .icon-btn.ic-mic { background: #fff1f2; color: #e11d48; }
+    .icon-btn.ic-mic:hover { background: #ffe4e6; }
+    .icon-btn.ic-mic.recording { background: #ef4444; color: #ffffff; }
+    .send-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .send-btn svg { width: 18px; height: 18px; display: block; }
+    .send-btn:hover { background: var(--accent-dark); }
+    .send-btn:active { transform: scale(0.94); }
+
+    /* MESSAGES FEED */
+    .messages-area {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 14px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .empty-state {
+      margin: auto; text-align: center; color: var(--muted); font-size: 14px; padding: 24px;
+    }
+    .msg-row {
+      display: flex; align-items: flex-end; gap: 8px; max-width: 84%;
+    }
+    .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
+    .msg-row.other { align-self: flex-start; }
+
+    .bubble {
+      background: #fff; color: var(--text); border-radius: 14px; padding: 8px 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08); position: relative; min-width: 90px;
+      word-break: break-word;
+    }
+    .msg-row.me .bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .msg-row.other .bubble { background: #ffffff; color: #0f172a; border-bottom-left-radius: 4px; }
+    .bubble-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 11px; font-weight: 700; margin-bottom: 3px; opacity: 0.88;
+    }
+    .bubble-menu-btn {
+      border: none; background: transparent; color: inherit; cursor: pointer;
+      font-size: 14px; padding: 0 3px; opacity: 0.7;
+    }
+    .bubble-menu-btn:hover { opacity: 1; }
+    .quote-box {
+      background: rgba(0,0,0,0.14); border-left: 3px solid #7dd3fc;
+      padding: 4px 7px; border-radius: 5px; font-size: 11.5px; margin-bottom: 5px;
+    }
+    .bubble-text { font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+    .bubble-img { max-width: 240px; max-height: 240px; border-radius: 8px; cursor: pointer; display: block; margin-top: 4px; }
+    .bubble-video { max-width: 260px; max-height: 220px; border-radius: 8px; display: block; margin-top: 4px; background: #000; }
+    .album-count-pill {
+      font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+      background: rgba(0,0,0,0.16); color: inherit; margin-left: auto; margin-right: 4px;
+    }
+    .album-grid {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px;
+      width: min(272px, 68vw); margin-top: 4px; border-radius: 8px; overflow: hidden;
+    }
+    .album-tile {
+      position: relative; cursor: pointer; overflow: hidden; border-radius: 6px;
+      background: #0f172a; user-select: none;
+    }
+    .album-tile img, .album-tile video {
+      width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none;
+    }
+    .album-play-badge {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.28);
+    }
+    .album-play-badge span {
+      width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,0.72);
+      border: 2px solid rgba(255,255,255,0.9); color: #fff; font-size: 14px;
+      display: flex; align-items: center; justify-content: center; padding-left: 2px;
+    }
+    .album-vid-tag {
+      position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,0.75);
+      color: #fff; font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+    }
+    .bubble-audio { width: 225px; max-width: 100%; height: 38px; margin-top: 4px; display: block; }
+    .bubble-file {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+      border-radius: 8px; background: rgba(0,0,0,0.1); color: inherit;
+      text-decoration: none; font-weight: 700; font-size: 13px; margin-top: 4px;
+    }
+    .bubble-foot {
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+      margin-top: 4px; font-size: 10.5px; opacity: 0.85;
+    }
+    .seen-badge { font-weight: 800; }
+    .seen-badge.seen { color: #a7f3d0; }
+    .msg-row.other .seen-badge { display: none; }
+
+    /* REPLY & RECORDING BANNERS */
+    #reply-bar {
+      display: none; align-items: center; justify-content: space-between;
+      background: #e0f2fe; border-left: 4px solid var(--accent);
+      padding: 6px 12px; font-size: 12.5px; color: #0369a1; font-weight: 700;
+    }
+    #reply-bar button { border: none; background: transparent; font-size: 16px; cursor: pointer; color: #0369a1; }
+
+    #voice-rec-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      background: #fef2f2; border-top: 2px solid var(--danger);
+      padding: 8px 12px; font-size: 13px; color: #b91c1c; font-weight: 700;
+    }
+    #voice-rec-bar .vr-btns { display: flex; gap: 8px; }
+    #voice-rec-bar button {
+      border: none; border-radius: 7px; padding: 6px 12px; font-weight: 700; cursor: pointer; font-size: 12.5px;
+    }
+    .vr-send { background: #16a34a; color: #fff; }
+    .vr-cancel { background: #64748b; color: #fff; }
+
+    /* COMPOSER */
+    .composer {
+      display: flex; align-items: center; gap: 5px; padding: 8px 8px;
+      background: #fff; border-top: 1px solid #cbd5e1;
+      padding-bottom: calc(10px + var(--sab));
+    }
+    .composer input[type="text"] {
+      flex: 1; min-width: 0; padding: 10px 12px; border: 1.5px solid #cbd5e1;
+      border-radius: 20px; font-size: 16px; outline: none;
+    }
+    .composer input[type="text"]:focus { border-color: var(--accent); }
+    .send-btn {
+      border: none; background: var(--accent); color: #fff; width: 38px; height: 38px;
+      border-radius: 50%; font-size: 17px; cursor: pointer; flex-shrink: 0;
+    }
+    .rec-btn.recording { background: var(--danger); color: #fff; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.12);} }
+
+    /* EMOJI POPUP */
+    #emoji-popup {
+      display: none; position: fixed; bottom: calc(64px + var(--sab)); right: 16px; z-index: 900;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 12px;
+      padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      grid-template-columns: repeat(8, 34px); gap: 4px;
+    }
+    #emoji-popup button {
+      border: none; background: transparent; font-size: 20px; cursor: pointer;
+      width: 34px; height: 34px; border-radius: 6px;
+    }
+    #emoji-popup button:hover { background: #e2e8f0; }
+
+    /* LIGHTBOX & CONTEXT MENU */
+    #lightbox {
+      display: none; position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.92); align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+      padding: calc(16px + var(--sat)) 16px calc(16px + var(--sab));
+    }
+    #lightbox img, #lightbox video { max-width: 95vw; max-height: 78vh; border-radius: 8px; background: #000; }
+    #lightbox .lb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+    #lb-counter { color: #7dd3fc; font-weight: 800; font-size: 13px; padding: 0 6px; }
+    .set-select {
+      width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px;
+      font-size: 13.5px; font-weight: 600; background: #fff; color: #0f172a; margin-bottom: 6px;
+    }
+    #lightbox a, #lightbox button {
+      padding: 8px 16px; border-radius: 8px; border: none; background: var(--accent);
+      color: #fff; font-weight: 700; text-decoration: none; cursor: pointer; font-size: 14px;
+    }
+
+    #ctx-menu {
+      display: none; position: fixed; z-index: 950; background: #0f172a; color: #fff;
+      border: 1px solid var(--accent); border-radius: 8px; padding: 5px; min-width: 170px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    #ctx-menu button {
+      display: block; width: 100%; text-align: left; border: none; background: transparent;
+      color: #f8fafc; padding: 8px 12px; border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    #ctx-menu button:hover { background: var(--accent); }
+
+    /* ATTACHMENT QUEUE PREVIEW BAR & VOICE VOLUME */
+    #attach-bar {
+      display: none; align-items: center; gap: 10px;
+      background: #f0f9ff; border-top: 1px solid #bae6fd; border-left: 4px solid var(--accent);
+      padding: 7px 12px; font-size: 12.5px; color: #0f172a; font-weight: 700;
+    }
+    #attach-thumb {
+      width: 38px; height: 38px; border-radius: 7px; background: #e0f2fe; color: #0284c7;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 18px;
+      overflow: hidden; flex-shrink: 0;
+    }
+    #attach-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #attach-info { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #attach-bar button {
+      border: none; background: #fee2e2; color: #dc2626; width: 28px; height: 28px;
+      border-radius: 50%; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    }
+    /* SINGLE FLOATING AUTO-HIDE MEDIA VOLUME HUD (VOICE & VIDEO) */
+    #media-vol-hud {
+      display: none; position: fixed; left: 50%; bottom: calc(74px + var(--sab));
+      transform: translateX(-50%); z-index: 1240;
+      background: rgba(15, 23, 42, 0.92); color: #f8fafc;
+      border: 1.5px solid #38bdf8; border-radius: 999px;
+      padding: 7px 14px; align-items: center; gap: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+    }
+    #media-vol-hud button {
+      border: none; background: transparent; color: #38bdf8; font-size: 17px; cursor: pointer; padding: 0;
+    }
+    #media-vol-hud input[type="range"] { width: 120px; accent-color: #38bdf8; cursor: pointer; }
+    #media-vol-pct { font-size: 12px; font-weight: 800; min-width: 34px; text-align: right; color: #e2e8f0; }
+
+    /* SETTINGS / PROFILE / THEME / RINGTONE MODAL */
+    #settings-modal {
+      display: none; position: fixed; inset: 0; z-index: 1220;
+      background: rgba(15, 23, 42, 0.78); align-items: center; justify-content: center;
+      padding: calc(14px + var(--sat)) 14px calc(14px + var(--sab));
+    }
+    .settings-card {
+      width: 100%; max-width: 390px; max-height: 86vh; overflow-y: auto;
+      background: #fff; color: #0f172a; border-radius: 16px; padding: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .settings-card h3 { margin: 0 0 10px; color: var(--primary); font-size: 17px; }
+    .set-sec {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .set-sec-title { font-size: 12.5px; font-weight: 800; color: var(--primary); margin-bottom: 7px; }
+    .settings-card input[type="text"], .settings-card input[type="password"] {
+      width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px;
+      margin-bottom: 6px; font-size: 14px; font-weight: 600;
+    }
+    .set-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .set-btn {
+      padding: 7px 11px; border: none; border-radius: 8px; background: var(--accent);
+      color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .set-btn.gray { background: #64748b; }
+    .set-btn.green { background: #16a34a; }
+    .swatch {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #cbd5e1; cursor: pointer; padding: 0;
+    }
+
+    /* SLEEK PURE-BLACK INCOMING CALL SCREEN (MATCHES REFERENCE STYLE) */
+    #incoming-call-modal {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: #000000; color: #ffffff; flex-direction: column;
+      align-items: center; justify-content: space-between;
+      padding: calc(48px + var(--sat)) 28px calc(44px + var(--sab));
+    }
+    .inc-top { text-align: center; }
+    .call-ring-emblem {
+      width: 104px; height: 104px; border-radius: 50%; border: 3px solid #e0f2fe;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 16px; background: #000000; animation: pulse 1.6s infinite;
+    }
+    .call-ring-emblem svg { width: 50px; height: 50px; color: #ffffff; }
+    .inc-top h3 { margin: 0 0 6px; font-size: 24px; color: #ffffff; font-weight: 800; }
+    .inc-top p { margin: 0; color: #94a3b8; font-size: 14px; font-weight: 600; }
+    .inc-btns {
+      display: flex; width: 100%; max-width: 300px; justify-content: space-between; align-items: center;
+    }
+    .round-call-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .round-call-col span { color: #ffffff; font-size: 13px; font-weight: 700; }
+    .round-call-btn {
+      width: 66px; height: 66px; border-radius: 50%; border: none; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 24px; transition: transform 0.12s;
+    }
+    .round-call-btn:active { transform: scale(0.92); }
+    .round-call-btn svg { width: 30px; height: 30px; }
+    .btn-accept { background: #84cc16; }
+    .btn-decline { background: #ef4444; }
+    .btn-ctrl-dark { background: #1e293b; width: 56px; height: 56px; font-size: 20px; }
+    .btn-ctrl-on { background: #0284c7; width: 56px; height: 56px; font-size: 20px; }
+    .btn-ctrl-warn { background: #d97706; width: 56px; height: 56px; font-size: 20px; }
+
+    /* ACTIVE CALL OVERLAY (SLEEK BLACK + SPEAKER BUTTON) */
+    #call-overlay {
+      display: none; position: fixed; inset: 0; z-index: 10000;
+      background: #000000; color: #f8fafc; flex-direction: column;
+      padding: calc(14px + var(--sat)) 14px calc(22px + var(--sab));
+    }
+    .call-top {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 4px 10px; border-bottom: 1px solid #1e293b;
+    }
+    .call-peer { font-size: 16px; font-weight: 800; color: #ffffff; }
+    .call-status { font-size: 13px; color: #94a3b8; font-weight: 700; }
+    .call-stage {
+      flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
+      background: #000000; border-radius: 14px; overflow: hidden; margin: 10px 0;
+    }
+    #call-remote-img {
+      position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; display: none;
+    }
+    #call-voice-placeholder {
+      position: relative; z-index: 2; text-align: center; padding: 20px;
+    }
+    #call-local-video {
+      position: absolute; right: 12px; bottom: 12px; z-index: 25;
+      width: 112px; height: 150px; object-fit: cover;
+      border-radius: 12px; border: 2px solid #38bdf8;
+      background: #0f172a; box-shadow: 0 6px 20px rgba(0,0,0,0.65);
+      display: none; transform: translateZ(0); cursor: pointer;
+    }
+    @media (min-width: 769px) {
+      #call-local-video { width: 160px; height: 120px; }
+    }
+    #call-local-video.pip-lg { width: 185px; height: 245px; }
+    .call-controls {
+      display: flex; gap: 20px; justify-content: center; align-items: flex-start; flex-wrap: wrap; padding-top: 6px;
+    }
+
+    /* MOBILE RESPONSIVE */
+    @media (max-width: 768px) {
+      .sidebar { width: 100%; min-width: 100%; }
+      .chat-panel { display: none; width: 100%; }
+      .app-layout.in-chat .sidebar { display: none; }
+      .app-layout.in-chat .chat-panel { display: flex; }
+      .back-btn { display: inline-flex; align-items: center; justify-content: center; }
+      .msg-row { max-width: 92%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen">
+    <div class="login-card">
+      <img src="/static/asset/app_icon.png" alt="Siv Mey Chat" />
+      <h2>Siv Mey Chat</h2>
+      <input id="login-id-input" type="text" placeholder="🆔 Account ID" autocomplete="username" />
+      <div class="pw-wrap">
+        <input id="login-pw-input" type="password" placeholder="🔑 Password" autocomplete="current-password" />
+        <button type="button" class="pw-eye" onclick="toggleLoginPw()" title="Show/Hide Password">👁</button>
+      </div>
+      <div class="login-opts">
+        <label><input type="checkbox" id="chk-remember" checked /> Remember Account</label>
+        <button type="button" class="forgot-link" onclick="openForgotModal()">Forgot Password?</button>
+      </div>
+      <button id="login-btn" onclick="doLogin()">🔐 Login</button>
+      <div id="login-error"></div>
+      <div style="margin-top:12px;padding-top:14px;border-top:1px solid #e2e8f0;">
+        <a class="dl-btn-win" href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe">WINDOW</a>
+        <div class="dl-btn-row">
+          <a class="dl-btn-ios" href="/download/Tool_Chat.mobileconfig" onclick="showIosProfileTip()">APPLE</a>
+          <a class="dl-btn-and" href="/download/Tool_Chat.apk" download="Tool_Chat.apk">ANDROID</a>
+        </div>
+        <div class="contact-admin-foot">
+          Contact Admin: <a href="tel:099322967">099322967</a> / <a href="tel:098322967">098322967</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORGOT PASSWORD MODAL -->
+  <div id="forgot-modal" onclick="if(event.target===this)closeForgotModal()">
+    <div class="forgot-card">
+      <h3>🔑 Forgot Password</h3>
+      <input id="fp-id" type="text" placeholder="🆔 Account ID របស់អ្នក" />
+      <div class="forgot-tabs">
+        <button type="button" id="fp-tab-admin" class="active" onclick="switchFpMode('admin')">📨 ស្នើសុំ Admin</button>
+        <button type="button" id="fp-tab-pin" onclick="switchFpMode('pin')">🛡️ Recovery PIN</button>
+      </div>
+      <div id="fp-panel-admin">
+        <input id="fp-note" type="text" placeholder="ចំណាំបន្ថែម (ឧ. Telegram / ឈ្មោះ)" />
+      </div>
+      <div id="fp-panel-pin" style="display:none;">
+        <input id="fp-pin" type="text" placeholder="🛡️ បញ្ចូល Recovery PIN" />
+        <input id="fp-newpw" type="password" placeholder="🔑 Password ថ្មី (យ៉ាងតិច 4 តួ)" />
+      </div>
+      <div class="forgot-actions">
+        <button type="button" onclick="submitForgotPassword()">✅ Submit</button>
+        <button type="button" class="cancel" onclick="closeForgotModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CHAT APP -->
+  <div id="app-screen">
+    <!-- PROFILE MODAL -->
+    <div id="profile-modal" onclick="if(event.target===this)closeProfileModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:10000;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:340px;background:#1e293b;color:#f8fafc;border-radius:16px;padding:20px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.5);position:relative;text-align:center;">
+        <button type="button" onclick="closeProfileModal()" style="position:absolute;top:12px;right:12px;background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;line-height:1;">✕</button>
+        <div class="avatar" id="pm-avatar" style="width:76px;height:76px;font-size:28px;margin:6px auto 10px;">U</div>
+        <div id="pm-name" style="font-size:17px;font-weight:800;">User</div>
+        <div style="font-size:12.5px;color:#38bdf8;margin-top:2px;">online</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px;">
+          <button type="button" onclick="uploadProfilePhoto()" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:none;border-radius:12px;background:#283548;color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;">
+            <span style="font-size:20px;">📷</span><span>Set Photo</span>
+          </button>
+          <button type="button" onclick="toggleLanguage()" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:none;border-radius:12px;background:#283548;color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;">
+            <span style="font-size:20px;">🌐</span><span id="pm-lang-label">English</span>
+          </button>
+          <button type="button" onclick="editUsernameOnly()" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:none;border-radius:12px;background:#283548;color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;">
+            <span style="font-size:20px;">✏️</span><span>Edit Info</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FRIEND PROFILE MODAL -->
+    <div id="friend-profile-modal" onclick="if(event.target===this)closeFriendProfileModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:10000;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:360px;max-height:90vh;overflow-y:auto;background:#17212b;color:#f1f5f9;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,0.55);position:relative;">
+        <button type="button" onclick="closeFriendProfileModal()" style="position:absolute;top:12px;right:12px;background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;z-index:2;">✕</button>
+        <div style="padding:22px 18px 14px;text-align:center;">
+          <div class="avatar" id="fpm-avatar" style="width:76px;height:76px;font-size:28px;margin:0 auto 10px;">?</div>
+          <div id="fpm-name" style="font-size:17px;font-weight:800;">Friend</div>
+          <div id="fpm-status" style="font-size:12.5px;color:#38bdf8;margin-top:2px;">online</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px;">
+            <button type="button" onclick="closeFriendProfileModal()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">💬</span><span>Message</span></button>
+            <button type="button" onclick="appAlert('Notifications muted for this chat.')" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">🔔</span><span>Mute</span></button>
+            <button type="button" onclick="closeFriendProfileModal();startCall('voice');" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">📞</span><span>Call</span></button>
+            <button type="button" onclick="closeFriendProfileModal();openHeaderMenu();" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">⋯</span><span>More</span></button>
+          </div>
+        </div>
+        <div style="padding:10px 18px;border-top:1px solid rgba(255,255,255,0.07);border-bottom:1px solid rgba(255,255,255,0.07);font-size:13px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="opacity:0.7;">Mobile / ID</span>
+          <span id="fpm-phone" style="font-weight:700;color:#e2e8f0;">-</span>
+        </div>
+        <div id="fpm-media-stats" style="padding:10px 18px;border-bottom:1px solid rgba(255,255,255,0.07);font-size:13px;display:flex;flex-direction:column;gap:8px;"></div>
+        <div style="padding:8px 0;font-size:13.5px;">
+          <button type="button" onclick="shareFriendContact()" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>↪️</span><span>Share this contact</span></button>
+          <button type="button" onclick="closeFriendProfileModal();appAlert('Contact info is synced with user profile.');" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>✏️</span><span>Edit contact</span></button>
+          <button type="button" onclick="deleteFriendContact()" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>🗑️</span><span>Delete contact</span></button>
+          <button type="button" onclick="closeFriendProfileModal();appAlert('User blocked.');" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f87171;font-weight:600;cursor:pointer;text-align:left;"><span>🚫</span><span>Block user</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE-OUT MENU DRAWER -->
+    <div id="side-menu-backdrop" onclick="closeSideMenu()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9998;"></div>
+    <div id="side-menu-drawer" style="position:fixed;top:0;left:-290px;width:275px;max-width:82vw;height:100%;background:#17212b;color:#f1f5f9;z-index:9999;transition:left 0.22s ease;display:flex;flex-direction:column;box-shadow:4px 0 24px rgba(0,0,0,0.45);">
+      <div style="padding:18px 16px 14px;background:#1e2c3a;border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="avatar" id="menu-avatar" style="width:48px;height:48px;font-size:18px;">U</div>
+          <div style="min-width:0;">
+            <div id="menu-name" style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">User</div>
+            <div id="menu-id" style="font-size:12px;opacity:0.7;">ID: -</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;">
+          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            <span style="opacity:0.75;">Phone Number:</span>
+            <b id="menu-phone" style="margin-left:4px;color:#38bdf8;">Not set</b>
+          </div>
+          <button type="button" onclick="editPhoneNumber()" style="padding:3px 8px;border:none;border-radius:6px;background:rgba(56,189,248,0.2);color:#7dd3fc;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0;">✏️ Add/Edit</button>
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto;padding:8px 0;">
+        <button type="button" onclick="closeSideMenu();createGroup();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+          <span style="font-size:18px;">👥</span><span>New Group</span>
+        </button>
+        <button type="button" onclick="closeSideMenu();openPhoneContacts();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+          <span style="font-size:18px;">👤</span><span>Contacts (Phone / ID)</span>
+        </button>
+        <button type="button" onclick="closeSideMenu();appAlert('Please select a friend from the list to start a call.');" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+          <span style="font-size:18px;">📞</span><span>Calls</span>
+        </button>
+        <button type="button" onclick="closeSideMenu();openSavedMessages();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+          <span style="font-size:18px;">🔖</span><span>Saved Messages</span>
+        </button>
+        <button type="button" onclick="closeSideMenu();editProfile();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+          <span style="font-size:18px;">⚙️</span><span>Settings</span>
+        </button>
+        <div onclick="toggleNightMode()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;">
+          <div style="display:flex;align-items:center;gap:14px;"><span style="font-size:18px;">🌙</span><span>Night Mode</span></div>
+          <span id="night-mode-status" style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.22);color:#7dd3fc;">ON</span>
+        </div>
+      </div>
+    </div>
+    <div class="app-layout" id="app-layout">
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <div class="my-profile">
+          <button type="button" class="icon-btn" onclick="openSideMenu()" title="Menu" style="background:rgba(255,255,255,0.14);color:#fff;flex-shrink:0;margin-right:2px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="avatar" id="my-avatar" onclick="openProfileModal()" title="Profile">U</div>
+          <div class="my-info" onclick="openProfileModal()" style="cursor:pointer;">
+            <div class="my-name" id="my-name">User</div>
+            <div class="my-id" id="my-id">ID: -</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;cursor:pointer;flex-shrink:0;" onclick="doLogout()" title="Log Out">
+            <span style="font-size:13.5px;font-weight:800;color:#ffffff;letter-spacing:0.2px;white-space:nowrap;">Log Out</span>
+            <button type="button" class="icon-btn" style="background:rgba(255,255,255,0.16);color:#fff;pointer-events:none;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="sidebar-actions">
+          <button class="s-btn" id="btn-gen-id" style="display:none;" onclick="adminGenerateId()">🆔 New ID</button>
+          <button class="s-btn" onclick="addFriend()">👤+ Friend</button>
+          <button class="s-btn" onclick="createGroup()">👥+ Group</button>
+          <button class="s-btn secondary" onclick="editProfile()">⚙️ Profile</button>
+          <button class="s-btn secondary" id="btn-notif" onclick="openFriendNotifications()" style="position:relative;">🔔<span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;">0</span></button>
+        </div>
+        <div id="push-banner" style="display:none;margin:0 10px 8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.18);border:1px solid rgba(125,211,252,0.45);font-size:12px;color:#e0f2fe;">
+          <div id="push-banner-txt" style="margin-bottom:6px;font-weight:700;">🔔 បើក Notification ដើម្បីទទួលដំណឹងពេលបិទ App / Lock Screen</div>
+          <button type="button" id="btn-push-banner" onclick="enablePushNotifications()" style="width:100%;padding:7px 10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">🔔 Enable Notifications</button>
+        </div>
+        <div id="friend-requests-box" style="display:none;margin:0 10px 8px;padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.45);font-size:12px;color:#ecfdf5;"></div>
+        <div class="contact-list" id="contact-list"></div>
+      </aside>
+
+      <!-- CHAT PANEL -->
+      <main class="chat-panel">
+        <header class="chat-header">
+          <button class="back-btn" onclick="backToList()">←</button>
+          <div class="avatar-wrap" onclick="openFriendProfileModal()" style="cursor:pointer;">
+            <div class="avatar avatar-sm" id="ch-avatar">?</div>
+            <span class="online-dot" id="ch-dot"></span>
+          </div>
+          <div class="ch-info" onclick="openFriendProfileModal()" style="cursor:pointer;">
+            <div class="ch-name" id="ch-name">ជ្រើសរើសអ្នកជជែក...</div>
+            <div class="ch-status" id="ch-status">Select a chat to start</div>
+          </div>
+          <div class="ch-actions">
+            <button class="icon-btn ic-call" onclick="startCall('voice')" title="Voice Call">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
+            </button>
+            <button class="icon-btn ic-video" onclick="startCall('video')" title="Video Call">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+            </button>
+            <button class="icon-btn ic-loc" onclick="shareLocation()" title="Share Location">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+            </button>
+            <button class="icon-btn" style="background:#f1f5f9;color:#00557f;" onclick="openHeaderMenu()" title="Menu">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="messages-area" id="messages-area">
+          <div class="empty-state">💬 ជ្រើសរើសអ្នកជជែក ឬ Group នៅខាងឆ្វេងដើម្បីចាប់ផ្តើម!</div>
+        </div>
+
+        <div id="reply-bar">
+          <span id="reply-text"></span>
+          <button onclick="cancelReply()">✕</button>
+        </div>
+
+        <div id="voice-rec-bar">
+          <span id="voice-rec-timer">🔴 កំពុងថតសំឡេង 00:00...</span>
+          <div class="vr-btns">
+            <button class="vr-send" onclick="stopAndSendVoice()">✅ ផ្ញើ (Send)</button>
+            <button class="vr-cancel" onclick="cancelVoiceRec()">✕ បោះបង់</button>
+          </div>
+        </div>
+
+        <div id="attach-bar">
+          <div id="attach-thumb">📎</div>
+          <div id="attach-info">Ready to send</div>
+          <button onclick="clearPendingFiles()" title="Cancel">✕</button>
+        </div>
+
+        <div class="composer">
+          <input type="file" id="file-picker" multiple style="display:none;" onchange="handleFileChosen(this)" />
+          <input type="file" id="media-picker" accept="image/*,video/*" multiple style="display:none;" onchange="handleFileChosen(this)" />
+          <input type="file" id="avatar-picker" accept="image/*" style="display:none;" onchange="handleAvatarChosen(this)" />
+          <input type="file" id="wallpaper-picker" accept="image/*" style="display:none;" onchange="handleWallpaperChosen(this)" />
+          <input type="file" id="ringtone-picker" accept="audio/*,.m4r,.m4a" style="display:none;" onchange="handleRingtoneChosen(this)" />
+          <input type="file" id="msg-sound-picker" accept="audio/*,.m4r,.m4a" style="display:none;" onchange="handleMsgSoundChosen(this)" />
+          <button class="icon-btn ic-file" onclick="document.getElementById('file-picker').click()" title="Attach File">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <button class="icon-btn ic-photo" onclick="document.getElementById('media-picker').click()" title="Photo / Video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" ry="3"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><polyline points="21 15 16 10 5 21"/></svg>
+          </button>
+          <input id="msg-input" type="text" placeholder="Write a message..." onkeydown="if(event.key==='Enter')sendText()" />
+          <button class="icon-btn ic-emoji" onclick="toggleEmoji()" title="Emoji">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9" stroke-width="3"/><line x1="15" y1="9" x2="15.01" y2="9" stroke-width="3"/></svg>
+          </button>
+          <button class="icon-btn ic-mic rec-btn" id="voice-btn" onclick="toggleVoiceRecord()" title="Voice Message">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/></svg>
+          </button>
+          <button class="send-btn" onclick="sendText()" title="Send">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+          </button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- EMOJI PICKER -->
+  <div id="emoji-popup"></div>
+
+  <!-- IMAGE & VIDEO ALBUM LIGHTBOX -->
+  <div id="lightbox" onclick="if(event.target===this)closeLightbox()">
+    <img id="lb-img" src="" alt="Preview" style="display:none;" />
+    <video id="lb-video" controls playsinline style="display:none;"></video>
+    <div class="lb-bar">
+      <button id="lb-prev" onclick="stepLightbox(-1)" style="display:none;background:#1e293b;">◀ Prev</button>
+      <span id="lb-counter" style="display:none;"></span>
+      <button id="lb-next" onclick="stepLightbox(1)" style="display:none;background:#1e293b;">Next ▶</button>
+      <a id="lb-download" href="#" download>💾 Download</a>
+      <button onclick="closeLightbox()">✕ Close</button>
+    </div>
+  </div>
+
+  <!-- CLEAN IN-APP DIALOG MODAL (REPLACES UGLY BROWSER ALERT/PROMPT/CONFIRM) -->
+  <div id="app-dialog-modal" onclick="if(event.target===this)_resolveAppDialog(false)">
+    <div class="app-dlg-card">
+      <div class="app-dlg-label" id="app-dlg-label"></div>
+      <input class="app-dlg-input" id="app-dlg-input" type="text" style="display:none;" onkeydown="if(event.key==='Enter')_resolveAppDialog(true)" />
+      <div class="app-dlg-actions">
+        <button type="button" class="app-dlg-btn" id="app-dlg-cancel" onclick="_resolveAppDialog(false)">CANCEL</button>
+        <button type="button" class="app-dlg-btn" id="app-dlg-ok" onclick="_resolveAppDialog(true)">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MESSAGE CONTEXT MENU -->
+  <div id="ctx-menu"></div>
+
+  <!-- CHAT LIST ACTION SHEET (LONG-PRESS PHONE / RIGHT-CLICK PC) -->
+  <div id="chat-sheet-modal" onclick="if(event.target===this)closeChatSheet()">
+    <div class="chat-sheet-card" id="chat-sheet-card"></div>
+  </div>
+
+  <!-- PROFILE / THEME / WALLPAPER / RINGTONE SETTINGS MODAL -->
+  <div id="settings-modal" onclick="if(event.target===this)closeSettingsModal()">
+    <div class="settings-card">
+      <h3>⚙️ Profile, Theme & Ringtone</h3>
+      <div class="set-sec">
+        <div class="set-sec-title">👤 Account Profile</div>
+        <input id="set-username" type="text" placeholder="Display Name" />
+        <button type="button" class="set-btn" onclick="document.getElementById('avatar-picker').click()">📷 Change Avatar Photo</button>
+      </div>
+      <div class="set-sec">
+        <div class="set-sec-title">🎨 Chat Background Color & Wallpaper</div>
+        <div class="set-row" style="margin-bottom:8px;">
+          <input id="set-bg-color" type="color" value="#e8eef5" onchange="previewChatBgColor(this.value)" style="width:36px;height:28px;border:none;background:none;cursor:pointer;" />
+          <button type="button" class="swatch" style="background:#e8eef5;" onclick="previewChatBgColor('#e8eef5')"></button>
+          <button type="button" class="swatch" style="background:#dcfce7;" onclick="previewChatBgColor('#dcfce7')"></button>
+          <button type="button" class="swatch" style="background:#fef9c3;" onclick="previewChatBgColor('#fef9c3')"></button>
+          <button type="button" class="swatch" style="background:#fce7f3;" onclick="previewChatBgColor('#fce7f3')"></button>
+          <button type="button" class="swatch" style="background:#0f172a;" onclick="previewChatBgColor('#0f172a')"></button>
+        </div>
+        <div class="set-row">
+          <button type="button" class="set-btn" onclick="document.getElementById('wallpaper-picker').click()">🖼️ Upload Wallpaper</button>
+          <button type="button" class="set-btn gray" onclick="resetChatBackground()">🔄 Reset</button>
+        </div>
+      </div>
+      <div class="set-sec">
+        <div class="set-sec-title">💬 Message Sound (≤ 0:00:02 — សំឡេងពេលគេឆាតមក)</div>
+        <select id="set-msg-sound-sel" class="set-select" onchange="onMsgSoundSelect(this.value)"></select>
+        <div class="set-row">
+          <button type="button" class="set-btn green" onclick="testMsgSound()">▶ Test</button>
+          <button type="button" class="set-btn" onclick="document.getElementById('msg-sound-picker').click()">📂 Upload</button>
+          <button type="button" class="set-btn gray" onclick="resetMsgSound()">🔄 Default</button>
+        </div>
+      </div>
+      <div class="set-sec">
+        <div class="set-sec-title">🔔 Call & Video Call Ringtone (≥ 0:00:02 — សំឡេងរោទិ៍ Call)</div>
+        <select id="set-call-ring-sel" class="set-select" onchange="onCallRingSelect(this.value)"></select>
+        <div class="set-row">
+          <button type="button" class="set-btn green" id="btn-test-ring" onclick="toggleTestRingtone()">▶ Test</button>
+          <button type="button" class="set-btn" onclick="document.getElementById('ringtone-picker').click()">📂 Upload</button>
+          <button type="button" class="set-btn gray" onclick="resetCustomRingtone()">🔄 Default</button>
+        </div>
+        <div id="set-ring-name" style="font-size:11.5px;color:#64748b;margin-top:5px;">Default ringtone</div>
+      </div>
+      <div class="set-sec">
+        <div class="set-sec-title">📲 Offline Push Notifications (Lock Screen)</div>
+        <div id="set-push-status" style="font-size:12px;color:#475569;margin-bottom:6px;font-weight:700;">Checking status...</div>
+        <div class="set-row">
+          <button type="button" class="set-btn" id="btn-set-push" onclick="enablePushNotifications()">🔔 Enable Push</button>
+          <button type="button" class="set-btn green" onclick="sendTestPush()">🧪 Test Push</button>
+          <button type="button" class="set-btn gray" onclick="disablePushNotifications()">🔕 Off</button>
+        </div>
+      </div>
+      <div class="set-sec">
+        <div class="set-sec-title">📲 Install App (Windows • Apple • Android)</div>
+        <div class="set-row" style="margin-bottom:6px;">
+          <a href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe" class="set-btn" style="background:#173c73;text-decoration:none;">💻 WINDOW</a>
+          <a href="/download/Tool_Chat.mobileconfig" onclick="showIosProfileTip()" class="set-btn" style="background:#0d1626;text-decoration:none;">🍎 APPLE</a>
+          <a href="/download/Tool_Chat.apk" download="Tool_Chat.apk" class="set-btn green" style="text-decoration:none;">🤖 ANDROID</a>
+        </div>
+        <div style="font-size:11px;color:#64748b;line-height:1.45;">
+          🍎 <b>iPhone:</b> ចុច Download → Allow → <b>Settings → Profile Downloaded → Install</b> <i>(បើចង់បាន Lock-Screen Notification សូមប្រើ Share → Add to Home Screen)</i><br>
+          🤖 <b>Android:</b> ចុច Download <b>Tool_Chat.apk</b> → បើកដំឡើងផ្ទាល់បានភ្លាម!
+        </div>
+      </div>
+      <div class="set-sec">
+        <div class="set-sec-title">🔑 Change Password / Recovery PIN (Optional)</div>
+        <input id="set-old-pw" type="password" placeholder="Old Password (if changing)" />
+        <input id="set-new-pw" type="password" placeholder="New Password (min 4 chars)" />
+        <input id="set-rec-pin" type="text" placeholder="Recovery PIN (for Forgot Password)" />
+      </div>
+      <div class="forgot-actions">
+        <button type="button" onclick="saveSettingsModal()">✅ Save</button>
+        <button type="button" class="cancel" onclick="closeSettingsModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <audio id="ringtone-audio" loop preload="auto" style="display:none;"></audio>
+  <audio id="msg-sound-audio" preload="auto" style="display:none;"></audio>
+
+  <!-- SINGLE FLOATING AUTO-HIDE VOLUME HUD (FOR VOICE & VIDEO) -->
+  <div id="media-vol-hud" onmouseenter="pauseMediaVolHide()" onmouseleave="restartMediaVolHide()" ontouchstart="pauseMediaVolHide()">
+    <button id="media-vol-btn" onclick="toggleMediaVolMute()" title="Mute / Unmute">🔊</button>
+    <input id="media-vol-slider" type="range" min="0" max="100" value="90" oninput="onMediaVolInput(this.value)" onchange="restartMediaVolHide()" />
+    <span id="media-vol-pct">90%</span>
+  </div>
+
+  <!-- SLEEK PURE-BLACK INCOMING CALL SCREEN -->
+  <div id="incoming-call-modal">
+    <div class="inc-top">
+      <div class="call-ring-emblem">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
+      </div>
+      <h3 id="inc-from">Caller</h3>
+      <p id="inc-title">Incoming Voice Call</p>
+    </div>
+    <div class="inc-btns">
+      <div class="round-call-col">
+        <button class="round-call-btn btn-decline" onclick="declineIncomingCall()" title="Decline">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(135deg);"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
+        </button>
+        <span>Decline</span>
+      </div>
+      <div class="round-call-col">
+        <button class="round-call-btn btn-accept" onclick="acceptIncomingCall()" title="Accept">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
+        </button>
+        <span>Accept</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVE VOICE/VIDEO CALL OVERLAY (SLEEK BLACK + SPEAKER) -->
+  <div id="call-overlay">
+    <div class="call-top">
+      <div class="call-peer" id="call-peer-label">Calling...</div>
+      <div class="call-status" id="call-status-label">00:00</div>
+    </div>
+    <div class="call-stage">
+      <img id="call-remote-img" alt="Remote Video" />
+      <div id="call-voice-placeholder">
+        <div class="call-ring-emblem" style="margin:0 auto 14px;">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
+        </div>
+        <div style="font-size:20px;font-weight:800;color:#ffffff;" id="call-stage-name">-</div>
+        <div style="font-size:13.5px;color:#94a3b8;margin-top:6px;font-weight:600;" id="call-stage-sub">Calling...</div>
+      </div>
+      <video id="call-local-video" autoplay muted playsinline webkit-playsinline onclick="this.classList.toggle('pip-lg')"></video>
+      <canvas id="call-capture-canvas" width="320" height="240" style="display:none;"></canvas>
+    </div>
+    <div class="call-controls">
+      <div class="round-call-col">
+        <button class="round-call-btn btn-ctrl-on" id="btn-call-speaker" onclick="toggleCallSpeaker()">🔊</button>
+        <span id="lbl-call-speaker">Speaker</span>
+      </div>
+      <div class="round-call-col">
+        <button class="round-call-btn btn-ctrl-dark" id="btn-call-mute" onclick="toggleCallMute()">🎙️</button>
+        <span id="lbl-call-mute">Mute</span>
+      </div>
+      <div class="round-call-col" id="wrap-call-cam">
+        <button class="round-call-btn btn-ctrl-dark" id="btn-call-cam" onclick="toggleCallCam()">📹</button>
+        <span id="lbl-call-cam">Cam Off</span>
+      </div>
+      <div class="round-call-col" id="wrap-call-flip">
+        <button class="round-call-btn btn-ctrl-dark" id="btn-call-flip" onclick="flipCallCam()">🔄</button>
+        <span>Flip</span>
+      </div>
+      <div class="round-call-col">
+        <button class="round-call-btn btn-decline" style="width:56px;height:56px;" onclick="endActiveCall(true)">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:26px;height:26px;transform:rotate(135deg);"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
+        </button>
+        <span style="color:#fca5a5;">End</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+if (location.protocol === "http:" && !/^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname)) {
+  location.replace("https://" + location.host + location.pathname + location.search);
+}
+const EMOJIS = ["😀","😃","😄","😁","😂","🤣","😊","😍","🥰","😘","😎","🤩","🤔","😮","😢","😭","😡","😱","👍","👎","👌","🙏","👏","🤝","❤️","💔","🔥","⭐","✨","🎉","✅","❌","📌","📍","📞","💬","📷","📎","🎬","🎤"];
+
+let currentUser = null;
+let ws = null;
+let contacts = [];
+let activeTarget = null;
+let messages = [];
+let replyTo = null;
+
+// Voice Message PCM (.wav) Recorder state (works on iPhone Safari, Android Chrome, Desktop!)
+let recCtx = null, recStream = null, recSource = null, recNode = null;
+let recPcmChunks = [], recStartTs = 0, recTimerInt = null, isRecordingVoice = false;
+
+// Active Voice / Video Call state (compatible with PC PyQt6 & Web!)
+let pendingIncomingCall = null;
+let activeCall = null; // { room_id, peer_id, peer_name, call_type, is_caller, connected, muted, camOn, facingMode }
+let callWs = null, callAudioCtx = null, callMicStream = null, callMicNode = null;
+let callCamStream = null, callCamInt = null, callClockInt = null, callStartTs = 0;
+let callNextPlayTime = 0, lastRemoteObjUrl = null;
+
+// Populate emoji grid
+(function initEmoji() {
+  const box = document.getElementById("emoji-popup");
+  EMOJIS.forEach(e => {
+    const b = document.createElement("button");
+    b.textContent = e;
+    b.onclick = () => {
+      const inp = document.getElementById("msg-input");
+      inp.value += e;
+      inp.focus();
+      box.style.display = "none";
+    };
+    box.appendChild(b);
+  });
+})();
+
+document.addEventListener("click", (e) => {
+  const ctx = document.getElementById("ctx-menu");
+  if (!ctx.contains(e.target) && !e.target.classList.contains("bubble-menu-btn")) ctx.style.display = "none";
+  const em = document.getElementById("emoji-popup");
+  if (!em.contains(e.target) && e.target.title !== "Emoji") em.style.display = "none";
+});
+
+let fpMode = "admin";
+const savedRemember = localStorage.getItem("tool_chat_remember") === "1";
+const savedId = localStorage.getItem("tool_chat_uid") || "";
+const savedToken = localStorage.getItem("tool_chat_token") || "";
+if (savedId) document.getElementById("login-id-input").value = savedId;
+document.getElementById("chk-remember").checked = savedRemember || !savedId;
+
+document.getElementById("login-id-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("login-pw-input").focus();
+});
+document.getElementById("login-pw-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") doLogin();
+});
+
+function toggleLoginPw() {
+  const inp = document.getElementById("login-pw-input");
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+function openForgotModal() {
+  document.getElementById("fp-id").value = document.getElementById("login-id-input").value.trim().toUpperCase();
+  document.getElementById("forgot-modal").style.display = "flex";
+}
+function closeForgotModal() { document.getElementById("forgot-modal").style.display = "none"; }
+function switchFpMode(mode) {
+  fpMode = mode;
+  document.getElementById("fp-tab-admin").classList.toggle("active", mode === "admin");
+  document.getElementById("fp-tab-pin").classList.toggle("active", mode === "pin");
+  document.getElementById("fp-panel-admin").style.display = mode === "admin" ? "block" : "none";
+  document.getElementById("fp-panel-pin").style.display = mode === "pin" ? "block" : "none";
+}
+
+async function submitForgotPassword() {
+  const uid = document.getElementById("fp-id").value.trim().toUpperCase();
+  if (!uid) { alert("សូមបញ្ចូល Account ID!"); return; }
+  const payload = fpMode === "pin"
+    ? { user_id: uid, recovery_code: document.getElementById("fp-pin").value.trim(), new_password: document.getElementById("fp-newpw").value.trim() }
+    : { user_id: uid, note: document.getElementById("fp-note").value.trim() };
+  try {
+    const res = await fetch("/api/forgot_password", {
+      method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) { alert(data.message || "Success!"); closeForgotModal(); }
+    else alert(data.detail || "Failed!");
+  } catch (e) {
+    alert("Connection error!");
+  }
+}
+
+// Auto-login if Remember Account session token is saved
+if (savedRemember && savedId && savedToken) {
+  (async function autoLogin() {
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ user_id: savedId, token: savedToken, remember: true })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        currentUser = data.user;
+        if (data.token) localStorage.setItem("tool_chat_token", data.token);
+        enterApp();
+      } else {
+        localStorage.removeItem("tool_chat_token");
+      }
+    } catch(e){}
+  })();
+}
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function fmtSec(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60), r = s % 60;
+  return `${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}`;
+}
+
+function renderAvatarHtml(name, avatarUrl, small=false) {
+  const cls = small ? "avatar avatar-sm" : "avatar";
+  if (avatarUrl) return `<div class="${cls}"><img src="${esc(avatarUrl)}" onerror="this.remove();" /></div>`;
+  const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
+  return `<div class="${cls}">${esc(initial)}</div>`;
+}
+
+// Downsample Float32Array from srcRate to 16000Hz Int16Array
+function downsampleToInt16(floatBuf, srcRate, dstRate = 16000) {
+  if (srcRate === dstRate) {
+    const out = new Int16Array(floatBuf.length);
+    for (let i = 0; i < floatBuf.length; i++) {
+      const s = Math.max(-1, Math.min(1, floatBuf[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return out;
+  }
+  const ratio = srcRate / dstRate;
+  const newLen = Math.max(1, Math.round(floatBuf.length / ratio));
+  const out = new Int16Array(newLen);
+  for (let i = 0; i < newLen; i++) {
+    const idx = Math.min(floatBuf.length - 1, Math.floor(i * ratio));
+    const s = Math.max(-1, Math.min(1, floatBuf[idx]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+  return out;
+}
+
+// Encode Int16Array chunks (16kHz Mono) into standard RIFF WAV Blob (playable on iPhone, Android & Windows!)
+function encodeWavBlob(int16Chunks, sampleRate = 16000) {
+  let totalSamples = 0;
+  int16Chunks.forEach(c => totalSamples += c.length);
+  const dataBytes = totalSamples * 2;
+  const buf = new ArrayBuffer(44 + dataBytes);
+  const v = new DataView(buf);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, "RIFF");
+  v.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // Mono
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  writeStr(36, "data");
+  v.setUint32(40, dataBytes, true);
+  let offset = 44;
+  for (const ch of int16Chunks) {
+    for (let i = 0; i < ch.length; i++, offset += 2) {
+      v.setInt16(offset, ch[i], true);
+    }
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+// =============================================================================
+// AUTH & WEBSOCKET
+// =============================================================================
+let _appDlgResolve = null;
+let _appDlgMode = "alert";
+
+function _resolveAppDialog(ok) {
+  const modal = document.getElementById("app-dialog-modal");
+  const inp = document.getElementById("app-dlg-input");
+  if (modal) modal.style.display = "none";
+  const fn = _appDlgResolve;
+  _appDlgResolve = null;
+  if (!fn) return;
+  if (_appDlgMode === "prompt") fn(ok ? inp.value : null);
+  else if (_appDlgMode === "confirm") fn(!!ok);
+  else fn(true);
+}
+
+function appAlert(msg) {
+  return new Promise((resolve) => {
+    _appDlgMode = "alert";
+    _appDlgResolve = resolve;
+    document.getElementById("app-dlg-label").textContent = String(msg || "");
+    document.getElementById("app-dlg-input").style.display = "none";
+    document.getElementById("app-dlg-cancel").style.display = "none";
+    document.getElementById("app-dlg-ok").textContent = "OK";
+    document.getElementById("app-dialog-modal").style.display = "flex";
+  });
+}
+
+function appConfirm(msg) {
+  return new Promise((resolve) => {
+    _appDlgMode = "confirm";
+    _appDlgResolve = resolve;
+    document.getElementById("app-dlg-label").textContent = String(msg || "");
+    document.getElementById("app-dlg-input").style.display = "none";
+    document.getElementById("app-dlg-cancel").style.display = "inline-block";
+    document.getElementById("app-dlg-ok").textContent = "OK";
+    document.getElementById("app-dialog-modal").style.display = "flex";
+  });
+}
+
+function appPrompt(label, defaultVal = "", placeholder = "") {
+  return new Promise((resolve) => {
+    _appDlgMode = "prompt";
+    _appDlgResolve = resolve;
+    document.getElementById("app-dlg-label").textContent = String(label || "");
+    const inp = document.getElementById("app-dlg-input");
+    inp.value = defaultVal || "";
+    inp.placeholder = placeholder || "";
+    inp.style.display = "block";
+    document.getElementById("app-dlg-cancel").style.display = "inline-block";
+    document.getElementById("app-dlg-ok").textContent = "OK";
+    document.getElementById("app-dialog-modal").style.display = "flex";
+    setTimeout(() => { try { inp.focus(); inp.select(); } catch(_){} }, 60);
+  });
+}
+
+function showIosProfileTip() {
+  setTimeout(() => {
+    appAlert(
+      "🍎 របៀបដំឡើង iPhone Profile (.mobileconfig):\n\n" +
+      "1. ចុច 'Allow' លើផ្ទាំងដែលលោតឡើង\n" +
+      "2. បើក Settings លើ iPhone → ចុច 'Profile Downloaded' (ឬ General → VPN & Device Management)\n" +
+      "3. ចុច 'Install' → បញ្ចូល Passcode → Install → Done!\n\n" +
+      "💡 ចំណាំ: បើចង់បាន Offline Push Notification លើ Lock Screen iPhone សូមប្រើវិធី Share (⬆️) → Add to Home Screen វិញ!"
+    );
+  }, 900);
+}
+
+async function doLogin() {
+  const uid = document.getElementById("login-id-input").value.trim().toUpperCase();
+  const pw = document.getElementById("login-pw-input").value.trim();
+  const remember = document.getElementById("chk-remember").checked;
+  const errEl = document.getElementById("login-error");
+  errEl.textContent = "";
+  if (!uid) { errEl.textContent = "សូមបញ្ចូល Account ID!"; return; }
+  if (!pw) { errEl.textContent = "សូមបញ្ចូល Password!"; return; }
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: uid, password: pw, remember })
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.detail || "Login failed"; return; }
+    currentUser = data.user;
+    if (remember) {
+      localStorage.setItem("tool_chat_remember", "1");
+      localStorage.setItem("tool_chat_uid", currentUser.user_id);
+      if (data.token) localStorage.setItem("tool_chat_token", data.token);
+    } else {
+      localStorage.removeItem("tool_chat_remember");
+      localStorage.removeItem("tool_chat_uid");
+      localStorage.removeItem("tool_chat_token");
+    }
+    document.getElementById("login-pw-input").value = "";
+    enterApp();
+  } catch (e) {
+    errEl.textContent = "មិនអាចភ្ជាប់ទៅ Server បានទេ!";
+  }
+}
+
+async function doLogout() {
+  endActiveCall(false);
+  cancelVoiceRec();
+  if (window.AndroidBridge && AndroidBridge.clearUser) {
+    try { AndroidBridge.clearUser(); } catch(_){}
+  }
+  await disablePushNotifications(true);
+  localStorage.removeItem("tool_chat_token");
+  if (ws) { try { ws.close(); } catch(e){} ws = null; }
+  currentUser = null;
+  activeTarget = null;
+  document.getElementById("app-screen").style.display = "none";
+  document.getElementById("login-screen").style.display = "flex";
+}
+
+function enterApp() {
+  document.getElementById("login-screen").style.display = "none";
+  document.getElementById("app-screen").style.display = "block";
+  updateMyProfileUI();
+  document.getElementById("btn-gen-id").style.display = currentUser.user_id === "ADMIN" ? "inline-block" : "none";
+  if (window.AndroidBridge && AndroidBridge.setUser) {
+    try { AndroidBridge.setUser(currentUser.user_id); } catch(_){}
+  }
+  connectWS();
+  refreshContacts().then(() => handlePendingDeepLink());
+  initWebPushUI();
+  checkPendingIncomingCall();
+}
+
+// Re-sync live pending calls & WebSocket whenever user unlocks phone or switches back to app
+function onAppResumeSync() {
+  if (!currentUser) return;
+  if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+    connectWS();
+  } else if (ws.readyState === WebSocket.OPEN) {
+    try { ws.send(JSON.stringify({ action: "ping" })); } catch(_){}
+  }
+  checkPendingIncomingCall();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") onAppResumeSync();
+});
+window.addEventListener("focus", () => onAppResumeSync());
+
+// =============================================================================
+// WEB PUSH NOTIFICATIONS (OFFLINE / LOCK-SCREEN CHAT & INCOMING CALLS!)
+// =============================================================================
+let _swReg = null;
+let _pendingOpenChat = new URLSearchParams(location.search).get("open_chat") || "";
+
+function _isIosDevice() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function _isStandalonePwa() {
+  return window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+}
+function _urlB64ToUint8(b64String) {
+  const pad = "=".repeat((4 - (b64String.length % 4)) % 4);
+  const b64 = (b64String + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function _arrBufToB64u(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function ensureServiceWorker() {
+  if (!("serviceWorker" in navigator)) return null;
+  if (_swReg) {
+    try { _swReg.update(); } catch(_){}
+    return _swReg;
+  }
+  try {
+    _swReg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    try { await _swReg.update(); } catch(_){}
+    await navigator.serviceWorker.ready;
+    return _swReg;
+  } catch (e) {
+    return null;
+  }
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (evt) => {
+    const msg = evt.data || {};
+    if (msg.type === "call_cancelled_push") {
+      const rid = (msg.data && msg.data.room_id) || "";
+      if (!rid || (pendingIncomingCall && pendingIncomingCall.room_id === rid)) {
+        dismissIncomingCallModal();
+      }
+      return;
+    }
+    if (msg.type === "incoming_call_push") {
+      checkPendingIncomingCall();
+      return;
+    }
+    if (msg.type === "push_click" && msg.data) {
+      const d = msg.data;
+      if (d.is_call || d.room_id) {
+        checkPendingIncomingCall();
+        return;
+      }
+      if (d.target_type && d.target_id) {
+        const found = contacts.find(c => c.type === d.target_type && c.id === d.target_id);
+        if (found) openChat(found);
+      } else if (d.sender_id) {
+        const found = contacts.find(c => c.type === "user" && c.id === d.sender_id);
+        if (found) openChat(found);
+      }
+    }
+  });
+}
+
+function handlePendingDeepLink() {
+  if (!_pendingOpenChat || !contacts.length) return;
+  const parts = _pendingOpenChat.split(":");
+  if (parts.length === 2) {
+    const found = contacts.find(c => c.type === parts[0] && c.id === parts[1]);
+    if (found) {
+      _pendingOpenChat = "";
+      openChat(found);
+    }
+  }
+}
+
+async function initWebPushUI() {
+  const banner = document.getElementById("push-banner");
+  const bTxt = document.getElementById("push-banner-txt");
+  const bBtn = document.getElementById("btn-push-banner");
+  const stEl = document.getElementById("set-push-status");
+
+  // Running inside Native Android APK (Tool_Chat.apk) -> uses built-in ChatNotifyService!
+  if (window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp()) {
+    if (banner) banner.style.display = "none";
+    if (stEl) stEl.textContent = "✅ Android Native Notifications: ON (ដំណើរការពេលបិទ App / Lock Screen)";
+    return;
+  }
+
+  if (!window.isSecureContext) {
+    if (banner) banner.style.display = "none";
+    if (stEl) stEl.textContent = "⚠️ ត្រូវបើកតាម HTTPS (https://chat.bongpechchat.site) ទើបប្រើ Push បាន!";
+    return;
+  }
+
+  // On iPhone Safari tab (not yet added to Home Screen), guide user clearly!
+  if (_isIosDevice() && !_isStandalonePwa()) {
+    if (banner) {
+      banner.style.display = "block";
+      bTxt.textContent = "📱 លើ iPhone: ចុច Share (⬆️) → Add to Home Screen រួចបើកពី Home Screen ទើបអាចទទួល Notification ពេលបិទ App បាន!";
+      bBtn.style.display = "none";
+    }
+    if (stEl) stEl.textContent = "📱 iPhone: សូម Add to Home Screen ជាមុនសិន";
+    return;
+  }
+
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    if (banner) banner.style.display = "none";
+    if (stEl) stEl.textContent = "⚠️ Browser នេះមិនគាំទ្រ Web Push ទេ";
+    return;
+  }
+
+  const reg = await ensureServiceWorker();
+  const perm = Notification.permission;
+  if (perm === "granted" && reg) {
+    // Auto-sync push subscription to server for this logged-in account
+    await _subscribeAndSyncPush(reg, true);
+    if (banner) banner.style.display = "none";
+    if (stEl) stEl.textContent = "✅ Push Notifications: ON (ដំណើរការពេលបិទ App / Lock Screen)";
+  } else if (perm === "denied") {
+    if (banner) banner.style.display = "none";
+    if (stEl) stEl.textContent = "🚫 Notifications ត្រូវបាន Block ក្នុង Settings Browser/ទូរស័ព្ទ";
+  } else {
+    if (banner) {
+      banner.style.display = "block";
+      bTxt.textContent = "🔔 បើក Notification ដើម្បីទទួលដំណឹង Chat & Call ពេលបិទ App / Lock Screen!";
+      bBtn.style.display = "block";
+    }
+    if (stEl) stEl.textContent = "⚪ Push Notifications: OFF (ចុច Enable ដើម្បីបើក)";
+  }
+}
+
+async function _subscribeAndSyncPush(reg, silent = false) {
+  if (!currentUser || !reg || !reg.pushManager) return false;
+  try {
+    const kr = await fetch("/api/push/vapid_public_key");
+    if (!kr.ok) return false;
+    const vapidPub = (await kr.json()).public_key;
+    if (!vapidPub) return false;
+
+    let sub = await reg.pushManager.getSubscription();
+    // If existing subscription has an old/mismatched VAPID key (causes Apple 400 VapidPkHashMismatch!), re-subscribe fresh!
+    if (sub && sub.options && sub.options.applicationServerKey) {
+      const existingKey = _arrBufToB64u(sub.options.applicationServerKey);
+      if (existingKey && existingKey !== vapidPub) {
+        try { await sub.unsubscribe(); } catch(_){}
+        sub = null;
+      }
+    }
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: _urlB64ToUint8(vapidPub)
+      });
+    }
+    const p256dh = _arrBufToB64u(sub.getKey("p256dh"));
+    const auth = _arrBufToB64u(sub.getKey("auth"));
+    const sr = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: currentUser.user_id,
+        endpoint: sub.endpoint,
+        p256dh,
+        auth,
+        user_agent: navigator.userAgent || ""
+      })
+    });
+    return sr.ok;
+  } catch (e) {
+    if (!silent) await appAlert("⚠️ មិនអាចបើក Push Notification បានទេ: " + (e.message || e));
+    return false;
+  }
+}
+
+async function enablePushNotifications() {
+  if (window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp()) {
+    if (currentUser && AndroidBridge.setUser) AndroidBridge.setUser(currentUser.user_id);
+    if (AndroidBridge.testNotification) AndroidBridge.testNotification();
+    await appAlert("✅ Android Native Notifications កំពុងដំណើរការហើយ! សូមពិនិត្យ Banner នៅផ្នែកខាងលើទូរស័ព្ទ។");
+    return;
+  }
+  if (_isIosDevice() && !_isStandalonePwa()) {
+    await appAlert("📱 លើ iPhone សូមចុចប៊ូតុង Share (⬆️) → Add to Home Screen រួចបើក App ពី Home Screen ទើបអាចបើក Notification ពេលបិទ App បាន!");
+    return;
+  }
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    await appAlert("⚠️ Browser នេះមិនគាំទ្រ Web Push Notification ទេ!");
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") {
+    await appAlert("⚠️ សូមចុច Allow Notifications ក្នុង Settings ទើបអាចទទួលដំណឹងពេលបិទ App បាន!");
+    initWebPushUI();
+    return;
+  }
+  const reg = await ensureServiceWorker();
+  const ok = await _subscribeAndSyncPush(reg, false);
+  await initWebPushUI();
+  if (ok) {
+    await appAlert("✅ បើក Offline Push Notification ជោគជ័យ!\n\nឥឡូវទោះបីបិទ App ឬ Lock Screen ក៏នៅតែលោតដំណឹងពេលគេឆាត ឬ Call មកដែរ!");
+  }
+}
+
+async function disablePushNotifications(silent = false) {
+  try {
+    const reg = await ensureServiceWorker();
+    if (reg && reg.pushManager) {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await fetch("/api/push/unsubscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint })
+        }).catch(() => {});
+        await sub.unsubscribe().catch(() => {});
+      }
+    }
+    if (!silent) {
+      await initWebPushUI();
+      await appAlert("🔕 បានបិទ Push Notification ហើយ។");
+    }
+  } catch(e){}
+}
+
+async function sendTestPush() {
+  if (window.AndroidBridge && AndroidBridge.testNotification) {
+    AndroidBridge.testNotification();
+    await appAlert("✅ បានផ្ញើ Test Android Notification ហើយ! សូមពិនិត្យ Notification Bar ផ្នែកខាងលើ។");
+    return;
+  }
+  if (!currentUser) return;
+  try {
+    const r = await fetch("/api/push/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: currentUser.user_id })
+    });
+    const d = await r.json();
+    if (r.ok && d.ok) {
+      await appAlert(`✅ បានផ្ញើ Test Notification ទៅឧបករណ៍ ${d.sent} គ្រឿង!\n(សាក Lock Screen ឬបង្រួម App ដើម្បីមើល Banner លោត)`);
+    } else {
+      await appAlert("⚠️ " + (d.detail || "សូមចុច '🔔 Enable Push' ជាមុនសិន!"));
+    }
+  } catch (e) {
+    await appAlert("⚠️ Test Push Error: " + e.message);
+  }
+}
+
+function updateMyProfileUI() {
+  document.getElementById("my-name").textContent = currentUser.username;
+  document.getElementById("my-id").textContent = "ID: " + currentUser.user_id;
+  const av = document.getElementById("my-avatar");
+  if (currentUser.avatar_url) av.innerHTML = `<img src="${esc(currentUser.avatar_url)}" />`;
+  else av.textContent = (currentUser.username || "U").charAt(0).toUpperCase();
+}
+
+function connectWS() {
+  if (!currentUser) return;
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(currentUser.user_id)}`);
+  ws.onopen = () => refreshContacts();
+  ws.onmessage = (evt) => {
+    try { handleWsEvent(JSON.parse(evt.data)); } catch(e){}
+  };
+  ws.onclose = () => { if (currentUser) setTimeout(connectWS, 2500); };
+}
+
+function handleWsEvent(data) {
+  const ev = data.event;
+  if (ev === "kicked") {
+    alert("អ្នកត្រូវបានផ្តាច់ចេញ: " + (data.reason || "Banned"));
+    doLogout();
+    return;
+  }
+  if (ev === "new_message") {
+    const m = data.message;
+    const isIncoming = (m.sender_id !== currentUser.user_id);
+    if (belongsToActive(m)) {
+      messages.push(m);
+      renderMessages();
+      if (isIncoming) sendMarkSeen();
+    }
+    if (isIncoming && m.msg_type !== "call") {
+      const targetPeer = m.target_type === "group" ? m.target_id : m.sender_id;
+      const match = contacts.find(c => c.type === m.target_type && c.id === targetPeer);
+      const isAndroidBg = (window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp() && document.hidden);
+      if ((!match || !match.muted) && !isAndroidBg) playNotifyChime();
+    }
+    refreshContacts();
+  } else if (ev === "messages_seen") {
+    const seenIds = new Set(data.msg_ids || []);
+    const who = (data.seen_by || "").toUpperCase();
+    let changed = false;
+    messages.forEach(m => {
+      if (seenIds.has(m.id)) {
+        m.seen_by = m.seen_by || [];
+        if (!m.seen_by.includes(who)) { m.seen_by.push(who); changed = true; }
+      }
+    });
+    if (changed) renderMessages();
+    refreshContacts();
+  } else if (ev === "message_deleted") {
+    messages = messages.filter(m => m.id !== data.msg_id);
+    renderMessages();
+    refreshContacts();
+  } else if (ev === "chat_cleared") {
+    if (activeTarget && data.target_type === activeTarget.type && (data.target_id === activeTarget.id || data.by === activeTarget.id)) {
+      messages = [];
+      renderMessages();
+    }
+    refreshContacts();
+  } else if (ev === "chat_deleted") {
+    if (activeTarget && data.target_type === activeTarget.type && data.target_id === activeTarget.id) {
+      activeTarget = null;
+      messages = [];
+      backToList();
+      renderMessages();
+    }
+    refreshContacts();
+  } else if (ev === "call_incoming") {
+    handleIncomingCall(data);
+  } else if (ev === "call_accepted") {
+    if (activeCall && activeCall.room_id === data.room_id) {
+      startCallMediaStream();
+    }
+  } else if (ev === "call_rejected") {
+    if (activeCall && activeCall.room_id === data.room_id) {
+      const reason = data.reason || "Call declined";
+      endActiveCall(false);
+      appAlert("📵 " + reason);
+    }
+  } else if (ev === "call_ended") {
+    if (pendingIncomingCall && (!data.room_id || pendingIncomingCall.room_id === data.room_id)) {
+      dismissIncomingCallModal();
+    }
+    if (activeCall && (!data.room_id || activeCall.room_id === data.room_id)) {
+      endActiveCall(false);
+    }
+  } else if (ev === "presence" || ev === "contacts_updated" || ev === "users_updated") {
+    refreshContacts();
+  } else if (ev === "friend_request_received") {
+    refreshFriendRequests();
+  }
+}
+
+function belongsToActive(m) {
+  if (!activeTarget) return false;
+  if (activeTarget.type === "group") return m.target_type === "group" && m.target_id === activeTarget.id;
+  return m.target_type === "user" && (
+    (m.sender_id === currentUser.user_id && m.target_id === activeTarget.id) ||
+    (m.sender_id === activeTarget.id && m.target_id === currentUser.user_id)
+  );
+}
+
+// =============================================================================
+// CONTACTS & MESSAGES
+// =============================================================================
+async function refreshContacts() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch(`/api/contacts/${encodeURIComponent(currentUser.user_id)}`);
+    if (!res.ok) return;
+    contacts = (await res.json()).contacts || [];
+    renderContacts();
+    refreshFriendRequests();
+  } catch(e){}
+}
+
+let ringCatalog = { message_sounds: [], call_ringtones: [], default_message_sound: "", default_call_ringtone: "" };
+async function loadRingCatalog() {
+  try {
+    const r = await fetch("/api/rings");
+    if (r.ok) {
+      const d = await r.json();
+      ringCatalog = {
+        message_sounds: d.message_sounds || [],
+        call_ringtones: d.call_ringtones || [],
+        default_message_sound: d.default_message_sound || "",
+        default_call_ringtone: d.default_call_ringtone || ""
+      };
+    }
+  } catch(e){}
+}
+loadRingCatalog();
+
+function playNotifyChime(volScale = 1.0) {
+  try {
+    const baseVol = (getSavedMediaVol() / 100.0) * volScale;
+    if (baseVol <= 0.01) return;
+    const sndUrl = localStorage.getItem("tool_chat_msg_sound_url") || ringCatalog.default_message_sound || "";
+    const aud = document.getElementById("msg-sound-audio");
+    if (sndUrl && aud) {
+      if (aud.getAttribute("data-src") !== sndUrl) {
+        aud.src = sndUrl;
+        aud.setAttribute("data-src", sndUrl);
+      }
+      aud.currentTime = 0;
+      aud.volume = Math.max(0.05, Math.min(1.0, baseVol));
+      aud.play().catch(() => { if (volScale >= 0.8) _playFallbackBeep(); });
+      return;
+    }
+    if (volScale >= 0.8) _playFallbackBeep();
+  } catch(e){}
+}
+
+function _playFallbackBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.17);
+    setTimeout(() => { try { ctx.close(); } catch(e){} }, 250);
+  } catch(e){}
+}
+
+let _sheetContact = null;
+function openHeaderMenu() {
+  const c = activeTarget;
+  const curVol = getSavedMediaVol();
+  const card = document.getElementById("chat-sheet-card");
+  _sheetContact = c;
+  let chatActionsHtml = "";
+  if (c) {
+    const isPinned = !!c.pinned;
+    const isMuted = !!c.muted;
+    const hasUnread = (c.unread_count > 0) || !!c.manual_unread;
+    chatActionsHtml = `
+      <button class="chat-sheet-btn" onclick="closeChatSheet();searchChat();">🔍 Search in Chat</button>
+      <button class="chat-sheet-btn" onclick="chatSheetAction('pin')">${isPinned ? "📌 Unpin Chat" : "📌 Pin Chat"}</button>
+      <button class="chat-sheet-btn" onclick="chatSheetAction('mute')">${isMuted ? "🔊 Unmute Notifications" : "🔇 Mute Notifications"}</button>
+      <button class="chat-sheet-btn" onclick="chatSheetAction('unread')">${hasUnread ? "✅ Mark as Read" : "🔵 Mark as Unread"}</button>
+      <button class="chat-sheet-btn" onclick="closeChatSheet();exportActiveChat();">💾 Export Chat</button>
+      <button class="chat-sheet-btn" onclick="chatSheetAction('clear')">🧹 Clear Chat History</button>
+      <button class="chat-sheet-btn danger" onclick="chatSheetAction('delete')">🗑️ Delete Chat</button>
+    `;
+  }
+  card.innerHTML = `
+    <div class="chat-sheet-hdr">⋮ Menu ${c ? "— " + esc(c.name) : ""}</div>
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #1e293b;">
+      <span id="menu-vol-ic" style="font-size:18px;cursor:pointer;" onclick="toggleMediaVolMute();document.getElementById('menu-vol-sld').value=getSavedMediaVol();document.getElementById('menu-vol-pct').textContent=getSavedMediaVol()+'%';">${curVol === 0 ? "🔇" : "🔊"}</span>
+      <input id="menu-vol-sld" type="range" min="0" max="100" value="${curVol}" style="flex:1;accent-color:#38bdf8;cursor:pointer;" oninput="onMediaVolInput(this.value);document.getElementById('menu-vol-pct').textContent=this.value+'%';document.getElementById('menu-vol-ic').textContent=(Number(this.value)===0?'🔇':'🔊');" />
+      <span id="menu-vol-pct" style="font-size:12.5px;font-weight:800;min-width:36px;text-align:right;color:#7dd3fc;">${curVol}%</span>
+    </div>
+    <button class="chat-sheet-btn" onclick="closeChatSheet();editProfile();">🎨 Chat Background / Wallpaper</button>
+    <button class="chat-sheet-btn" onclick="closeChatSheet();editProfile();">🔔 Custom Ringtone & Profile</button>
+    ${chatActionsHtml}
+    <button class="chat-sheet-btn cancel" onclick="closeChatSheet()">Close</button>
+  `;
+  document.getElementById("chat-sheet-modal").style.display = "flex";
+}
+
+function openChatSheet(c) {
+  _sheetContact = c;
+  const isPinned = !!c.pinned;
+  const isMuted = !!c.muted;
+  const hasUnread = (c.unread_count > 0) || !!c.manual_unread;
+  const card = document.getElementById("chat-sheet-card");
+  card.innerHTML = `
+    <div class="chat-sheet-hdr">${c.type === "group" ? "👥" : "💬"} ${esc(c.name)} (${esc(c.id)})</div>
+    <button class="chat-sheet-btn" onclick="chatSheetAction('pin')">${isPinned ? "📌 Unpin" : "📌 Pin"}</button>
+    <button class="chat-sheet-btn" onclick="chatSheetAction('mute')">${isMuted ? "🔊 Unmute notifications" : "🔇 Mute notifications"}</button>
+    <button class="chat-sheet-btn" onclick="chatSheetAction('unread')">${hasUnread ? "✅ Mark as read" : "🔵 Mark as unread"}</button>
+    <button class="chat-sheet-btn" onclick="chatSheetAction('clear')">🧹 Clear history</button>
+    <button class="chat-sheet-btn danger" onclick="chatSheetAction('delete')">🗑️ Delete chat</button>
+    <button class="chat-sheet-btn cancel" onclick="closeChatSheet()">Cancel</button>
+  `;
+  document.getElementById("chat-sheet-modal").style.display = "flex";
+}
+function closeChatSheet() {
+  document.getElementById("chat-sheet-modal").style.display = "none";
+  _sheetContact = null;
+}
+async function chatSheetAction(act) {
+  const c = _sheetContact;
+  closeChatSheet();
+  if (!c || !currentUser) return;
+
+  if (act === "pin") {
+    await fetch("/api/chat/prefs", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, target_type: c.type, target_id: c.id, pinned: !c.pinned })
+    });
+    refreshContacts();
+  } else if (act === "mute") {
+    await fetch("/api/chat/prefs", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, target_type: c.type, target_id: c.id, muted: !c.muted })
+    });
+    refreshContacts();
+  } else if (act === "unread") {
+    const hasUnread = (c.unread_count > 0) || !!c.manual_unread;
+    await fetch("/api/chat/prefs", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, target_type: c.type, target_id: c.id, manual_unread: !hasUnread })
+    });
+    refreshContacts();
+  } else if (act === "clear") {
+    if (!(await appConfirm(`តើអ្នកពិតជាចង់សម្អាតប្រវត្តិសារទាំងអស់ក្នុងឆាត "${c.name}" មែនទេ?`))) return;
+    await fetch("/api/messages/clear", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, target_type: c.type, target_id: c.id })
+    });
+    if (activeTarget && activeTarget.type === c.type && activeTarget.id === c.id) {
+      messages = [];
+      renderMessages();
+    }
+    refreshContacts();
+  } else if (act === "delete") {
+    if (!(await appConfirm(`តើអ្នកពិតជាចង់លុបឆាត "${c.name}" ចេញពីបញ្ជីឆាតមែនទេ?`))) return;
+    await fetch("/api/chat/delete", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, target_type: c.type, target_id: c.id })
+    });
+    if (activeTarget && activeTarget.type === c.type && activeTarget.id === c.id) {
+      activeTarget = null;
+      messages = [];
+      backToList();
+      renderMessages();
+    }
+    refreshContacts();
+  }
+}
+
+function renderContacts() {
+  const list = document.getElementById("contact-list");
+  list.innerHTML = "";
+  contacts.forEach(c => {
+    const isActive = activeTarget && activeTarget.type === c.type && activeTarget.id === c.id;
+    if (isActive) { activeTarget = c; updateChatHeader(); }
+    const div = document.createElement("div");
+    div.className = "contact-item" + (c.pinned ? " pinned" : "") + (isActive ? " active" : "");
+    const avHtml = c.type === "group"
+      ? `<div class="avatar">👥</div>`
+      : `<div class="avatar-wrap">${renderAvatarHtml(c.name, c.avatar_url)}<span class="online-dot ${c.online ? 'on' : ''}"></span></div>`;
+    let rightStatus = "";
+    if (c.unread_count > 0) {
+      rightStatus = `<span class="unread-badge ${c.muted ? 'muted' : ''}">${c.unread_count}</span>`;
+    } else if (currentUser && String(c.last_sender_id || "").toUpperCase() === String(currentUser.user_id || "").toUpperCase()) {
+      rightStatus = c.last_seen
+        ? `<span style="font-size:11px;font-weight:800;color:#a7f3d0;flex-shrink:0;">✓✓ Seen</span>`
+        : `<span style="font-size:11px;font-weight:700;color:#dbeafe;flex-shrink:0;">✓ Sent</span>`;
+    }
+    const pinIcon = c.pinned ? "📌 " : "";
+    const muteIcon = c.muted ? " 🔇" : "";
+    div.innerHTML = `
+      ${avHtml}
+      <div class="c-body">
+        <div class="c-top">
+          <div class="c-name">${pinIcon}${esc(c.name)}${muteIcon}</div>
+          <div class="c-time">${esc(c.last_time || "")}</div>
+        </div>
+        <div class="c-bottom">
+          <div class="c-preview">${esc(c.last_msg || ("ID: " + c.id))}</div>
+          ${rightStatus}
+        </div>
+      </div>
+    `;
+
+    // Long-press (ចុចជាប់ 450ms) for iPhone / Android + Right-click for PC Browser
+    let lpTimer = null;
+    let lpTriggered = false;
+    let startX = 0, startY = 0;
+
+    div.addEventListener("touchstart", (e) => {
+      lpTriggered = false;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      startX = t.clientX;
+      startY = t.clientY;
+      lpTimer = setTimeout(() => {
+        lpTriggered = true;
+        if (navigator.vibrate) { try { navigator.vibrate(25); } catch(_){} }
+        openChatSheet(c);
+      }, 450);
+    }, { passive: true });
+
+    div.addEventListener("touchmove", (e) => {
+      if (!lpTimer) return;
+      const t = e.touches && e.touches[0];
+      if (t && (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10)) {
+        clearTimeout(lpTimer);
+        lpTimer = null;
+      }
+    }, { passive: true });
+
+    const cancelLp = () => {
+      if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    };
+    div.addEventListener("touchend", cancelLp, { passive: true });
+    div.addEventListener("touchcancel", cancelLp, { passive: true });
+
+    div.oncontextmenu = (e) => {
+      e.preventDefault();
+      openChatSheet(c);
+    };
+
+    div.onclick = () => {
+      if (lpTriggered) { lpTriggered = false; return; }
+      openChat(c);
+    };
+    list.appendChild(div);
+  });
+}
+
+function updateChatHeader() {
+  if (!activeTarget) return;
+  document.getElementById("ch-name").textContent = activeTarget.type === "group" ? `👥 ${activeTarget.name}` : activeTarget.name;
+  document.getElementById("ch-status").textContent = activeTarget.type === "group"
+    ? `${activeTarget.member_count || ""} members`
+    : (activeTarget.online ? "🟢 Online" : "⚪ Offline");
+  const av = document.getElementById("ch-avatar");
+  if (activeTarget.type === "group") av.textContent = "👥";
+  else if (activeTarget.avatar_url) av.innerHTML = `<img src="${esc(activeTarget.avatar_url)}" />`;
+  else av.textContent = (activeTarget.name || "?").charAt(0).toUpperCase();
+  document.getElementById("ch-dot").className = "online-dot" + (activeTarget.online ? " on" : "");
+}
+
+async function openChat(c) {
+  activeTarget = c;
+  cancelReply();
+  updateChatHeader();
+  document.getElementById("app-layout").classList.add("in-chat");
+  renderContacts();
+  try {
+    const res = await fetch(`/api/messages?user_id=${encodeURIComponent(currentUser.user_id)}&target_type=${encodeURIComponent(c.type)}&target_id=${encodeURIComponent(c.id)}`);
+    if (res.ok) {
+      messages = (await res.json()).messages || [];
+      renderMessages();
+      sendMarkSeen();
+    }
+  } catch(e){}
+}
+
+function backToList() { document.getElementById("app-layout").classList.remove("in-chat"); }
+
+function sendMarkSeen() {
+  if (!activeTarget || !ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ action: "mark_seen", target_type: activeTarget.type, target_id: activeTarget.id }));
+}
+
+function effectiveMediaKind(m) {
+  const mt = m.msg_type || "text";
+  if (mt === "image" || mt === "video") return mt;
+  if (mt === "file" && m.file_name) {
+    const d = detectType(m.file_name);
+    if (d === "image" || d === "video") return d;
+  }
+  return mt;
+}
+
+function parseMsgTsSec(s) {
+  if (!s) return 0;
+  const dt = new Date(s.replace(" ", "T"));
+  return Number.isNaN(dt.getTime()) ? 0 : dt.getTime() / 1000;
+}
+
+function canMergeAlbum(prevArr, nextMsg) {
+  if (!prevArr || !prevArr.length) return false;
+  const kNext = effectiveMediaKind(nextMsg);
+  if (kNext !== "image" && kNext !== "video") return false;
+  const first = prevArr[0];
+  const last = prevArr[prevArr.length - 1];
+  const kFirst = effectiveMediaKind(first);
+  if (kFirst !== "image" && kFirst !== "video") return false;
+  if (String(first.sender_id || "").toUpperCase() !== String(nextMsg.sender_id || "").toUpperCase()) return false;
+  const a1 = String(first.album_id || "").trim();
+  const a2 = String(nextMsg.album_id || "").trim();
+  if (a1 || a2) return !!(a1 && a1 === a2);
+  if (prevArr.length >= 10) return false;
+  const t1 = parseMsgTsSec(last.created_at);
+  const t2 = parseMsgTsSec(nextMsg.created_at);
+  return t1 > 0 && t2 > 0 && Math.abs(t2 - t1) <= 10;
+}
+
+function computeAlbumRows(n) {
+  if (n <= 1) return [1];
+  if (n === 2) return [2];
+  if (n === 3) return [1, 2];
+  if (n === 4) return [2, 2];
+  const rem = n % 3;
+  if (rem === 0) return Array(n / 3).fill(3);
+  if (rem === 2) return [2, ...Array((n - 2) / 3).fill(3)];
+  return [2, 2, ...Array((n - 4) / 3).fill(3)];
+}
+
+let _renderedAlbumMap = {};
+
+function renderMessages() {
+  const area = document.getElementById("messages-area");
+  area.innerHTML = "";
+  _renderedAlbumMap = {};
+  if (!messages.length) {
+    area.innerHTML = `<div class="empty-state">មិនទាន់មានសារនៅឡើយទេ — ចាប់ផ្តើមផ្ញើសារដំបូង!</div>`;
+    return;
+  }
+
+  // Group consecutive multi-photo/video batches into compact albums matching exact count sent
+  const groups = [];
+  messages.forEach(m => {
+    if (groups.length && canMergeAlbum(groups[groups.length - 1], m)) {
+      groups[groups.length - 1].push(m);
+    } else {
+      groups.push([m]);
+    }
+  });
+
+  groups.forEach((grp, gIdx) => {
+    const m = grp[grp.length - 1];
+    const isMe = m.sender_id === currentUser.user_id;
+    const row = document.createElement("div");
+    row.className = "msg-row " + (isMe ? "me" : "other");
+
+    const seenList = (m.seen_by || []).filter(u => u !== m.sender_id);
+    const isSeen = seenList.length > 0;
+    const seenHtml = isMe ? `<span class="seen-badge ${isSeen ? 'seen' : ''}">${isSeen ? '✓✓ Seen' : '✓ Sent'}</span>` : "";
+    const avatarHtml = renderAvatarHtml(m.sender_name || m.sender_id, m.sender_avatar, true);
+
+    if (grp.length >= 2) {
+      const albKey = "alb_" + gIdx;
+      const albItems = grp.map(it => ({
+        id: it.id,
+        kind: effectiveMediaKind(it),
+        url: it.file_url || "",
+        name: it.file_name || ""
+      }));
+      _renderedAlbumMap[albKey] = albItems;
+
+      const imgCnt = albItems.filter(x => x.kind === "image").length;
+      const vidCnt = albItems.filter(x => x.kind === "video").length;
+      const countParts = [];
+      if (imgCnt) countParts.push(`🖼️ ${imgCnt}`);
+      if (vidCnt) countParts.push(`🎬 ${vidCnt}`);
+
+      const rowsSpec = computeAlbumRows(albItems.length);
+      let tileHtml = "";
+      let tIdx = 0;
+      rowsSpec.forEach(colsInRow => {
+        const span = 6 / colsInRow;
+        const hPx = colsInRow === 1 ? 148 : (colsInRow === 2 ? (rowsSpec.length <= 2 ? 128 : 112) : 90);
+        for (let c = 0; c < colsInRow && tIdx < albItems.length; c++, tIdx++) {
+          const it = albItems[tIdx];
+          if (it.kind === "video") {
+            tileHtml += `
+              <div class="album-tile" data-msg-id="${it.id}" style="grid-column:span ${span};height:${hPx}px;" onclick="openAlbumLightbox('${albKey}', ${tIdx})">
+                <video muted playsinline preload="metadata" src="${esc(it.url)}#t=0.1"></video>
+                <div class="album-play-badge"><span>▶</span></div>
+                <div class="album-vid-tag">🎬</div>
+              </div>`;
+          } else {
+            tileHtml += `
+              <div class="album-tile" data-msg-id="${it.id}" style="grid-column:span ${span};height:${hPx}px;" onclick="openAlbumLightbox('${albKey}', ${tIdx})">
+                <img src="${esc(it.url)}" loading="lazy" alt="" />
+              </div>`;
+          }
+        }
+      });
+
+      row.innerHTML = `
+        ${avatarHtml}
+        <div class="bubble">
+          <div class="bubble-head">
+            <span>${esc(m.sender_name || m.sender_id)}</span>
+            <span class="album-count-pill">${countParts.join(" • ")}</span>
+            <button class="bubble-menu-btn" title="Options">⋮</button>
+          </div>
+          <div class="album-grid">${tileHtml}</div>
+          <div class="bubble-foot">
+            <span>${esc(m.time_short || "")}</span>
+            ${seenHtml}
+          </div>
+        </div>
+      `;
+      const bubble = row.querySelector(".bubble");
+      row.querySelector(".bubble-menu-btn").onclick = (e) => { e.stopPropagation(); showMsgMenu(m, e.clientX, e.clientY); };
+      bubble.oncontextmenu = (e) => {
+        e.preventDefault();
+        const tile = e.target.closest(".album-tile");
+        const targetMsg = tile ? (grp.find(x => String(x.id) === tile.dataset.msgId) || m) : m;
+        showMsgMenu(targetMsg, e.clientX, e.clientY);
+      };
+      area.appendChild(row);
+      return;
+    }
+
+    let body = "";
+    const mt = m.msg_type || "text";
+    if (mt === "image" && m.file_url) {
+      body = `<img class="bubble-img" src="${esc(m.file_url)}" onclick="openLightbox('${esc(m.file_url)}')" />`;
+    } else if (mt === "video" && m.file_url) {
+      body = `<video class="bubble-video" controls playsinline preload="metadata" src="${esc(m.file_url)}"></video>`;
+    } else if (mt === "voice" && m.file_url) {
+      body = `<audio class="bubble-audio" controls playsinline preload="metadata" src="${esc(m.file_url)}"></audio>`;
+    } else if (mt === "file" && m.file_url) {
+      body = `<a class="bubble-file" href="${esc(m.file_url)}" download="${esc(m.file_name)}">📎 ${esc(m.file_name || 'Download')}</a>`;
+    } else if (mt === "call") {
+      const isMiss = (m.content || "").includes("Missed") || (m.content || "").includes("Declined");
+      const bg = isMiss ? (isMe ? "rgba(239,68,68,0.28)" : "#fee2e2") : (isMe ? "rgba(255,255,255,0.18)" : "#e0f2fe");
+      const fg = isMiss ? (isMe ? "#fecaca" : "#dc2626") : (isMe ? "#ffffff" : "#0369a1");
+      body = `<div style="background:${bg};color:${fg};padding:7px 11px;border-radius:9px;font-weight:800;font-size:13.5px;margin-top:3px;">${esc(m.content || "📞 Call")}</div>`;
+    } else if (mt === "location") {
+      const link = m.content.startsWith("http") ? m.content : `https://www.google.com/maps/search/${encodeURIComponent(m.content)}`;
+      body = `<a class="bubble-file" href="${esc(link)}" target="_blank">📍 ${esc(m.content)}</a>`;
+    } else {
+      let txt = m.content || "";
+      if (txt.startsWith("↩ ") || txt.startsWith("↪ ")) {
+        const idx = txt.indexOf("\n");
+        const q = idx > 0 ? txt.slice(0, idx) : txt;
+        const rest = idx > 0 ? txt.slice(idx + 1) : "";
+        body = `<div class="quote-box">${esc(q)}</div><div class="bubble-text">${esc(rest)}</div>`;
+      } else {
+        body = `<div class="bubble-text">${esc(txt)}</div>`;
+      }
+    }
+
+    row.innerHTML = `
+      ${avatarHtml}
+      <div class="bubble">
+        <div class="bubble-head">
+          <span>${esc(m.sender_name || m.sender_id)}</span>
+          <button class="bubble-menu-btn" title="Options">⋮</button>
+        </div>
+        ${body}
+        <div class="bubble-foot">
+          <span>${esc(m.time_short || "")}</span>
+          ${seenHtml}
+        </div>
+      </div>
+    `;
+    const bubble = row.querySelector(".bubble");
+    row.querySelector(".bubble-menu-btn").onclick = (e) => { e.stopPropagation(); showMsgMenu(m, e.clientX, e.clientY); };
+    bubble.oncontextmenu = (e) => { e.preventDefault(); showMsgMenu(m, e.clientX, e.clientY); };
+    area.appendChild(row);
+  });
+  area.scrollTop = area.scrollHeight;
+}
+
+function showMsgMenu(m, x, y) {
+  const menu = document.getElementById("ctx-menu");
+  const canDel = currentUser.user_id === "ADMIN" || m.sender_id === currentUser.user_id;
+  menu.innerHTML = `
+    <button onclick="setReply(${m.id})">↩️ Reply</button>
+    <button onclick="openForwardSheet(${m.id})">↪️ Forward</button>
+    <button onclick="copyMsg(${m.id})">📋 Copy Text</button>
+    <button onclick="shareMsg(${m.id})">📤 Share</button>
+    ${m.file_url ? `<button onclick="window.open('${esc(m.file_url)}','_blank')">💾 Download / Open</button>` : ""}
+    <button onclick="exportActiveChat()">💾 Export Chat</button>
+    ${canDel ? `<button style="color:#fca5a5;" onclick="deleteMsg(${m.id})">🗑️ Delete Message</button>` : ""}
+  `;
+  menu.style.display = "block";
+  menu.style.left = Math.min(window.innerWidth - 190, Math.max(8, x - 40)) + "px";
+  menu.style.top = Math.min(window.innerHeight - 250, Math.max(8, y)) + "px";
+}
+
+let _forwardMsgObj = null;
+function openForwardSheet(msgId) {
+  document.getElementById("ctx-menu").style.display = "none";
+  const m = messages.find(x => x.id === msgId);
+  if (!m) return;
+  if (!contacts.length) { alert("No contacts available to forward to."); return; }
+  _forwardMsgObj = m;
+  const card = document.getElementById("chat-sheet-card");
+  const items = contacts.map((c, idx) =>
+    `<button class="chat-sheet-btn" onclick="doForwardTo(${idx})">${c.type === "group" ? "👥" : "💬"} ${esc(c.name)} (${esc(c.id)})</button>`
+  ).join("");
+  card.innerHTML = `
+    <div class="chat-sheet-hdr">↪️ Forward Message To...</div>
+    <div style="max-height:55vh;overflow-y:auto;">${items}</div>
+    <button class="chat-sheet-btn cancel" onclick="closeChatSheet()">Cancel</button>
+  `;
+  document.getElementById("chat-sheet-modal").style.display = "flex";
+}
+
+function doForwardTo(contactIdx) {
+  const m = _forwardMsgObj;
+  const target = contacts[contactIdx];
+  _forwardMsgObj = null;
+  closeChatSheet();
+  if (!m || !target || !ws || ws.readyState !== 1) return;
+  const mt = m.msg_type || "text";
+  const sName = m.sender_name || m.sender_id || "";
+  const rawContent = m.content || "";
+  const fwdContent = (mt === "text" && rawContent && !rawContent.startsWith("↪ Forwarded"))
+    ? `↪ Forwarded from ${sName}:\n${rawContent}`
+    : rawContent;
+  ws.send(JSON.stringify({
+    action: "send_message",
+    target_type: target.type,
+    target_id: target.id,
+    msg_type: mt,
+    content: fwdContent,
+    file_url: m.file_url || "",
+    file_name: m.file_name || ""
+  }));
+  alert(`✅ Forwarded to ${target.name}!`);
+}
+
+async function shareMsg(msgId) {
+  document.getElementById("ctx-menu").style.display = "none";
+  const m = messages.find(x => x.id === msgId);
+  if (!m) return;
+  const sName = m.sender_name || m.sender_id || "";
+  const fileFullUrl = m.file_url ? (location.origin + m.file_url) : "";
+  const text = m.content || m.file_name || "";
+  const shareText = sName ? `${sName}: ${text}` : text;
+  if (navigator.share) {
+    try {
+      const shareData = { title: "Tool Chat", text: shareText };
+      if (fileFullUrl) shareData.url = fileFullUrl;
+      await navigator.share(shareData);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+  }
+  const fallback = fileFullUrl ? `${shareText}\n${fileFullUrl}` : shareText;
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(fallback); alert("✅ Copied to clipboard for sharing!"); return; } catch(e){}
+  }
+  prompt("Copy to share:", fallback);
+}
+
+function exportActiveChat() {
+  document.getElementById("ctx-menu").style.display = "none";
+  if (!activeTarget || !messages.length) { alert("No messages to export."); return; }
+  const rows = messages.map(m => {
+    const isMe = m.sender_id === currentUser.user_id;
+    const media = m.file_name ? `<div class="media">📎 [${esc((m.msg_type || "file").toUpperCase())}] ${esc(m.file_name)}</div>` : "";
+    return `<div class="msg ${isMe ? "me" : "other"}"><div class="meta"><b>${esc(m.sender_name || m.sender_id)}</b><span>${esc(m.created_at || m.time_short || "")}</span></div>${media}<div class="txt">${esc(m.content || "").replace(/\n/g, "<br>")}</div></div>`;
+  }).join("");
+  const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Export Chat - ${esc(activeTarget.name)}</title><style>body{font-family:Segoe UI,sans-serif;background:#f1f5f9;color:#0f172a;padding:18px;}.hdr{background:#00557f;color:#fff;padding:14px 18px;border-radius:12px;margin-bottom:14px;}.box{background:#fff;border-radius:12px;padding:14px;}.msg{margin:8px 0;padding:10px 12px;border-radius:10px;max-width:82%;}.msg.me{background:#e0f2fe;margin-left:auto;border-left:4px solid #008dce;}.msg.other{background:#f8fafc;border-left:4px solid #94a3b8;}.meta{font-size:11.5px;color:#475569;display:flex;justify-content:space-between;gap:10px;margin-bottom:4px;}.media{font-size:12px;font-weight:700;color:#0369a1;}.txt{font-size:13.5px;line-height:1.45;word-break:break-word;}</style></head><body><div class="hdr"><h2 style="margin:0 0 4px;">💾 Tool Chat — Exported Chat</h2><div>💬 ${esc(activeTarget.name)} (${esc(activeTarget.id)}) | ✉️ ${messages.length} messages</div></div><div class="box">${rows}</div></body></html>`;
+  const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Export_Chat_${activeTarget.id}.html`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+function setReply(msgId) {
+  document.getElementById("ctx-menu").style.display = "none";
+  const m = messages.find(x => x.id === msgId);
+  if (!m) return;
+  const prev = m.msg_type === "text" ? (m.content || "").slice(0, 40) : `[${m.msg_type}] ${m.file_name || ""}`;
+  replyTo = { sender: m.sender_name || m.sender_id, preview: prev };
+  document.getElementById("reply-text").textContent = `↩ Replying to ${replyTo.sender}: ${replyTo.preview}`;
+  document.getElementById("reply-bar").style.display = "flex";
+  document.getElementById("msg-input").focus();
+}
+function cancelReply() { replyTo = null; document.getElementById("reply-bar").style.display = "none"; }
+function copyMsg(msgId) {
+  document.getElementById("ctx-menu").style.display = "none";
+  const m = messages.find(x => x.id === msgId);
+  if (m && navigator.clipboard) navigator.clipboard.writeText(m.content || m.file_name || "");
+}
+async function deleteMsg(msgId) {
+  document.getElementById("ctx-menu").style.display = "none";
+  if (!(await appConfirm("លុបសារនេះចេញពីទាំងសងខាង?"))) return;
+  await fetch(`/api/messages/${msgId}?requester_id=${encodeURIComponent(currentUser.user_id)}`, { method: "DELETE" });
+}
+
+let pendingFiles = [];
+
+// Unified Auto-Hide Floating Media Volume HUD (for Voice & Video + Saved Level)
+let _mediaVolTarget = null;
+let _mediaVolHideTimer = null;
+let _mediaVolLastNonZero = 90;
+
+function getSavedMediaVol() {
+  const raw = localStorage.getItem("tool_chat_media_vol");
+  if (raw === null || raw === "") return 90;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 90;
+}
+function saveMediaVol(v) {
+  const clean = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  localStorage.setItem("tool_chat_media_vol", String(clean));
+  return clean;
+}
+function updateMediaVolHudUI(v) {
+  const btn = document.getElementById("media-vol-btn");
+  const sld = document.getElementById("media-vol-slider");
+  const pct = document.getElementById("media-vol-pct");
+  if (sld) sld.value = v;
+  if (pct) pct.textContent = v + "%";
+  if (btn) btn.textContent = v === 0 ? "🔇" : (v < 50 ? "🔉" : "🔊");
+}
+function pauseMediaVolHide() {
+  if (_mediaVolHideTimer) { clearTimeout(_mediaVolHideTimer); _mediaVolHideTimer = null; }
+}
+function restartMediaVolHide() {
+  pauseMediaVolHide();
+  _mediaVolHideTimer = setTimeout(() => {
+    const hud = document.getElementById("media-vol-hud");
+    if (hud) hud.style.display = "none";
+  }, 3500);
+}
+function showMediaVolHudFor(mediaEl) {
+  _mediaVolTarget = mediaEl;
+  const v = getSavedMediaVol();
+  if (v > 0) _mediaVolLastNonZero = v;
+  try { mediaEl.volume = v / 100; mediaEl.muted = (v === 0); } catch(e){}
+  updateMediaVolHudUI(v);
+  const hud = document.getElementById("media-vol-hud");
+  if (hud) hud.style.display = "flex";
+  restartMediaVolHide();
+}
+function onMediaVolInput(val) {
+  const v = saveMediaVol(val);
+  if (v > 0) _mediaVolLastNonZero = v;
+  updateMediaVolHudUI(v);
+  if (_mediaVolTarget) {
+    try { _mediaVolTarget.volume = v / 100; _mediaVolTarget.muted = (v === 0); } catch(e){}
+  }
+  document.querySelectorAll("audio.bubble-audio, video.bubble-video").forEach(el => {
+    try { el.volume = v / 100; el.muted = (v === 0); } catch(e){}
+  });
+  restartMediaVolHide();
+}
+function toggleMediaVolMute() {
+  const cur = getSavedMediaVol();
+  if (cur === 0) onMediaVolInput(Math.max(25, _mediaVolLastNonZero || 90));
+  else { _mediaVolLastNonZero = cur; onMediaVolInput(0); }
+}
+// Trigger brief floating Volume HUD ONLY when playing actual chat Voice or Video messages
+document.addEventListener("play", (e) => {
+  const el = e.target;
+  if (!el || (el.tagName !== "AUDIO" && el.tagName !== "VIDEO")) return;
+  if (el.id === "msg-sound-audio" || el.id === "ringtone-audio" || el.id === "call-local-video") return;
+  if (!el.classList.contains("bubble-audio") && !el.classList.contains("bubble-video") && el.id !== "lb-video") return;
+  showMediaVolHudFor(el);
+}, true);
+
+function renderAttachBar() {
+  const bar = document.getElementById("attach-bar");
+  if (!pendingFiles.length) { bar.style.display = "none"; return; }
+  const first = pendingFiles[0];
+  const thumb = document.getElementById("attach-thumb");
+  const mt = detectType(first.name);
+  if (mt === "image") {
+    const u = URL.createObjectURL(first);
+    thumb.innerHTML = `<img src="${u}" onload="URL.revokeObjectURL(this.src)" />`;
+  } else if (mt === "video") {
+    thumb.textContent = "🎬";
+  } else {
+    thumb.textContent = "📎";
+  }
+  const names = pendingFiles.slice(0, 2).map(f => f.name).join(", ") + (pendingFiles.length > 2 ? ` (+${pendingFiles.length - 2})` : "");
+  document.getElementById("attach-info").textContent = `Ready (${pendingFiles.length}): ${names} — Press ➤ Send`;
+  bar.style.display = "flex";
+}
+
+function clearPendingFiles() {
+  pendingFiles = [];
+  document.getElementById("attach-bar").style.display = "none";
+}
+
+async function sendText() {
+  if (!activeTarget) { alert("Please select a chat first!"); return; }
+  const inp = document.getElementById("msg-input");
+  let txt = inp.value.trim();
+  const hasFiles = pendingFiles.length > 0;
+  if (!txt && !hasFiles) return;
+
+  // 1. Upload & send queued files ONLY when user presses Send!
+  let sentAny = false;
+  if (hasFiles) {
+    const queue = pendingFiles.slice();
+    clearPendingFiles();
+    const mediaCnt = queue.filter(f => { const k = detectType(f.name); return k === "image" || k === "video"; }).length;
+    const batchAlbumId = mediaCnt >= 2 ? ("alb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8)) : "";
+    for (const file of queue) {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      if (!res.ok) { alert("Upload failed: " + file.name); continue; }
+      const info = await res.json();
+      const mt = detectType(info.file_name || file.name);
+      const alb = (mt === "image" || mt === "video") ? batchAlbumId : "";
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({
+          action: "send_message", target_type: activeTarget.type, target_id: activeTarget.id,
+          msg_type: mt, content: info.file_name, file_url: info.file_url, file_name: info.file_name,
+          album_id: alb
+        }));
+        sentAny = true;
+      }
+    }
+  }
+
+  // 2. Send optional text / caption
+  if (txt) {
+    if (replyTo) txt = `↩ ${replyTo.sender}: ${replyTo.preview}\n${txt}`;
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ action: "send_message", target_type: activeTarget.type, target_id: activeTarget.id, msg_type: "text", content: txt }));
+      inp.value = "";
+      cancelReply();
+      sentAny = true;
+    }
+  }
+}
+
+function detectType(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  if (["png","jpg","jpeg","gif","webp","bmp"].includes(ext)) return "image";
+  if (["mp4","mov","avi","mkv","webm","m4v"].includes(ext)) return "video";
+  if (["wav","mp3","ogg","m4a","aac"].includes(ext)) return "voice";
+  return "file";
+}
+
+function handleFileChosen(input) {
+  if (!activeTarget) { alert("Please select a chat first!"); input.value = ""; return; }
+  const files = Array.from(input.files || []);
+  input.value = "";
+  if (!files.length) return;
+  pendingFiles.push(...files);
+  renderAttachBar();
+  document.getElementById("msg-input").focus();
+}
+
+// =============================================================================
+// UNIVERSAL VOICE MESSAGE RECORDER (WAV 16kHz PCM — WORKS ON IPHONE, ANDROID & PC!)
+// =============================================================================
+async function toggleVoiceRecord() {
+  if (!activeTarget) { alert("សូមជ្រើសរើសអ្នកជជែកជាមុនសិន!"); return; }
+  if (isRecordingVoice) { stopAndSendVoice(); return; }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert(
+      "⚠️ Browser មិនអនុញ្ញាតឱ្យបើក Microphone លើ HTTP ធម្មតាទេ!\n\n" +
+      "👉 សូមបើកតាម Link HTTPS (https://chat.bongpechchat.site) ដើម្បីថត Voice និង Call លើទូរស័ព្ទ!"
+    );
+    return;
+  }
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    recCtx = new AudioCtx();
+    if (recCtx.state === "suspended") await recCtx.resume();
+    recSource = recCtx.createMediaStreamSource(recStream);
+    recNode = recCtx.createScriptProcessor(4096, 1, 1);
+    recPcmChunks = [];
+    recNode.onaudioprocess = (e) => {
+      if (!isRecordingVoice) return;
+      const input = e.inputBuffer.getChannelData(0);
+      recPcmChunks.push(downsampleToInt16(input, recCtx.sampleRate, 16000));
+    };
+    recSource.connect(recNode);
+    recNode.connect(recCtx.destination);
+
+    isRecordingVoice = true;
+    recStartTs = Date.now();
+    document.getElementById("voice-btn").classList.add("recording");
+    document.getElementById("voice-rec-bar").style.display = "flex";
+    document.getElementById("voice-rec-timer").textContent = "🔴 កំពុងថតសំឡេង 00:00...";
+    recTimerInt = setInterval(() => {
+      document.getElementById("voice-rec-timer").textContent = `🔴 កំពុងថតសំឡេង ${fmtSec((Date.now() - recStartTs) / 1000)}...`;
+    }, 300);
+  } catch (e) {
+    alert("⚠️ មិនអាចបើក Microphone បានទេ (" + e.message + ")\nសូមចុច Allow Microphone ឬបើកតាម Link HTTPS!");
+    cleanupVoiceRec();
+  }
+}
+
+function cleanupVoiceRec() {
+  isRecordingVoice = false;
+  if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = null; }
+  try { if (recNode) recNode.disconnect(); } catch(e){}
+  try { if (recSource) recSource.disconnect(); } catch(e){}
+  try { if (recStream) recStream.getTracks().forEach(t => t.stop()); } catch(e){}
+  try { if (recCtx) recCtx.close(); } catch(e){}
+  recNode = recSource = recStream = recCtx = null;
+  document.getElementById("voice-btn").classList.remove("recording");
+  document.getElementById("voice-rec-bar").style.display = "none";
+}
+
+function cancelVoiceRec() {
+  recPcmChunks = [];
+  cleanupVoiceRec();
+}
+
+async function stopAndSendVoice() {
+  if (!isRecordingVoice) return;
+  const elapsed = Math.max(1, Math.round((Date.now() - recStartTs) / 1000));
+  const chunks = recPcmChunks.slice();
+  cleanupVoiceRec();
+
+  if (!chunks.length) { alert("សំឡេងខ្លីពេក សូមថតម្តងទៀត!"); return; }
+  const wavBlob = encodeWavBlob(chunks, 16000);
+  const fd = new FormData();
+  fd.append("file", wavBlob, `voice_${Date.now()}.wav`);
+  try {
+    const res = await fetch("/api/upload", { method: "POST", body: fd });
+    if (res.ok) {
+      const info = await res.json();
+      ws.send(JSON.stringify({
+        action: "send_message", target_type: activeTarget.type, target_id: activeTarget.id,
+        msg_type: "voice", content: fmtSec(elapsed), file_url: info.file_url, file_name: info.file_name
+      }));
+    } else {
+      alert("Upload voice failed!");
+    }
+  } catch (e) {
+    alert("Voice upload error: " + e.message);
+  }
+}
+
+// =============================================================================
+// REAL-TIME VOICE & VIDEO CALL (WEB <-> WEB AND WEB <-> PC DESKTOP APP!)
+// =============================================================================
+async function startCall(callType) {
+  if (!activeTarget) { await appAlert("សូមជ្រើសរើសអ្នកជជែកជាមុនសិន!"); return; }
+  if (activeTarget.type !== "user") { await appAlert("មុខងារ Call គាំទ្រការហៅ 1-on-1 ប៉ុណ្ណោះ!"); return; }
+  if (activeCall) return;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    await appAlert("⚠️ ដើម្បីហៅ Voice/Video Call លើ Browser/ទូរស័ព្ទ ត្រូវបើកតាម Link HTTPS (https://chat.bongpechchat.site)!");
+    return;
+  }
+
+  const roomId = `call_${currentUser.user_id}_${activeTarget.id}_${Math.floor(Date.now()/1000)}`;
+  activeCall = {
+    room_id: roomId,
+    peer_id: activeTarget.id,
+    peer_name: activeTarget.name,
+    call_type: callType,
+    is_caller: true,
+    connected: false,
+    muted: false,
+    speakerOn: true,
+    camOn: callType === "video",
+    facingMode: "user"
+  };
+
+  showCallOverlay();
+  // Acquire Mic + Camera & unlock AudioContext IMMEDIATELY inside user tap gesture (fixes iPhone/Safari!)
+  ensureCallAudioCtx();
+  await acquireLocalCallMedia(callType === "video", "user");
+  if (!activeCall) return;
+
+  ws.send(JSON.stringify({
+    action: "call_offer",
+    target_id: activeCall.peer_id,
+    room_id: activeCall.room_id,
+    call_type: callType
+  }));
+}
+
+let _ringInterval = null;
+function startRingtone() {
+  stopRingtone();
+  const customUrl = localStorage.getItem("tool_chat_ringtone_url") || ringCatalog.default_call_ringtone || "";
+  const aud = document.getElementById("ringtone-audio");
+  if (customUrl && aud) {
+    aud.src = customUrl;
+    aud.currentTime = 0;
+    aud.volume = Math.max(0.25, Math.min(1.0, getSavedMediaVol() / 100.0));
+    aud.play().catch(() => {
+      playRingBeep();
+      _ringInterval = setInterval(playRingBeep, 1800);
+    });
+  } else {
+    playRingBeep();
+    _ringInterval = setInterval(playRingBeep, 1800);
+  }
+}
+function stopRingtone() {
+  if (_ringInterval) { clearInterval(_ringInterval); _ringInterval = null; }
+  const aud = document.getElementById("ringtone-audio");
+  if (aud) {
+    try {
+      aud.pause();
+      aud.currentTime = 0;
+      aud.removeAttribute("src");
+      aud.load();
+    } catch(e){}
+  }
+}
+
+let _incPollInt = null;
+
+function dismissIncomingCallModal() {
+  if (_incPollInt) { clearInterval(_incPollInt); _incPollInt = null; }
+  stopRingtone();
+  pendingIncomingCall = null;
+  const el = document.getElementById("incoming-call-modal");
+  if (el) el.style.display = "none";
+  if (window.AndroidBridge && AndroidBridge.cancelCallPopup) {
+    try { AndroidBridge.cancelCallPopup(); } catch(_){}
+  }
+}
+
+let _pendingAutoAcceptRoom = new URLSearchParams(location.search).get("auto_accept_room") || "";
+
+async function checkPendingIncomingCall() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch(`/api/call/pending/${encodeURIComponent(currentUser.user_id)}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const d = await res.json();
+    if (d && d.active && d.offer) {
+      if (!activeCall && (!pendingIncomingCall || pendingIncomingCall.room_id !== d.offer.room_id)) {
+        handleIncomingCall(d.offer);
+      } else if (!activeCall && pendingIncomingCall && pendingIncomingCall.room_id === d.offer.room_id && !document.hidden) {
+        // User just opened/focused app from iPhone Lock Screen Call banner -> start foreground ringtone now!
+        document.getElementById("incoming-call-modal").style.display = "flex";
+        const aud = document.getElementById("ringtone-audio");
+        if (!aud || aud.paused) startRingtone();
+      }
+      if (_pendingAutoAcceptRoom && d.offer.room_id === _pendingAutoAcceptRoom && pendingIncomingCall) {
+        _pendingAutoAcceptRoom = "";
+        acceptIncomingCall();
+      }
+    } else if (pendingIncomingCall) {
+      // Caller already hung up or timed out -> dismiss immediately!
+      dismissIncomingCallModal();
+    }
+  } catch(e){}
+}
+
+function autoAcceptCallRoom(roomId) {
+  _pendingAutoAcceptRoom = roomId || "";
+  checkPendingIncomingCall();
+}
+
+function handleIncomingCall(data) {
+  if (activeCall) {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ action: "call_reject", target_id: data.from_id, room_id: data.room_id, reason: "Busy" }));
+    }
+    return;
+  }
+  if (pendingIncomingCall && pendingIncomingCall.room_id === data.room_id) {
+    document.getElementById("incoming-call-modal").style.display = "flex";
+    return;
+  }
+  pendingIncomingCall = data;
+  const isVid = data.call_type === "video";
+  document.getElementById("inc-title").textContent = isVid ? "Incoming Video Call" : "Incoming Voice Call";
+  document.getElementById("inc-from").textContent = `${data.from_name || data.from_id} (${data.from_id})`;
+  document.getElementById("incoming-call-modal").style.display = "flex";
+  // On Android APK or iPhone when app is in background (document.hidden):
+  // - Android uses native IncomingCallActivity ringtone
+  // - iOS must NOT start background <audio> (which hijacks Lock Screen with a paused media player and blocks notification sound!)
+  const isAndroidBg = (window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp() && document.hidden);
+  const isIosBg = (_isIosDevice() && document.hidden);
+  if (!isAndroidBg && !isIosBg) startRingtone();
+
+  // Poll every 1.8s while ringing so caller hang-up ALWAYS closes modal even if mobile WS slept!
+  if (_incPollInt) clearInterval(_incPollInt);
+  _incPollInt = setInterval(() => {
+    if (!pendingIncomingCall) { clearInterval(_incPollInt); _incPollInt = null; return; }
+    checkPendingIncomingCall();
+  }, 1800);
+}
+
+function playRingBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const c = new AudioCtx();
+    const o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.frequency.value = 780; g.gain.value = 0.14;
+    o.start(); setTimeout(() => { o.stop(); c.close(); }, 320);
+  } catch(e){}
+}
+
+async function acceptIncomingCall() {
+  if (!pendingIncomingCall) return;
+  const d = pendingIncomingCall;
+  // Unlock iOS/Safari AudioContext SYNCHRONOUSLY inside user tap gesture BEFORE any await!
+  ensureCallAudioCtx();
+  dismissIncomingCallModal();
+
+  // Double-check with server that Caller did NOT already hang up (blocks ghost accept 100%!)
+  try {
+    const chk = await fetch(`/api/call/pending/${encodeURIComponent(currentUser.user_id)}`, { cache: "no-store" });
+    if (chk.ok) {
+      const info = await chk.json();
+      if (!info.active || !info.offer || info.offer.room_id !== d.room_id) {
+        await appAlert("📵 អ្នកហៅបានបិទ Call រួចហើយ!");
+        return;
+      }
+    }
+  } catch(_){}
+
+  activeCall = {
+    room_id: d.room_id,
+    peer_id: d.from_id,
+    peer_name: d.from_name || d.from_id,
+    call_type: d.call_type || "voice",
+    is_caller: false,
+    connected: false,
+    muted: false,
+    speakerOn: true,
+    camOn: (d.call_type === "video"),
+    facingMode: "user"
+  };
+
+  showCallOverlay();
+  // Acquire Mic + Camera immediately after confirming offer is live
+  ensureCallAudioCtx();
+  await acquireLocalCallMedia(activeCall.call_type === "video", "user");
+  if (!activeCall) return;
+
+  if (!ws || ws.readyState !== 1) connectWS();
+  const sendAccept = () => {
+    if (ws && ws.readyState === 1 && activeCall) {
+      ws.send(JSON.stringify({
+        action: "call_accept",
+        target_id: activeCall.peer_id,
+        room_id: activeCall.room_id,
+        call_type: activeCall.call_type
+      }));
+    }
+  };
+  if (ws && ws.readyState === 1) sendAccept();
+  else setTimeout(sendAccept, 450);
+  startCallMediaStream();
+}
+
+function declineIncomingCall() {
+  if (!pendingIncomingCall) return;
+  const d = pendingIncomingCall;
+  dismissIncomingCallModal();
+  if (ws && ws.readyState === 1) {
+    try {
+      ws.send(JSON.stringify({
+        action: "call_reject",
+        target_id: d.from_id,
+        room_id: d.room_id,
+        reason: `${currentUser.username} declined the call`
+      }));
+    } catch(_){}
+  }
+  // Always send reliable HTTP /api/call/reject so Caller stops ringing even if WS blipped!
+  if (currentUser) {
+    fetch("/api/call/reject", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        user_id: currentUser.user_id,
+        target_id: d.from_id,
+        room_id: d.room_id,
+        reason: `${currentUser.username} declined the call`
+      })
+    }).catch(() => {});
+  }
+}
+
+function showCallOverlay() {
+  if (activeCall.speakerOn === undefined) activeCall.speakerOn = true;
+  const isVid = activeCall.call_type === "video";
+  document.getElementById("call-peer-label").textContent = `${isVid ? "📹" : "📞"} ${activeCall.peer_name} (${activeCall.peer_id})`;
+  document.getElementById("call-status-label").textContent = activeCall.is_caller ? "Calling..." : "Connecting...";
+  document.getElementById("call-stage-name").textContent = activeCall.peer_name;
+  document.getElementById("call-stage-sub").textContent = activeCall.is_caller ? "Calling..." : "Connecting...";
+  document.getElementById("call-remote-img").style.display = "none";
+  document.getElementById("call-voice-placeholder").style.display = "block";
+  document.getElementById("call-local-video").style.display = isVid ? "block" : "none";
+  document.getElementById("wrap-call-cam").style.display = isVid ? "flex" : "none";
+  document.getElementById("wrap-call-flip").style.display = isVid ? "flex" : "none";
+  document.getElementById("btn-call-mute").className = "round-call-btn btn-ctrl-dark";
+  document.getElementById("btn-call-mute").textContent = "🎙️";
+  document.getElementById("lbl-call-mute").textContent = "Mute";
+  document.getElementById("btn-call-speaker").className = "round-call-btn btn-ctrl-on";
+  document.getElementById("btn-call-speaker").textContent = "🔊";
+  document.getElementById("lbl-call-speaker").textContent = "Speaker";
+  document.getElementById("call-overlay").style.display = "flex";
+}
+
+function ensureCallAudioCtx() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!callAudioCtx || callAudioCtx.state === "closed") {
+      callAudioCtx = new AudioCtx();
+    }
+    if (callAudioCtx.state === "suspended") {
+      callAudioCtx.resume().catch(() => {});
+    }
+  } catch(e){}
+}
+
+let _sendingVideoFrame = false;
+
+async function attachLocalVideoStream(vStream) {
+  const vidEl = document.getElementById("call-local-video");
+  if (!vidEl) return;
+  vidEl.muted = true;
+  vidEl.playsInline = true;
+  vidEl.setAttribute("playsinline", "");
+  vidEl.setAttribute("webkit-playsinline", "");
+  vidEl.srcObject = vStream;
+  vidEl.style.display = "block";
+  try { await vidEl.play(); } catch(e){}
+}
+
+async function acquireLocalCallMedia(needVideo, facingMode) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  let combined = null;
+  if (needVideo) {
+    // Request Audio + Video TOGETHER in ONE getUserMedia call (critical for iOS Safari & Android!)
+    try {
+      combined = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: { facingMode: facingMode || "user", width: { ideal: 480 }, height: { ideal: 360 } }
+      });
+    } catch (e1) {
+      try {
+        combined = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      } catch (e2) {
+        // Fallback: try video-only and audio-only independently
+        try {
+          const vOnly = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facingMode || "user", width: { ideal: 480 }, height: { ideal: 360 } }
+          });
+          callCamStream = vOnly;
+        } catch (e3) {
+          try { callCamStream = await navigator.mediaDevices.getUserMedia({ video: true }); } catch(_){}
+        }
+        try {
+          callMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        } catch(_){}
+      }
+    }
+    if (combined) {
+      const aTracks = combined.getAudioTracks();
+      const vTracks = combined.getVideoTracks();
+      if (aTracks.length) callMicStream = new MediaStream(aTracks);
+      if (vTracks.length) callCamStream = new MediaStream(vTracks);
+    }
+    if (callCamStream && activeCall && activeCall.camOn) {
+      await attachLocalVideoStream(callCamStream);
+    }
+  } else {
+    try {
+      callMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch(_){}
+  }
+}
+
+function startVideoFrameLoop() {
+  if (callCamInt) { clearInterval(callCamInt); callCamInt = null; }
+  _sendingVideoFrame = false;
+  const vidEl = document.getElementById("call-local-video");
+  const canvas = document.getElementById("call-capture-canvas");
+  const ctx2d = canvas.getContext("2d");
+
+  callCamInt = setInterval(() => {
+    if (!activeCall || !activeCall.camOn || !callCamStream || !callWs || callWs.readyState !== 1) return;
+    if (_sendingVideoFrame) return;
+    if (vidEl.paused && vidEl.srcObject) { vidEl.play().catch(() => {}); }
+    if (vidEl.readyState < 2 || !vidEl.videoWidth || !vidEl.videoHeight) return;
+
+    // Preserve natural camera aspect ratio (Portrait on Phone vs Landscape on PC)
+    const vw = vidEl.videoWidth;
+    const vh = vidEl.videoHeight;
+    const maxSide = 320;
+    const scale = maxSide / Math.max(vw, vh);
+    const tw = Math.max(80, Math.round(vw * scale));
+    const th = Math.max(80, Math.round(vh * scale));
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw;
+      canvas.height = th;
+    }
+
+    try {
+      ctx2d.drawImage(vidEl, 0, 0, tw, th);
+    } catch(e) { return; }
+
+    _sendingVideoFrame = true;
+    const sendBytes = (u8) => {
+      try {
+        if (u8 && u8.byteLength > 0 && callWs && callWs.readyState === 1) {
+          const pkt = new Uint8Array(1 + u8.byteLength);
+          pkt[0] = 2;
+          pkt.set(u8, 1);
+          callWs.send(pkt);
+        }
+      } catch(_){}
+      _sendingVideoFrame = false;
+    };
+
+    if (canvas.toBlob) {
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          try {
+            const b64 = canvas.toDataURL("image/jpeg", 0.55).split(",")[1];
+            const bin = atob(b64);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            sendBytes(arr);
+          } catch(_) { _sendingVideoFrame = false; }
+          return;
+        }
+        try {
+          const ab = await blob.arrayBuffer();
+          sendBytes(new Uint8Array(ab));
+        } catch(_) { _sendingVideoFrame = false; }
+      }, "image/jpeg", 0.55);
+    } else {
+      try {
+        const b64 = canvas.toDataURL("image/jpeg", 0.55).split(",")[1];
+        const bin = atob(b64);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        sendBytes(arr);
+      } catch(_) { _sendingVideoFrame = false; }
+    }
+  }, 115);
+}
+
+async function startCallMediaStream() {
+  if (!activeCall || activeCall.connected) return;
+  activeCall.connected = true;
+  callStartTs = Date.now();
+  callNextPlayTime = 0;
+
+  document.getElementById("call-stage-sub").textContent = "🟢 Connected";
+  callClockInt = setInterval(() => {
+    const t = fmtSec((Date.now() - callStartTs) / 1000);
+    document.getElementById("call-status-label").textContent = `🟢 ${t}`;
+    if (activeCall && activeCall.call_type === "voice") {
+      document.getElementById("call-stage-sub").textContent = `🟢 In Call — ${t}`;
+    }
+  }, 1000);
+
+  // 1. Open binary call media WebSocket
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const url = `${proto}://${location.host}/ws_call/${encodeURIComponent(activeCall.room_id)}/${encodeURIComponent(currentUser.user_id)}`;
+  callWs = new WebSocket(url);
+  callWs.binaryType = "arraybuffer";
+
+  ensureCallAudioCtx();
+
+  callWs.onmessage = (evt) => {
+    if (!(evt.data instanceof ArrayBuffer)) return;
+    const bytes = new Uint8Array(evt.data);
+    if (!bytes.length) return;
+    const kind = bytes[0];
+    if (kind === 1) {
+      playRemotePcm(bytes.subarray(1));
+    } else if (kind === 2) {
+      renderRemoteJpeg(bytes.subarray(1));
+    }
+  };
+
+  // 2. If local media wasn't pre-acquired during tap gesture, acquire now
+  if (!callMicStream && !(activeCall.call_type === "video" && callCamStream)) {
+    await acquireLocalCallMedia(activeCall.call_type === "video" && activeCall.camOn, activeCall.facingMode);
+  }
+  if (!activeCall) return;
+
+  // 3. Wire Microphone PCM streaming (prefix 0x01)
+  if (callMicStream && callAudioCtx) {
+    try {
+      if (callAudioCtx.state === "suspended") await callAudioCtx.resume();
+      const src = callAudioCtx.createMediaStreamSource(callMicStream);
+      callMicNode = callAudioCtx.createScriptProcessor(2048, 1, 1);
+      callMicNode.onaudioprocess = (e) => {
+        if (!activeCall || activeCall.muted || !callWs || callWs.readyState !== 1) return;
+        const pcm = downsampleToInt16(e.inputBuffer.getChannelData(0), callAudioCtx.sampleRate, 16000);
+        const pkt = new Uint8Array(1 + pcm.byteLength);
+        pkt[0] = 1;
+        pkt.set(new Uint8Array(pcm.buffer), 1);
+        callWs.send(pkt);
+      };
+      src.connect(callMicNode);
+      callMicNode.connect(callAudioCtx.destination);
+    } catch (e) {
+      document.getElementById("call-stage-sub").textContent = "🟢 Connected (Mic Error)";
+    }
+  } else {
+    document.getElementById("call-stage-sub").textContent = "🟢 Connected (No Mic)";
+  }
+
+  // 4. Start Video JPEG streaming (prefix 0x02) if Video Call
+  if (activeCall.call_type === "video" && activeCall.camOn) {
+    if (callCamStream) {
+      await attachLocalVideoStream(callCamStream);
+      startVideoFrameLoop();
+    } else {
+      await startCallCamera();
+    }
+  }
+}
+
+async function startCallCamera() {
+  stopCallCamera();
+  if (!activeCall || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  try {
+    try {
+      callCamStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: activeCall.facingMode || "user", width: { ideal: 480 }, height: { ideal: 360 } }
+      });
+    } catch (e1) {
+      callCamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    }
+    if (!activeCall || !activeCall.camOn) { stopCallCamera(); return; }
+    await attachLocalVideoStream(callCamStream);
+    startVideoFrameLoop();
+  } catch (e) {
+    document.getElementById("call-local-video").style.display = "none";
+  }
+}
+
+function stopCallCamera() {
+  if (callCamInt) { clearInterval(callCamInt); callCamInt = null; }
+  _sendingVideoFrame = false;
+  if (callCamStream) {
+    try { callCamStream.getTracks().forEach(t => t.stop()); } catch(e){}
+    callCamStream = null;
+  }
+  const vidEl = document.getElementById("call-local-video");
+  if (vidEl) vidEl.srcObject = null;
+}
+
+function playRemotePcm(u8) {
+  if (!callAudioCtx || u8.byteLength < 2) return;
+  try {
+    const sampleCount = Math.floor(u8.byteLength / 2);
+    const dv = new DataView(u8.buffer, u8.byteOffset, sampleCount * 2);
+    const audioBuf = callAudioCtx.createBuffer(1, sampleCount, 16000);
+    const ch = audioBuf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) ch[i] = dv.getInt16(i * 2, true) / 32768.0;
+    const src = callAudioCtx.createBufferSource();
+    src.buffer = audioBuf;
+    const gainNode = callAudioCtx.createGain();
+    gainNode.gain.value = (activeCall && activeCall.speakerOn === false) ? 0.5 : 1.75;
+    src.connect(gainNode);
+    gainNode.connect(callAudioCtx.destination);
+    const now = callAudioCtx.currentTime;
+    if (callNextPlayTime < now || callNextPlayTime > now + 0.5) callNextPlayTime = now;
+    src.start(callNextPlayTime);
+    callNextPlayTime += audioBuf.duration;
+  } catch(e){}
+}
+
+function renderRemoteJpeg(u8) {
+  const blob = new Blob([u8], { type: "image/jpeg" });
+  const objUrl = URL.createObjectURL(blob);
+  const img = document.getElementById("call-remote-img");
+  img.src = objUrl;
+  img.style.display = "block";
+  document.getElementById("call-voice-placeholder").style.display = "none";
+  if (lastRemoteObjUrl) URL.revokeObjectURL(lastRemoteObjUrl);
+  lastRemoteObjUrl = objUrl;
+}
+
+function toggleCallSpeaker() {
+  if (!activeCall) return;
+  activeCall.speakerOn = !activeCall.speakerOn;
+  const btn = document.getElementById("btn-call-speaker");
+  const lbl = document.getElementById("lbl-call-speaker");
+  btn.textContent = activeCall.speakerOn ? "🔊" : "🔈";
+  btn.className = "round-call-btn " + (activeCall.speakerOn ? "btn-ctrl-on" : "btn-ctrl-dark");
+  lbl.textContent = activeCall.speakerOn ? "Speaker" : "Normal";
+}
+
+function toggleCallMute() {
+  if (!activeCall) return;
+  activeCall.muted = !activeCall.muted;
+  const btn = document.getElementById("btn-call-mute");
+  const lbl = document.getElementById("lbl-call-mute");
+  btn.textContent = activeCall.muted ? "🔇" : "🎙️";
+  btn.className = "round-call-btn " + (activeCall.muted ? "btn-ctrl-warn" : "btn-ctrl-dark");
+  lbl.textContent = activeCall.muted ? "Unmute" : "Mute";
+}
+
+function toggleCallCam() {
+  if (!activeCall) return;
+  activeCall.camOn = !activeCall.camOn;
+  const btn = document.getElementById("btn-call-cam");
+  const lbl = document.getElementById("lbl-call-cam");
+  btn.className = "round-call-btn " + (activeCall.camOn ? "btn-ctrl-dark" : "btn-ctrl-warn");
+  lbl.textContent = activeCall.camOn ? "Cam Off" : "Cam On";
+  if (activeCall.camOn) startCallCamera();
+  else { stopCallCamera(); document.getElementById("call-local-video").style.display = "none"; }
+}
+
+function flipCallCam() {
+  if (!activeCall) return;
+  activeCall.facingMode = activeCall.facingMode === "user" ? "environment" : "user";
+  if (activeCall.camOn) startCallCamera();
+}
+
+function endActiveCall(notifyPeer) {
+  const prev = activeCall;
+  activeCall = null;
+  if (callClockInt) { clearInterval(callClockInt); callClockInt = null; }
+  stopCallCamera();
+  try { if (callMicNode) callMicNode.disconnect(); } catch(e){}
+  try { if (callMicStream) callMicStream.getTracks().forEach(t => t.stop()); } catch(e){}
+  try { if (callAudioCtx) callAudioCtx.close(); } catch(e){}
+  try { if (callWs) callWs.close(); } catch(e){}
+  callMicNode = callMicStream = callAudioCtx = callWs = null;
+  if (lastRemoteObjUrl) { URL.revokeObjectURL(lastRemoteObjUrl); lastRemoteObjUrl = null; }
+  document.getElementById("call-overlay").style.display = "none";
+  if (window.AndroidBridge && AndroidBridge.cancelCallPopup) {
+    try { AndroidBridge.cancelCallPopup(); } catch(_){}
+  }
+
+  if (notifyPeer && prev) {
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify({ action: "call_end", target_id: prev.peer_id, room_id: prev.room_id })); } catch(_){}
+    }
+    // Also send reliable HTTP /api/call/end (keepalive) so cancel NEVER gets lost if WS blipped!
+    if (currentUser) {
+      fetch("/api/call/end", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({ user_id: currentUser.user_id, target_id: prev.peer_id, room_id: prev.room_id })
+      }).catch(() => {});
+    }
+  }
+}
+
+// =============================================================================
+// UTILITIES (EMOJI, LIGHTBOX, LOCATION, SEARCH, FRIENDS, GROUPS, PROFILE)
+// =============================================================================
+function toggleEmoji() {
+  const box = document.getElementById("emoji-popup");
+  box.style.display = box.style.display === "grid" ? "none" : "grid";
+}
+let _lbItems = [];
+let _lbIndex = 0;
+
+function _renderLightboxItem() {
+  const it = _lbItems[_lbIndex];
+  if (!it) return;
+  const img = document.getElementById("lb-img");
+  const vid = document.getElementById("lb-video");
+  const prevBtn = document.getElementById("lb-prev");
+  const nextBtn = document.getElementById("lb-next");
+  const cntEl = document.getElementById("lb-counter");
+  const dl = document.getElementById("lb-download");
+
+  try { vid.pause(); } catch(e){}
+  if (it.kind === "video") {
+    img.style.display = "none";
+    img.src = "";
+    vid.src = it.url;
+    vid.style.display = "block";
+    vid.volume = getSavedMediaVol() / 100.0;
+    vid.play().catch(() => {});
+  } else {
+    vid.style.display = "none";
+    vid.removeAttribute("src");
+    img.src = it.url;
+    img.style.display = "block";
+  }
+  dl.href = it.url;
+  const multi = _lbItems.length > 1;
+  prevBtn.style.display = multi ? "inline-block" : "none";
+  nextBtn.style.display = multi ? "inline-block" : "none";
+  cntEl.style.display = multi ? "inline-block" : "none";
+  if (multi) cntEl.textContent = `${_lbIndex + 1} / ${_lbItems.length}`;
+}
+
+function openLightbox(url) {
+  _lbItems = [{ kind: "image", url }];
+  _lbIndex = 0;
+  _renderLightboxItem();
+  document.getElementById("lightbox").style.display = "flex";
+}
+
+function openAlbumLightbox(albKey, idx) {
+  const arr = _renderedAlbumMap[albKey];
+  if (!arr || !arr.length) return;
+  _lbItems = arr;
+  _lbIndex = Math.max(0, Math.min(idx || 0, arr.length - 1));
+  _renderLightboxItem();
+  document.getElementById("lightbox").style.display = "flex";
+}
+
+function stepLightbox(delta) {
+  if (_lbItems.length <= 1) return;
+  _lbIndex = (_lbIndex + delta + _lbItems.length) % _lbItems.length;
+  _renderLightboxItem();
+}
+
+function closeLightbox() {
+  const vid = document.getElementById("lb-video");
+  try { vid.pause(); vid.removeAttribute("src"); } catch(e){}
+  document.getElementById("lightbox").style.display = "none";
+}
+
+document.addEventListener("keydown", (e) => {
+  const lb = document.getElementById("lightbox");
+  if (!lb || lb.style.display !== "flex") return;
+  if (e.key === "Escape") closeLightbox();
+  else if (e.key === "ArrowLeft") stepLightbox(-1);
+  else if (e.key === "ArrowRight") stepLightbox(1);
+});
+
+async function shareLocation() {
+  if (!activeTarget) return;
+
+  const sendMapsUrl = (url, lat, lon, source) => {
+    if (lat != null && lon != null && currentUser) {
+      fetch("/api/user/location", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ user_id: currentUser.user_id, lat, lon, source })
+      }).catch(() => {});
+    }
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({
+        action: "send_message",
+        target_type: activeTarget.type,
+        target_id: activeTarget.id,
+        msg_type: "location",
+        content: url
+      }));
+    }
+  };
+
+  // 1. Try high-accuracy GPS on Phone / HTTPS browser (auto-detect!)
+  if (navigator.geolocation && window.isSecureContext) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const url = `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
+        sendMapsUrl(url, lat, lon, "gps");
+      },
+      async () => {
+        // Fallback to IP auto-detect if GPS denied/unavailable
+        try {
+          const r = await fetch("https://ipwho.is/");
+          const d = await r.json();
+          if (d && d.success && d.latitude != null) {
+            const url = `https://www.google.com/maps?q=${Number(d.latitude).toFixed(6)},${Number(d.longitude).toFixed(6)}`;
+            sendMapsUrl(url, Number(d.latitude), Number(d.longitude), "web_ip");
+            return;
+          }
+        } catch(e){}
+        const loc = prompt("Enter location or Google Maps link:");
+        if (loc && loc.trim()) sendMapsUrl(loc.trim(), null, null, "manual");
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+    );
+    return;
+  }
+
+  // 2. HTTP / Desktop fallback: Auto-detect via IP geolocation
+  try {
+    const r = await fetch("https://ipwho.is/");
+    const d = await r.json();
+    if (d && d.success && d.latitude != null) {
+      const url = `https://www.google.com/maps?q=${Number(d.latitude).toFixed(6)},${Number(d.longitude).toFixed(6)}`;
+      sendMapsUrl(url, Number(d.latitude), Number(d.longitude), "web_ip");
+      return;
+    }
+  } catch(e){}
+
+  const loc = prompt("Enter location or Google Maps link:");
+  if (loc && loc.trim()) sendMapsUrl(loc.trim(), null, null, "manual");
+}
+async function searchChat() {
+  const kw = await appPrompt("Search Chat", "", "Enter keyword...");
+  if (!kw) return;
+  const found = messages.find(m => (m.content || "").toLowerCase().includes(kw.toLowerCase()));
+  if (found) appAlert(`Found: ${found.sender_name}: ${found.content}`);
+  else appAlert("No matching message found.");
+}
+async function clearChat() {
+  if (!activeTarget || !(await appConfirm(`Clear all messages in '${activeTarget.name}'?`))) return;
+  await fetch("/api/messages/clear", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, target_type: activeTarget.type, target_id: activeTarget.id })
+  });
+}
+async function addFriend() {
+  const fid = await appPrompt("Add Friend (ID or Phone)", "", "Enter Friend ID or Phone Number");
+  if (!fid || !fid.trim()) return;
+  const res = await fetch("/api/friends/add", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid.trim().toUpperCase() })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    if (data.status === "already_friends") {
+      appAlert("You are already friends with " + data.username + ".");
+    } else if (data.status === "accepted") {
+      appAlert("Confirmed friend request with " + data.username + "!");
+      refreshContacts();
+    } else {
+      appAlert("Friend request sent to " + data.username + ". Waiting for confirmation.");
+    }
+  }
+  else appAlert(data.detail || "Failed");
+}
+async function refreshFriendRequests() {
+  if (!currentUser) return;
+  const box = document.getElementById("friend-requests-box");
+  if (!box) return;
+  try {
+    const res = await fetch(`/api/friends/requests/${encodeURIComponent(currentUser.user_id)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const reqs = data.requests || [];
+    const badge = document.getElementById("notif-badge");
+    if (badge) {
+      if (reqs.length > 0) {
+        badge.textContent = reqs.length;
+        badge.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+      }
+    }
+    if (!reqs.length) {
+      box.style.display = "none";
+      box.innerHTML = "";
+      return;
+    }
+    box.style.display = "block";
+    box.innerHTML = `<div style="font-weight:800;margin-bottom:6px;">Friend Requests (${reqs.length})</div>` +
+      reqs.map(r => {
+        const name = (r.username || r.user_id).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        const uid = (r.user_id || "").replace(/[<>&"']/g, "");
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid rgba(255,255,255,0.12);">
+          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>${name}</b> <span style="opacity:0.75;font-size:11px;">(${uid})</span></div>
+          <div style="display:flex;gap:4px;flex-shrink:0;">
+            <button type="button" onclick="confirmFriendRequest('${uid}')" style="padding:4px 8px;border:none;border-radius:6px;background:#10b981;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">Confirm</button>
+            <button type="button" onclick="rejectFriendRequest('${uid}')" style="padding:4px 8px;border:none;border-radius:6px;background:rgba(239,68,68,0.85);color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">Decline</button>
+          </div>
+        </div>`;
+      }).join("");
+  } catch(e) {}
+}
+async function confirmFriendRequest(fid) {
+  if (!currentUser) return;
+  const res = await fetch("/api/friends/confirm", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid })
+  });
+  if (res.ok) {
+    refreshContacts();
+  } else {
+    const data = await res.json().catch(() => ({}));
+    appAlert(data.detail || "Confirm failed");
+  }
+}
+async function rejectFriendRequest(fid) {
+  if (!currentUser) return;
+  const res = await fetch("/api/friends/reject", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid })
+  });
+  if (res.ok) refreshFriendRequests();
+}
+async function openFriendNotifications() {
+  await refreshFriendRequests();
+  const box = document.getElementById("friend-requests-box");
+  if (box && box.style.display !== "none") {
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } else {
+    appAlert("No new friend requests.");
+  }
+}
+function openProfileModal() {
+  if (currentUser) {
+    const pn = document.getElementById("pm-name");
+    const pa = document.getElementById("pm-avatar");
+    if (pn) pn.textContent = currentUser.username || "User";
+    if (pa) {
+      const av = document.getElementById("my-avatar");
+      if (av) pa.innerHTML = av.innerHTML;
+    }
+  }
+  const m = document.getElementById("profile-modal");
+  if (m) m.style.display = "flex";
+}
+function closeProfileModal() {
+  const m = document.getElementById("profile-modal");
+  if (m) m.style.display = "none";
+}
+function openFriendProfileModal() {
+  if (!activeTarget) return;
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type) || {};
+  const av = document.getElementById("ch-avatar");
+  const fpmAv = document.getElementById("fpm-avatar");
+  const fpmName = document.getElementById("fpm-name");
+  const fpmSt = document.getElementById("fpm-status");
+  const fpmPh = document.getElementById("fpm-phone");
+  const fpmStats = document.getElementById("fpm-media-stats");
+  if (fpmAv && av) fpmAv.innerHTML = av.innerHTML;
+  if (fpmName) fpmName.textContent = activeTarget.name || c.name || activeTarget.id;
+  if (fpmSt) {
+    const online = !!c.is_online;
+    fpmSt.textContent = online ? "online" : "last seen recently";
+    fpmSt.style.color = online ? "#38bdf8" : "#94a3b8";
+  }
+  if (fpmPh) {
+    fpmPh.textContent = c.phone ? c.phone : ("ID: " + activeTarget.id);
+  }
+  if (fpmStats) {
+    let photos = 0, videos = 0, files = 0, links = 0, voices = 0;
+    const list = (typeof messages !== "undefined" && Array.isArray(messages)) ? messages : [];
+    list.forEach(m => {
+      if (m.msg_type === "image") photos++;
+      else if (m.msg_type === "video") videos++;
+      else if (m.msg_type === "voice" || m.msg_type === "audio") voices++;
+      else if (m.msg_type === "file") files++;
+      if (m.content && /https?:\/\//i.test(m.content)) links++;
+    });
+    fpmStats.innerHTML = `
+      <div>🖼️ ${photos} photos</div>
+      <div>🎬 ${videos} videos</div>
+      <div>📄 ${files} files</div>
+      <div>🔗 ${links} shared links</div>
+      <div>🎤 ${voices} voice messages</div>
+    `;
+  }
+  const m = document.getElementById("friend-profile-modal");
+  if (m) m.style.display = "flex";
+}
+function closeFriendProfileModal() {
+  const m = document.getElementById("friend-profile-modal");
+  if (m) m.style.display = "none";
+}
+function shareFriendContact() {
+  if (!activeTarget) return;
+  const txt = `${activeTarget.name || activeTarget.id} (ID: ${activeTarget.id})`;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(()=>{});
+  appAlert("Copied contact: " + txt);
+}
+async function deleteFriendContact() {
+  if (!activeTarget || !currentUser) return;
+  closeFriendProfileModal();
+  await fetch("/api/contacts/delete", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, target_type: activeTarget.type, target_id: activeTarget.id })
+  }).catch(()=>{});
+  refreshContacts();
+  backToList();
+}
+let currentLang = localStorage.getItem("chat_lang") || "en";
+function toggleLanguage() {
+  currentLang = currentLang === "en" ? "km" : "en";
+  localStorage.setItem("chat_lang", currentLang);
+  const lbl = document.getElementById("pm-lang-label");
+  if (lbl) lbl.textContent = currentLang === "en" ? "English" : "Khmer";
+  appAlert(currentLang === "en" ? "Language set to English" : "Language set to Khmer");
+}
+function uploadProfilePhoto() {
+  if (!currentUser) return;
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/*";
+  inp.onchange = async () => {
+    const file = inp.files && inp.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    const up = await fetch("/api/upload", { method: "POST", body: fd });
+    if (!up.ok) { appAlert("Upload failed."); return; }
+    const udata = await up.json();
+    const url = udata.url || udata.file_url || "";
+    if (!url) return;
+    const res = await fetch("/api/profile/update", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, avatar_url: url })
+    });
+    if (res.ok) {
+      currentUser.avatar_url = url;
+      const html = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+      const myAv = document.getElementById("my-avatar");
+      const pmAv = document.getElementById("pm-avatar");
+      if (myAv) myAv.innerHTML = html;
+      if (pmAv) pmAv.innerHTML = html;
+      appAlert("Profile photo updated!");
+    }
+  };
+  inp.click();
+}
+async function editUsernameOnly() {
+  if (!currentUser) return;
+  const name = await appPrompt("Edit Username", currentUser.username || "", "Enter new username");
+  if (!name || !name.trim()) return;
+  const res = await fetch("/api/profile/update", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, username: name.trim() })
+  });
+  if (res.ok) {
+    currentUser.username = name.trim();
+    const mn = document.getElementById("my-name");
+    const pn = document.getElementById("pm-name");
+    if (mn) mn.textContent = currentUser.username;
+    if (pn) pn.textContent = currentUser.username;
+    appAlert("Username updated!");
+  }
+}
+function openSideMenu() {
+  if (currentUser) {
+    const mn = document.getElementById("menu-name");
+    const mi = document.getElementById("menu-id");
+    const mp = document.getElementById("menu-phone");
+    const ma = document.getElementById("menu-avatar");
+    if (mn) mn.textContent = currentUser.username || "User";
+    if (mi) mi.textContent = "ID: " + (currentUser.user_id || "-");
+    if (mp) mp.textContent = currentUser.phone ? currentUser.phone : "Not set";
+    if (ma) {
+      const av = document.getElementById("my-avatar");
+      if (av) ma.innerHTML = av.innerHTML;
+    }
+  }
+  const bd = document.getElementById("side-menu-backdrop");
+  const dr = document.getElementById("side-menu-drawer");
+  if (bd) bd.style.display = "block";
+  if (dr) dr.style.left = "0";
+}
+function closeSideMenu() {
+  const bd = document.getElementById("side-menu-backdrop");
+  const dr = document.getElementById("side-menu-drawer");
+  if (bd) bd.style.display = "none";
+  if (dr) dr.style.left = "-290px";
+}
+async function editPhoneNumber() {
+  if (!currentUser) return;
+  const phone = await appPrompt("Phone Number", currentUser.phone || "", "+855 99 322 967");
+  if (phone === null) return;
+  const res = await fetch("/api/profile/update", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, phone: phone.trim() })
+  });
+  if (res.ok) {
+    currentUser.phone = phone.trim();
+    const mp = document.getElementById("menu-phone");
+    if (mp) mp.textContent = currentUser.phone || "Not set";
+    appAlert("Phone number saved!");
+  }
+}
+async function openPhoneContacts() {
+  if (navigator.contacts && navigator.contacts.select) {
+    try {
+      const picked = await navigator.contacts.select(["name", "tel"], { multiple: false });
+      if (picked && picked.length && picked[0].tel && picked[0].tel.length) {
+        const tel = picked[0].tel[0].replace(/\s+/g, "");
+        const res = await fetch("/api/friends/add", {
+          method: "POST", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ user_id: currentUser.user_id, friend_id: tel })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          appAlert("Friend request sent to " + (data.username || tel) + ".");
+        } else {
+          appAlert(data.detail || "Phone number not found.");
+        }
+        return;
+      }
+    } catch (e) {}
+  }
+  addFriend();
+}
+function openSavedMessages() {
+  if (!currentUser) return;
+  openChat({ type: "user", id: currentUser.user_id, name: "Saved Messages", avatar_url: currentUser.avatar_url || "" });
+}
+function toggleNightMode() {
+  const isLight = document.body.classList.toggle("light-mode");
+  const st = document.getElementById("night-mode-status");
+  if (st) st.textContent = isLight ? "OFF" : "ON";
+}
+async function createGroup() {
+  const name = await appPrompt("Group Name", "", "Enter Group Name");
+  if (!name || !name.trim()) return;
+  const membersStr = await appPrompt("Member IDs (comma separated)", "ADMIN", "ADMIN,421421");
+  if (membersStr === null) return;
+  const members = membersStr.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
+  const res = await fetch("/api/groups/create", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ name: name.trim(), created_by: currentUser.user_id, members })
+  });
+  if (res.ok) refreshContacts();
+}
+async function adminGenerateId() {
+  const customId = await appPrompt("Custom ID (Optional)", "", "Leave blank for random 6-digit ID");
+  if (customId === null) return;
+  const name = await appPrompt("Agent Name (Optional)", "", "Leave blank for auto name");
+  if (name === null) return;
+  const pw = await appPrompt("Password (Optional)", "", "Leave blank for auto password");
+  if (pw === null) return;
+  const res = await fetch("/api/admin/generate_id", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ custom_id: customId.trim(), username: name.trim(), password: pw.trim() })
+  });
+  if (res.ok) {
+    const u = (await res.json()).user;
+    appAlert(`✅ Agent Created!\n\n🆔 ID: ${u.user_id}\n🔑 Password: ${u.password}\n👤 Name: ${u.username}`);
+    refreshContacts();
+  } else {
+    const err = await res.json().catch(() => ({}));
+    appAlert("⚠️ " + (err.detail || "Generate ID failed!"));
+  }
+}
+function applyChatBackground() {
+  const panel = document.querySelector(".chat-panel");
+  if (!panel) return;
+  const col = localStorage.getItem("tool_chat_bg_color") || "#e8eef5";
+  const wall = localStorage.getItem("tool_chat_wallpaper") || "";
+  panel.style.backgroundColor = col;
+  if (wall) {
+    panel.style.backgroundImage = `url('${wall}')`;
+    panel.style.backgroundSize = "cover";
+    panel.style.backgroundPosition = "center";
+  } else {
+    panel.style.backgroundImage = "none";
+  }
+}
+applyChatBackground();
+
+let _testingRing = false;
+async function editProfile() {
+  if (!ringCatalog.message_sounds.length && !ringCatalog.call_ringtones.length) {
+    await loadRingCatalog();
+  }
+  document.getElementById("set-username").value = currentUser.username || "";
+  document.getElementById("set-bg-color").value = localStorage.getItem("tool_chat_bg_color") || "#e8eef5";
+  _populateSoundDropdowns();
+  document.getElementById("set-old-pw").value = "";
+  document.getElementById("set-new-pw").value = "";
+  document.getElementById("set-rec-pin").value = "";
+  initWebPushUI();
+  document.getElementById("settings-modal").style.display = "flex";
+}
+function _populateSoundDropdowns() {
+  const msSel = document.getElementById("set-msg-sound-sel");
+  const crSel = document.getElementById("set-call-ring-sel");
+  const curMs = localStorage.getItem("tool_chat_msg_sound_url") || "";
+  const curCr = localStorage.getItem("tool_chat_ringtone_url") || "";
+
+  let msOpts = `<option value="">🔊 Default (message — 0:00:01)</option>`;
+  (ringCatalog.message_sounds || []).forEach(it => {
+    msOpts += `<option value="${esc(it.url)}">💬 ${esc(it.name)} (${esc(it.dur_label)})</option>`;
+  });
+  if (curMs && !(ringCatalog.message_sounds || []).some(it => it.url === curMs)) {
+    const nm = localStorage.getItem("tool_chat_msg_sound_name") || "Custom sound";
+    msOpts += `<option value="${esc(curMs)}">🎵 Custom: ${esc(nm)}</option>`;
+  }
+  msSel.innerHTML = msOpts;
+  msSel.value = curMs;
+
+  let crOpts = `<option value="">🔔 Default (iPhone Reflection — 0:00:29)</option>`;
+  (ringCatalog.call_ringtones || []).forEach(it => {
+    crOpts += `<option value="${esc(it.url)}">🔔 ${esc(it.name)} (${esc(it.dur_label)})</option>`;
+  });
+  if (curCr && !(ringCatalog.call_ringtones || []).some(it => it.url === curCr)) {
+    const nm = localStorage.getItem("tool_chat_ringtone_name") || "Custom ringtone";
+    crOpts += `<option value="${esc(curCr)}">🎵 Custom: ${esc(nm)}</option>`;
+  }
+  crSel.innerHTML = crOpts;
+  crSel.value = curCr;
+
+  const rName = localStorage.getItem("tool_chat_ringtone_name") || "Default (iPhone Reflection)";
+  document.getElementById("set-ring-name").textContent = "Current Call Ringtone: " + rName;
+}
+function onMsgSoundSelect(url) {
+  if (url) {
+    const found = (ringCatalog.message_sounds || []).find(it => it.url === url);
+    localStorage.setItem("tool_chat_msg_sound_url", url);
+    if (found) localStorage.setItem("tool_chat_msg_sound_name", found.name);
+  } else {
+    localStorage.removeItem("tool_chat_msg_sound_url");
+    localStorage.removeItem("tool_chat_msg_sound_name");
+  }
+}
+function onCallRingSelect(url) {
+  if (_testingRing) toggleTestRingtone();
+  if (url) {
+    const found = (ringCatalog.call_ringtones || []).find(it => it.url === url);
+    localStorage.setItem("tool_chat_ringtone_url", url);
+    const nm = found ? found.name : "Custom";
+    localStorage.setItem("tool_chat_ringtone_name", nm);
+    document.getElementById("set-ring-name").textContent = "Current Call Ringtone: " + nm;
+  } else {
+    localStorage.removeItem("tool_chat_ringtone_url");
+    localStorage.removeItem("tool_chat_ringtone_name");
+    document.getElementById("set-ring-name").textContent = "Current Call Ringtone: Default (iPhone Reflection)";
+  }
+}
+function testMsgSound() {
+  if (_testingRing) toggleTestRingtone();
+  playNotifyChime(1.0);
+}
+async function handleMsgSoundChosen(input) {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/upload", { method: "POST", body: fd });
+  if (!res.ok) { alert("Message sound upload failed"); return; }
+  const info = await res.json();
+  localStorage.setItem("tool_chat_msg_sound_url", info.file_url);
+  localStorage.setItem("tool_chat_msg_sound_name", info.file_name || file.name);
+  _populateSoundDropdowns();
+}
+function resetMsgSound() {
+  localStorage.removeItem("tool_chat_msg_sound_url");
+  localStorage.removeItem("tool_chat_msg_sound_name");
+  _populateSoundDropdowns();
+}
+function closeSettingsModal() {
+  if (_testingRing) { stopRingtone(); _testingRing = false; document.getElementById("btn-test-ring").textContent = "▶ Test"; }
+  document.getElementById("settings-modal").style.display = "none";
+}
+function previewChatBgColor(hex) {
+  localStorage.setItem("tool_chat_bg_color", hex);
+  localStorage.removeItem("tool_chat_wallpaper");
+  document.getElementById("set-bg-color").value = hex;
+  applyChatBackground();
+}
+function resetChatBackground() {
+  localStorage.removeItem("tool_chat_bg_color");
+  localStorage.removeItem("tool_chat_wallpaper");
+  document.getElementById("set-bg-color").value = "#e8eef5";
+  applyChatBackground();
+}
+async function handleWallpaperChosen(input) {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/upload", { method: "POST", body: fd });
+  if (!res.ok) { alert("Wallpaper upload failed"); return; }
+  const info = await res.json();
+  localStorage.setItem("tool_chat_wallpaper", info.file_url);
+  applyChatBackground();
+}
+async function handleRingtoneChosen(input) {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/upload", { method: "POST", body: fd });
+  if (!res.ok) { alert("Ringtone upload failed"); return; }
+  const info = await res.json();
+  localStorage.setItem("tool_chat_ringtone_url", info.file_url);
+  localStorage.setItem("tool_chat_ringtone_name", info.file_name || file.name);
+  _populateSoundDropdowns();
+}
+function toggleTestRingtone() {
+  const btn = document.getElementById("btn-test-ring");
+  if (_testingRing) {
+    stopRingtone();
+    _testingRing = false;
+    btn.textContent = "▶ Test";
+  } else {
+    startRingtone();
+    _testingRing = true;
+    btn.textContent = "⏹ Stop";
+  }
+}
+function resetCustomRingtone() {
+  if (_testingRing) toggleTestRingtone();
+  localStorage.removeItem("tool_chat_ringtone_url");
+  localStorage.removeItem("tool_chat_ringtone_name");
+  _populateSoundDropdowns();
+}
+async function saveSettingsModal() {
+  const newName = document.getElementById("set-username").value.trim();
+  if (newName && newName !== currentUser.username) {
+    await fetch("/api/profile/update", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, username: newName })
+    });
+    currentUser.username = newName;
+    updateMyProfileUI();
+  }
+  const oldPw = document.getElementById("set-old-pw").value.trim();
+  const newPw = document.getElementById("set-new-pw").value.trim();
+  const recPin = document.getElementById("set-rec-pin").value.trim();
+  if (newPw || recPin) {
+    const pr = await fetch("/api/password/change", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        user_id: currentUser.user_id, old_password: oldPw,
+        new_password: newPw, recovery_code: recPin || null
+      })
+    });
+    const pd = await pr.json();
+    if (!pr.ok) { await appAlert(pd.detail || "Password update failed!"); return; }
+  }
+  closeSettingsModal();
+  refreshContacts();
+}
+async function handleAvatarChosen(input) {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/upload", { method: "POST", body: fd });
+  if (!res.ok) return;
+  const info = await res.json();
+  await fetch("/api/profile/update", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, avatar_url: info.file_url })
+  });
+  currentUser.avatar_url = info.file_url;
+  updateMyProfileUI();
+  refreshContacts();
+}
+
+// ==============================================================================
+// IPHONE / MOBILE VIEWPORT & SAFE-AREA FIX (NOTCH / DYNAMIC ISLAND / KEYBOARD)
+// ==============================================================================
+(function initMobileSafeArea() {
+  function syncViewport() {
+    const vv = window.visualViewport;
+    const h = vv ? vv.height : window.innerHeight;
+    document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
+    if (vv && vv.offsetTop > 0) window.scrollTo(0, 0);
+  }
+
+  function verifyIosStandaloneSafeArea() {
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isStandalone = window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    if (!isIos || !isStandalone) return;
+
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);";
+    document.body.appendChild(probe);
+    const cs = getComputedStyle(probe);
+    const sat = parseFloat(cs.paddingTop) || 0;
+    const sab = parseFloat(cs.paddingBottom) || 0;
+    probe.remove();
+
+    if (sat < 10) {
+      document.documentElement.style.setProperty("--sat", "54px");
+    }
+    if (sab < 5 && window.screen && Math.max(window.screen.width, window.screen.height) >= 812) {
+      document.documentElement.style.setProperty("--sab", "20px");
+    }
+  }
+
+  syncViewport();
+  verifyIosStandaloneSafeArea();
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncViewport);
+    window.visualViewport.addEventListener("scroll", syncViewport);
+  }
+  window.addEventListener("resize", syncViewport);
+  window.addEventListener("orientationchange", () => setTimeout(() => {
+    syncViewport();
+    verifyIosStandaloneSafeArea();
+  }, 150));
+})();
+</script>
+</body>
+</html>
