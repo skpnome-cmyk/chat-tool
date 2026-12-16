@@ -216,6 +216,11 @@ def init_db():
                 user_agent TEXT DEFAULT '',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS app_settings (
+                k TEXT PRIMARY KEY,
+                v TEXT DEFAULT ''
+            );
             """
         )
         # Auto-migrate existing DBs to include seen_by, album_id & auth columns
@@ -1191,13 +1196,16 @@ async def http_reject_call(req: CallRejectHttpReq):
     if t_id and room_id:
         was = _pending_call_offers.pop(room_id, None)
         ctype = (was.get("call_type") if was else "voice") or "voice"
+        r_txt = req.reason or "Call declined"
+        r_code = "busy" if "busy" in r_txt.lower() else "declined"
         await manager.send_to_user(
             t_id,
             {
                 "event": "call_rejected",
                 "from_id": uid,
                 "room_id": room_id,
-                "reason": req.reason or "Call declined",
+                "reason": r_txt,
+                "reason_code": r_code,
             },
         )
         # Also dismiss callee's own WebView / other devices immediately!
@@ -1559,12 +1567,22 @@ async def delete_user(user_id: str):
 
 
 @app.get("/api/admin/local_profile")
-async def get_admin_local_profile():
-    """Used by the local Admin Desktop App running on the server machine."""
+async def get_admin_local_profile(request: Request):
+    """Used ONLY by the local Admin Desktop App running on localhost (never via Render/Cloudflare)."""
+    client_host = (request.client.host if request.client else "") or ""
+    forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for") or ""
+    host_hdr = (request.headers.get("host") or "").lower()
+    is_local_host_hdr = host_hdr.startswith("127.0.0.1") or host_hdr.startswith("localhost")
+    is_local_ip = (
+        client_host in ("127.0.0.1", "::1", "localhost")
+        or client_host.startswith(("172.", "192.168.", "10."))
+    )
+    if forwarded or not is_local_host_hdr or not is_local_ip:
+        raise HTTPException(status_code=403, detail="Localhost access only")
     with _db_lock:
         conn = _get_conn()
         row = conn.execute(
-            "SELECT user_id, username, role, status, avatar_url FROM users WHERE user_id = 'ADMIN'"
+            "SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone FROM users WHERE user_id = 'ADMIN'"
         ).fetchone()
         conn.close()
     if not row:
@@ -1577,8 +1595,186 @@ async def get_admin_local_profile():
             "role": row["role"],
             "status": row["status"],
             "avatar_url": row["avatar_url"] or "",
+            "phone": row["phone"] or "",
         },
     }
+
+
+# ==============================================================================
+# ADMIN FIXED DOMAIN & CLOUDFLARE TUNNEL CONFIG API (WEB ADMIN + DESKTOP ADMIN)
+# ==============================================================================
+_SERVER_TUNNEL = None
+
+
+def _tunnel_cfg_file_path() -> str:
+    return os.path.join(BASE_DIR, "cloudflare_config.json")
+
+
+def _clean_tunnel_token(raw: str) -> str:
+    t = (raw or "").strip()
+    if t and " " in t:
+        t = t.split()[-1].strip()
+    return t
+
+
+def _clean_custom_url(raw: str) -> str:
+    u = (raw or "").strip().rstrip("/")
+    if u and not u.startswith(("http://", "https://")):
+        u = "https://" + u
+    return u
+
+
+def _load_fixed_domain_cfg() -> dict:
+    token = ""
+    custom_url = ""
+    # 1. Read from local cloudflare_config.json if present
+    cfg_path = _tunnel_cfg_file_path()
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                d = json.load(f)
+                if isinstance(d, dict):
+                    token = str(d.get("token", "") or "").strip()
+                    custom_url = str(d.get("custom_url", "") or "").strip()
+        except Exception:
+            pass
+    # 2. Fall back / merge with SQLite app_settings (persists on Render + Supabase!)
+    try:
+        with _db_lock:
+            conn = _get_conn()
+            rows = conn.execute(
+                "SELECT k, v FROM app_settings WHERE k IN ('tunnel_token', 'tunnel_custom_url')"
+            ).fetchall()
+            conn.close()
+        kv = {r["k"]: (r["v"] or "") for r in rows}
+        if not custom_url and kv.get("tunnel_custom_url"):
+            custom_url = kv["tunnel_custom_url"].strip()
+        if not token and kv.get("tunnel_token"):
+            token = kv["tunnel_token"].strip()
+    except Exception:
+        pass
+    return {"token": _clean_tunnel_token(token), "custom_url": _clean_custom_url(custom_url)}
+
+
+def _save_fixed_domain_cfg(token: str, custom_url: str) -> dict:
+    clean_tok = _clean_tunnel_token(token)
+    clean_url = _clean_custom_url(custom_url)
+    # 1. Persist in SQLite app_settings (also auto-syncs to Supabase if enabled)
+    try:
+        with _db_lock:
+            conn = _get_conn()
+            conn.execute("INSERT OR REPLACE INTO app_settings (k, v) VALUES ('tunnel_token', ?)", (clean_tok,))
+            conn.execute("INSERT OR REPLACE INTO app_settings (k, v) VALUES ('tunnel_custom_url', ?)", (clean_url,))
+            conn.commit()
+            conn.close()
+    except Exception:
+        pass
+    # 2. Persist in local cloudflare_config.json
+    try:
+        with open(_tunnel_cfg_file_path(), "w", encoding="utf-8") as f:
+            json.dump({"token": clean_tok, "custom_url": clean_url}, f, indent=2)
+    except Exception:
+        pass
+    return {"token": clean_tok, "custom_url": clean_url}
+
+
+class TunnelConfigReq(BaseModel):
+    custom_url: Optional[str] = ""
+    token: Optional[str] = ""
+    restart: Optional[bool] = False
+
+
+@app.get("/api/admin/tunnel/config")
+async def get_admin_tunnel_config():
+    cfg = _load_fixed_domain_cfg()
+    return {"ok": True, "custom_url": cfg["custom_url"], "token": cfg["token"]}
+
+
+@app.get("/api/admin/tunnel/status")
+async def get_admin_tunnel_status(request: Request):
+    cfg = _load_fixed_domain_cfg()
+    running = bool(_SERVER_TUNNEL and _SERVER_TUNNEL.is_running())
+    starting = bool(_SERVER_TUNNEL and _SERVER_TUNNEL.starting)
+    pub_url = (_SERVER_TUNNEL.public_url if _SERVER_TUNNEL else "") or cfg["custom_url"]
+    lan_ip = get_lan_ip()
+    lan_url = f"http://{lan_ip}:{DEFAULT_PORT}" if lan_ip else ""
+    host_hdr = (request.headers.get("host") or "").strip()
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
+    if not pub_url and proto == "https" and host_hdr:
+        pub_url = f"https://{host_hdr}"
+    return {
+        "ok": True,
+        "public_url": pub_url,
+        "custom_url": cfg["custom_url"],
+        "has_token": bool(cfg["token"]),
+        "lan_url": lan_url,
+        "running": running,
+        "starting": starting,
+        "can_run_local_tunnel": (os.name == "nt"),
+    }
+
+
+@app.post("/api/admin/tunnel/config")
+async def save_admin_tunnel_config(req: TunnelConfigReq):
+    global _SERVER_TUNNEL
+    cfg = _save_fixed_domain_cfg(req.token or "", req.custom_url or "")
+    restarted = False
+    if req.restart and os.name == "nt":
+        try:
+            from cloudflare_tunnel import CloudflareTunnelRunner
+            if _SERVER_TUNNEL is not None:
+                _SERVER_TUNNEL.stop()
+                _SERVER_TUNNEL = None
+            _SERVER_TUNNEL = CloudflareTunnelRunner(
+                local_port=DEFAULT_PORT,
+                token=cfg["token"],
+                custom_url=cfg["custom_url"],
+            )
+            _SERVER_TUNNEL.start()
+            restarted = True
+        except Exception:
+            pass
+    return {
+        "ok": True,
+        "custom_url": cfg["custom_url"],
+        "has_token": bool(cfg["token"]),
+        "restarted": restarted,
+    }
+
+
+@app.post("/api/admin/tunnel/start")
+async def start_admin_tunnel():
+    global _SERVER_TUNNEL
+    cfg = _load_fixed_domain_cfg()
+    if os.name != "nt":
+        return {
+            "ok": True,
+            "cloud_mode": True,
+            "public_url": cfg["custom_url"],
+            "message": "Cloud server already uses HTTPS natively.",
+        }
+    try:
+        from cloudflare_tunnel import CloudflareTunnelRunner
+        if _SERVER_TUNNEL and _SERVER_TUNNEL.is_running():
+            return {"ok": True, "running": True, "public_url": _SERVER_TUNNEL.public_url or cfg["custom_url"]}
+        _SERVER_TUNNEL = CloudflareTunnelRunner(
+            local_port=DEFAULT_PORT,
+            token=cfg["token"],
+            custom_url=cfg["custom_url"],
+        )
+        _SERVER_TUNNEL.start()
+        return {"ok": True, "starting": True, "public_url": cfg["custom_url"]}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/admin/tunnel/stop")
+async def stop_admin_tunnel():
+    global _SERVER_TUNNEL
+    if _SERVER_TUNNEL is not None:
+        _SERVER_TUNNEL.stop()
+        _SERVER_TUNNEL = None
+    return {"ok": True, "running": False}
 
 
 @app.post("/api/login")
@@ -3491,7 +3687,8 @@ async def _expire_pending_call(room_id: str, caller_id: str, callee_id: str, tim
             "event": "call_rejected",
             "from_id": callee_id,
             "room_id": room_id,
-            "reason": "មិនមានអ្នកលើក (No answer)",
+            "reason": "No Answer",
+            "reason_code": "no_answer",
         },
     )
     await manager.send_to_user(
@@ -3604,7 +3801,8 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                                 "event": "call_rejected",
                                 "from_id": t_id,
                                 "room_id": room_id,
-                                "reason": "អ្នកទទួលកំពុង Offline (User is offline)!",
+                                "reason": "User is offline (No Answer)",
+                                "reason_code": "no_answer",
                             },
                         )
                         await _log_call_history(room_id, "missed")
@@ -3685,18 +3883,39 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                     )
                 elif action == "call_reject":
                     _pending_call_offers.pop(room_id, None)
+                    r_txt = str(data.get("reason", "Call declined"))
+                    r_code = "busy" if "busy" in r_txt.lower() else "declined"
                     await manager.send_to_user(
                         t_id,
                         {
                             "event": "call_rejected",
                             "from_id": uid,
                             "room_id": room_id,
-                            "reason": data.get("reason", "Call declined"),
+                            "reason": r_txt,
+                            "reason_code": r_code,
                         },
                     )
                     await _log_call_history(room_id, "declined", fallback_caller=t_id, fallback_callee=uid, fallback_type=call_type)
                 elif action == "call_end":
                     await _handle_call_end_logic(uid, t_id, room_id)
+                continue
+
+            if action in ("group_call_start", "group_call_join", "group_call_leave", "group_call_cam"):
+                gid = str(data.get("group_id", "")).strip().upper()
+                c_type = str(data.get("call_type", "video"))
+                if not gid:
+                    continue
+                if action == "group_call_start":
+                    await _start_or_join_group_call(uid, gid, c_type, ring_others=True)
+                elif action == "group_call_join":
+                    await _start_or_join_group_call(uid, gid, c_type, ring_others=False, cam_on=bool(data.get("cam_on", c_type == "video")))
+                elif action == "group_call_leave":
+                    await _leave_group_call(uid, gid)
+                elif action == "group_call_cam":
+                    gc = _active_group_calls.get(gid)
+                    if gc and uid in gc["participants"]:
+                        gc["participants"][uid]["cam_on"] = bool(data.get("cam_on", False))
+                        await _broadcast_group_call_state(gid)
                 continue
 
             if action == "mark_seen":
@@ -3852,24 +4071,219 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
 
 
 # ==============================================================================
-# REAL-TIME BINARY MEDIA RELAY FOR LAN VOICE & VIDEO CALLS
+# REAL-TIME BINARY MEDIA RELAY + GROUP VOICE & VIDEO CALLS
 # ==============================================================================
 _call_rooms: Dict[str, Set[WebSocket]] = {}
+_active_group_calls: Dict[str, dict] = {}
+
+
+def _get_group_meta_and_members(gid: str):
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT name, COALESCE(avatar_url,'') AS avatar_url FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        mrows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (gid,)).fetchall()
+        conn.close()
+    if not grp:
+        return None, []
+    return {"name": grp["name"], "avatar_url": grp["avatar_url"]}, [r["user_id"] for r in mrows]
+
+
+def _get_user_brief(uid: str) -> dict:
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id, username, COALESCE(avatar_url,'') AS avatar_url FROM users WHERE user_id = ?", (uid,)).fetchone()
+        conn.close()
+    if not row:
+        return {"user_id": uid, "username": uid, "avatar_url": ""}
+    return {"user_id": row["user_id"], "username": row["username"] or uid, "avatar_url": row["avatar_url"] or ""}
+
+
+def _serialize_group_call(gc: dict) -> dict:
+    return {
+        "group_id": gc["group_id"],
+        "group_name": gc["group_name"],
+        "room_id": gc["room_id"],
+        "call_type": gc["call_type"],
+        "started_by": gc["started_by"],
+        "started_by_name": gc["started_by_name"],
+        "started_at": gc["started_at"],
+        "participants": list(gc["participants"].values()),
+        "count": len(gc["participants"]),
+    }
+
+
+async def _broadcast_group_call_state(gid: str):
+    _, member_ids = _get_group_meta_and_members(gid)
+    gc = _active_group_calls.get(gid)
+    payload = {
+        "event": "group_call_update" if gc else "group_call_ended",
+        "group_id": gid,
+        "call": _serialize_group_call(gc) if gc else None,
+    }
+    for muid in member_ids:
+        await manager.send_to_user(muid, payload)
+
+
+async def _log_group_call_history(gc: dict):
+    dur = max(1.0, time.time() - float(gc.get("started_at", time.time())))
+    ctype = gc.get("call_type", "voice")
+    icon = "📹" if ctype == "video" else "📞"
+    lbl = "Group Video Call" if ctype == "video" else "Group Voice Call"
+    content = f"{icon} {lbl} ({_fmt_call_dur(dur)})"
+    now = _now_str()
+    sender_id = gc.get("started_by", "ADMIN")
+    gid = gc["group_id"]
+    with _db_lock:
+        conn = _get_conn()
+        s_row = conn.execute("SELECT username, avatar_url FROM users WHERE user_id = ?", (sender_id,)).fetchone()
+        s_name = s_row["username"] if s_row else sender_id
+        s_av = s_row["avatar_url"] if s_row else ""
+        cur = conn.execute(
+            """
+            INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, created_at, seen_by)
+            VALUES (?, 'group', ?, 'call', ?, '', '', ?, ?)
+            """,
+            (sender_id, gid, content, now, json.dumps([sender_id])),
+        )
+        msg_id = cur.lastrowid
+        conn.commit()
+        conn.close()
+    msg_obj = {
+        "id": msg_id,
+        "sender_id": sender_id,
+        "sender_name": s_name,
+        "sender_avatar": s_av,
+        "target_type": "group",
+        "target_id": gid,
+        "msg_type": "call",
+        "content": content,
+        "file_url": "",
+        "file_name": "",
+        "album_id": "",
+        "created_at": now,
+        "time_short": _short_time(now),
+        "seen_by": [sender_id],
+    }
+    _, member_ids = _get_group_meta_and_members(gid)
+    for muid in member_ids:
+        await manager.send_to_user(muid, {"event": "new_message", "message": msg_obj})
+
+
+async def _start_or_join_group_call(uid: str, gid: str, call_type: str = "video", ring_others: bool = False, cam_on: bool = None):
+    gmeta, member_ids = _get_group_meta_and_members(gid)
+    if not gmeta:
+        return
+    if uid not in member_ids and uid != "ADMIN":
+        return
+    ub = _get_user_brief(uid)
+    is_new = gid not in _active_group_calls
+    if is_new:
+        room_id = f"grpcall_{gid}_{int(time.time())}"
+        _active_group_calls[gid] = {
+            "group_id": gid,
+            "group_name": gmeta["name"],
+            "room_id": room_id,
+            "call_type": "video" if call_type == "video" else "voice",
+            "started_by": uid,
+            "started_by_name": ub["username"],
+            "started_at": time.time(),
+            "participants": {},
+        }
+    gc = _active_group_calls[gid]
+    eff_cam = (gc["call_type"] == "video") if cam_on is None else bool(cam_on)
+    gc["participants"][uid] = {
+        "user_id": uid,
+        "username": ub["username"],
+        "avatar_url": ub["avatar_url"],
+        "cam_on": eff_cam,
+    }
+    call_data = _serialize_group_call(gc)
+    await manager.send_to_user(uid, {"event": "group_call_joined", "group_id": gid, "call": call_data})
+    await _broadcast_group_call_state(gid)
+
+    if is_new and ring_others:
+        for muid in member_ids:
+            if muid == uid:
+                continue
+            if manager.is_online(muid):
+                await manager.send_to_user(
+                    muid,
+                    {
+                        "event": "group_call_incoming",
+                        "group_id": gid,
+                        "group_name": gmeta["name"],
+                        "room_id": gc["room_id"],
+                        "call_type": gc["call_type"],
+                        "from_id": uid,
+                        "from_name": ub["username"],
+                        "call": call_data,
+                    },
+                )
+            else:
+                c_lbl = "📹 Group Video Call" if gc["call_type"] == "video" else "📞 Group Voice Call"
+                _push_notify_user(
+                    muid,
+                    {
+                        "title": f"{c_lbl} — {gmeta['name']}",
+                        "body": f"{ub['username']} started a call. Tap to Join!",
+                        "tag": f"grpcall_{gid}",
+                        "url": f"/?open_chat=group:{urllib.parse.quote(gid)}",
+                        "is_call": True,
+                    },
+                    ttl=45,
+                    urgency="high",
+                )
+
+
+async def _leave_group_call(uid: str, gid: str):
+    gc = _active_group_calls.get(gid)
+    if not gc:
+        return
+    if uid in gc["participants"]:
+        gc["participants"].pop(uid, None)
+    if not gc["participants"]:
+        ended = _active_group_calls.pop(gid, None)
+        await _broadcast_group_call_state(gid)
+        if ended:
+            await _log_group_call_history(ended)
+    else:
+        await _broadcast_group_call_state(gid)
+
+
+@app.get("/api/groups/{group_id}/call")
+async def get_group_active_call(group_id: str):
+    gid = group_id.strip().upper()
+    gc = _active_group_calls.get(gid)
+    return {
+        "ok": True,
+        "active": bool(gc),
+        "call": _serialize_group_call(gc) if gc else None,
+    }
 
 
 @app.websocket("/ws_call/{room_id}/{user_id}")
 async def call_media_websocket(ws: WebSocket, room_id: str, user_id: str):
     await ws.accept()
+    uid = user_id.strip().upper()
+    is_group_room = room_id.startswith("grpcall_")
+    uid_bytes = uid.encode("utf-8")[:64]
     room = _call_rooms.setdefault(room_id, set())
     room.add(ws)
     try:
         while True:
             data = await ws.receive_bytes()
-            # Relay binary audio (0x01) / video (0x02) chunk to all other peers in room
+            if not data:
+                continue
+            if is_group_room and data[0] in (1, 2):
+                # Tag group call binary frame with sender user_id:
+                # 0x11 = Group Audio, 0x12 = Group Video, [1B uid_len][uid][payload]
+                out = bytes([data[0] + 0x10, len(uid_bytes)]) + uid_bytes + data[1:]
+            else:
+                out = data
             for p_ws in list(room):
                 if p_ws is not ws:
                     try:
-                        await p_ws.send_bytes(data)
+                        await p_ws.send_bytes(out)
                     except Exception:
                         pass
     except WebSocketDisconnect:
@@ -3882,6 +4296,12 @@ async def call_media_websocket(ws: WebSocket, room_id: str, user_id: str):
             r.discard(ws)
             if not r:
                 _call_rooms.pop(room_id, None)
+        if is_group_room:
+            parts = room_id.split("_")
+            if len(parts) >= 3:
+                gid_clean = "_".join(parts[1:-1]).upper()
+                if gid_clean in _active_group_calls and uid in _active_group_calls[gid_clean]["participants"]:
+                    await _leave_group_call(uid, gid_clean)
 
 
 # ==============================================================================

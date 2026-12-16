@@ -651,6 +651,44 @@
       background: #0f172a; box-shadow: 0 6px 20px rgba(0,0,0,0.65);
       display: none; transform: translateZ(0); cursor: pointer;
     }
+    #call-group-grid {
+      display: none; width: 100%; height: 100%; padding: 8px; gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      align-content: center; overflow-y: auto;
+    }
+    .gcall-tile {
+      position: relative; background: #0f172a; border: 2px solid #1e293b;
+      border-radius: 14px; overflow: hidden; min-height: 155px; aspect-ratio: 4/3;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .gcall-tile.speaking {
+      border-color: #22c55e; box-shadow: 0 0 18px rgba(34, 197, 94, 0.45);
+    }
+    .gcall-tile img.gcall-vid {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none;
+    }
+    .gcall-tile .gcall-av {
+      width: 64px; height: 64px; border-radius: 50%; background: #008dce; color: #fff;
+      font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; border: 2px solid rgba(255,255,255,0.3);
+    }
+    .gcall-tile .gcall-av img { width: 100%; height: 100%; object-fit: cover; }
+    .gcall-tile .gcall-lbl {
+      position: absolute; left: 8px; bottom: 8px; right: 8px;
+      background: rgba(0,0,0,0.62); color: #ffffff; font-size: 12px; font-weight: 700;
+      padding: 3px 8px; border-radius: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #group-call-banner {
+      display: none; padding: 8px 14px; background: linear-gradient(90deg, #15803d, #16a34a);
+      color: #ffffff; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.2); z-index: 6;
+    }
+    #group-call-banner .gcb-btn {
+      padding: 6px 16px; border: none; border-radius: 999px; background: #ffffff;
+      color: #15803d; font-size: 12.5px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    }
+    #group-call-banner .gcb-btn:hover { background: #dcfce7; }
     @media (min-width: 769px) {
       #call-local-video { width: 160px; height: 120px; }
     }
@@ -1444,6 +1482,11 @@
           </div>
         </div>
 
+        <div id="group-call-banner">
+          <div id="gcb-info" style="font-size:13px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📞 Group Call active</div>
+          <button type="button" class="gcb-btn" onclick="joinCurrentGroupCall()">Join Call</button>
+        </div>
+
         <div class="messages-area" id="messages-area">
           <div class="empty-state">💬 ជ្រើសរើសអ្នកជជែក ឬ Group នៅខាងឆ្វេងដើម្បីចាប់ផ្តើម!</div>
         </div>
@@ -1650,6 +1693,7 @@
       <div class="call-status" id="call-status-label">00:00</div>
     </div>
     <div class="call-stage">
+      <div id="call-group-grid"></div>
       <img id="call-remote-img" alt="Remote Video" />
       <div id="call-voice-placeholder">
         <div class="call-ring-emblem" style="margin:0 auto 14px;">
@@ -2406,21 +2450,36 @@ function handleWsEvent(data) {
     handleIncomingCall(data);
   } else if (ev === "call_accepted") {
     if (activeCall && activeCall.room_id === data.room_id) {
+      stopRingbackTone();
       startCallMediaStream();
     }
   } else if (ev === "call_rejected") {
     if (activeCall && activeCall.room_id === data.room_id) {
+      stopRingbackTone();
       const reason = data.reason || "Call declined";
-      endActiveCall(false);
-      appAlert("📵 " + reason);
+      const rCode = (data.reason_code || "").toLowerCase();
+      const isNoAns = rCode === "no_answer" || /no\s*answer|offline/i.test(reason);
+      const isBusy = rCode === "busy" || /busy/i.test(reason);
+      finishCallWithTone(
+        isNoAns ? "no_answer" : "busy",
+        isNoAns ? "📵 No Answer" : (isBusy ? "📵 Call Busy" : "📵 Call Declined")
+      );
     }
   } else if (ev === "call_ended") {
     if (pendingIncomingCall && (!data.room_id || pendingIncomingCall.room_id === data.room_id)) {
       dismissIncomingCallModal();
     }
     if (activeCall && (!data.room_id || activeCall.room_id === data.room_id)) {
-      endActiveCall(false);
+      finishCallWithTone("end", "📞 Call Ended");
     }
+  } else if (ev === "group_call_incoming") {
+    handleIncomingGroupCall(data);
+  } else if (ev === "group_call_joined") {
+    handleGroupCallJoined(data);
+  } else if (ev === "group_call_update") {
+    handleGroupCallUpdate(data);
+  } else if (ev === "group_call_ended") {
+    handleGroupCallEnded(data);
   } else if (ev === "presence" || ev === "contacts_updated" || ev === "users_updated") {
     refreshContacts();
     if (typeof refreshAdminUsers === "function" && currentUser && currentUser.user_id === "ADMIN") {
@@ -2813,6 +2872,7 @@ async function openChat(c) {
   if (gsb) gsb.style.display = (c && c.type === "group") ? "inline-flex" : "none";
   toggleGroupInfoSidebar(false);
   updateChatConfirmBar();
+  checkActiveGroupCall(c);
   cancelReply();
   updateChatHeader();
   document.getElementById("app-layout").classList.add("in-chat");
@@ -3402,20 +3462,184 @@ async function stopAndSendVoice() {
 }
 
 // =============================================================================
-// REAL-TIME VOICE & VIDEO CALL (WEB <-> WEB AND WEB <-> PC DESKTOP APP!)
+// REAL-TIME VOICE & VIDEO CALL (1-ON-1 + GROUP CALLS + ALL 5 CALL STATE TONES!)
 // =============================================================================
+let _ringbackInterval = null;
+let _ringbackCtx = null;
+let _activeGroupCallsMap = {}; // group_id -> call info
+let _groupPeerNextPlayTime = {}; // uid -> audioCtx time
+let _groupPeerObjUrls = {}; // uid -> blob URL
+let _groupPeerSpeakTimers = {}; // uid -> timeout id
+let _callClosingTimer = null;
+
+function _getToneCtx() {
+  try {
+    if (callAudioCtx && callAudioCtx.state !== "closed") {
+      if (callAudioCtx.state === "suspended") callAudioCtx.resume().catch(() => {});
+      return callAudioCtx;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!_ringbackCtx || _ringbackCtx.state === "closed") _ringbackCtx = new AC();
+    if (_ringbackCtx.state === "suspended") _ringbackCtx.resume().catch(() => {});
+    return _ringbackCtx;
+  } catch (_) { return null; }
+}
+
+function _playDualTonePulse(freqs, startOffset, duration, vol) {
+  const ctx = _getToneCtx();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + startOffset;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+    g.gain.setValueAtTime(vol, t0 + Math.max(0.02, duration - 0.02));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    g.connect(ctx.destination);
+    freqs.forEach(f => {
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.setValueAtTime(f, t0);
+      o.connect(g);
+      o.start(t0);
+      o.stop(t0 + duration + 0.02);
+    });
+  } catch (_) {}
+}
+
+// 1. CALL REQUEST TONE (Ringback: gentle "toot... toot..." every 3.2s)
+function startRingbackTone() {
+  stopRingbackTone();
+  const vol = Math.max(0.06, Math.min(0.18, (getSavedMediaVol() / 100.0) * 0.14));
+  const pulse = () => _playDualTonePulse([440, 480], 0, 1.0, vol);
+  pulse();
+  _ringbackInterval = setInterval(pulse, 3200);
+}
+function stopRingbackTone() {
+  if (_ringbackInterval) { clearInterval(_ringbackInterval); _ringbackInterval = null; }
+}
+
+// 3. CALL BUSY / DECLINED TONE (3 fast crisp beeps: 480Hz + 620Hz)
+function playBusyTone() {
+  const vol = Math.max(0.08, Math.min(0.22, (getSavedMediaVol() / 100.0) * 0.16));
+  _playDualTonePulse([480, 620], 0.00, 0.22, vol);
+  _playDualTonePulse([480, 620], 0.36, 0.22, vol);
+  _playDualTonePulse([480, 620], 0.72, 0.22, vol);
+}
+
+// 4. NO ANSWER TONE (2 soft descending tones)
+function playNoAnswerTone() {
+  const vol = Math.max(0.08, Math.min(0.20, (getSavedMediaVol() / 100.0) * 0.15));
+  _playDualTonePulse([520], 0.00, 0.32, vol);
+  _playDualTonePulse([380], 0.42, 0.45, vol);
+}
+
+// 5. END CALL TONE (smooth iPhone/Telegram 2-note descending hang-up chime)
+function playEndCallTone() {
+  const vol = Math.max(0.08, Math.min(0.22, (getSavedMediaVol() / 100.0) * 0.16));
+  _playDualTonePulse([620], 0.00, 0.11, vol);
+  _playDualTonePulse([420], 0.12, 0.16, vol);
+}
+
+function finishCallWithTone(toneType, statusText) {
+  stopRingbackTone();
+  if (_callClosingTimer) { clearTimeout(_callClosingTimer); _callClosingTimer = null; }
+  if (toneType === "busy") playBusyTone();
+  else if (toneType === "no_answer") playNoAnswerTone();
+  else playEndCallTone();
+
+  const overlay = document.getElementById("call-overlay");
+  if (overlay && overlay.style.display === "flex" && statusText) {
+    const stLbl = document.getElementById("call-status-label");
+    const subLbl = document.getElementById("call-stage-sub");
+    if (stLbl) stLbl.textContent = statusText;
+    if (subLbl) subLbl.textContent = statusText;
+    // Stop active streams immediately, keep status text visible briefly for user clarity
+    const prev = activeCall;
+    activeCall = null;
+    if (callClockInt) { clearInterval(callClockInt); callClockInt = null; }
+    stopCallCamera();
+    try { if (callMicNode) callMicNode.disconnect(); } catch(e){}
+    try { if (callMicStream) callMicStream.getTracks().forEach(t => t.stop()); } catch(e){}
+    try { if (callWs) callWs.close(); } catch(e){}
+    callMicNode = callMicStream = callWs = null;
+    const delayMs = (toneType === "end") ? 550 : 1400;
+    _callClosingTimer = setTimeout(() => {
+      _callClosingTimer = null;
+      _cleanupCallOverlayUI();
+    }, delayMs);
+  } else {
+    endActiveCall(false, true);
+  }
+}
+
+function _cleanupCallOverlayUI() {
+  stopRingbackTone();
+  try { if (callAudioCtx) callAudioCtx.close(); } catch(e){}
+  callAudioCtx = null;
+  if (lastRemoteObjUrl) { URL.revokeObjectURL(lastRemoteObjUrl); lastRemoteObjUrl = null; }
+  Object.values(_groupPeerObjUrls).forEach(u => { try { URL.revokeObjectURL(u); } catch(_){} });
+  _groupPeerObjUrls = {};
+  _groupPeerNextPlayTime = {};
+  const ggrid = document.getElementById("call-group-grid");
+  if (ggrid) { ggrid.innerHTML = ""; ggrid.style.display = "none"; }
+  document.getElementById("call-overlay").style.display = "none";
+  if (window.AndroidBridge && AndroidBridge.cancelCallPopup) {
+    try { AndroidBridge.cancelCallPopup(); } catch(_){}
+  }
+}
+
 async function startCall(callType) {
-  if (!activeTarget) { await appAlert("សូមជ្រើសរើសអ្នកជជែកជាមុនសិន!"); return; }
-  if (activeTarget.type !== "user") { await appAlert("មុខងារ Call គាំទ្រការហៅ 1-on-1 ប៉ុណ្ណោះ!"); return; }
+  if (!activeTarget) { await appAlert("Please select a chat or group first!"); return; }
   if (activeCall) return;
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    await appAlert("⚠️ ដើម្បីហៅ Voice/Video Call លើ Browser/ទូរស័ព្ទ ត្រូវបើកតាម Link HTTPS (https://chat.bongpechchat.site)!");
+    await appAlert("⚠️ Voice/Video Call requires HTTPS (e.g. https://chat.bongpechchat.site)!");
     return;
   }
 
+  // GROUP VOICE / VIDEO CALL
+  if (activeTarget.type === "group") {
+    const gid = activeTarget.id;
+    const gname = activeTarget.name || gid;
+    const existing = _activeGroupCallsMap[gid];
+    const effType = existing ? existing.call_type : callType;
+    activeCall = {
+      is_group: true,
+      group_id: gid,
+      room_id: existing ? existing.room_id : "",
+      peer_id: gid,
+      peer_name: gname,
+      call_type: effType,
+      is_caller: !existing,
+      connected: false,
+      muted: false,
+      speakerOn: true,
+      camOn: effType === "video",
+      facingMode: "user",
+      participants: existing ? (existing.participants || []) : []
+    };
+    showCallOverlay();
+    ensureCallAudioCtx();
+    await acquireLocalCallMedia(effType === "video", "user");
+    if (!activeCall) return;
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({
+        action: existing ? "group_call_join" : "group_call_start",
+        group_id: gid,
+        room_id: existing ? existing.room_id : "",
+        call_type: effType,
+        cam_on: effType === "video"
+      }));
+    }
+    return;
+  }
+
+  // 1-ON-1 VOICE / VIDEO CALL
   const roomId = `call_${currentUser.user_id}_${activeTarget.id}_${Math.floor(Date.now()/1000)}`;
   activeCall = {
+    is_group: false,
     room_id: roomId,
     peer_id: activeTarget.id,
     peer_name: activeTarget.name,
@@ -3434,12 +3658,202 @@ async function startCall(callType) {
   await acquireLocalCallMedia(callType === "video", "user");
   if (!activeCall) return;
 
+  // Start Ringback Tone ("toot... toot...") for Caller immediately!
+  startRingbackTone();
+
   ws.send(JSON.stringify({
     action: "call_offer",
     target_id: activeCall.peer_id,
     room_id: activeCall.room_id,
     call_type: callType
   }));
+}
+
+async function checkActiveGroupCall(c) {
+  const bar = document.getElementById("group-call-banner");
+  if (!bar) return;
+  if (!c || c.type !== "group") {
+    bar.style.display = "none";
+    return;
+  }
+  try {
+    const r = await fetch(`/api/groups/${encodeURIComponent(c.id)}/call`);
+    if (r.ok) {
+      const d = await r.json();
+      if (d.active && d.call) _activeGroupCallsMap[c.id] = d.call;
+      else delete _activeGroupCallsMap[c.id];
+    }
+  } catch (_) {}
+  renderGroupCallBanner();
+}
+
+function renderGroupCallBanner() {
+  const bar = document.getElementById("group-call-banner");
+  const info = document.getElementById("gcb-info");
+  if (!bar || !info) return;
+  if (!activeTarget || activeTarget.type !== "group") {
+    bar.style.display = "none";
+    return;
+  }
+  const gc = _activeGroupCallsMap[activeTarget.id];
+  if (!gc || !gc.count) {
+    bar.style.display = "none";
+    return;
+  }
+  const icon = gc.call_type === "video" ? "📹 Group Video Call" : "📞 Group Voice Call";
+  info.textContent = `${icon} • ${gc.count} in call`;
+  bar.style.display = "flex";
+}
+
+function joinCurrentGroupCall() {
+  if (!activeTarget || activeTarget.type !== "group") return;
+  const gc = _activeGroupCallsMap[activeTarget.id];
+  startCall(gc ? gc.call_type : "video");
+}
+
+function handleIncomingGroupCall(data) {
+  if (!data || !data.group_id) return;
+  if (data.call) _activeGroupCallsMap[data.group_id] = data.call;
+  renderGroupCallBanner();
+  if (activeCall) return; // Already in a call
+  pendingIncomingCall = {
+    is_group: true,
+    group_id: data.group_id,
+    group_name: data.group_name || data.group_id,
+    room_id: data.room_id,
+    from_id: data.from_id,
+    from_name: data.from_name || data.from_id,
+    call_type: data.call_type || "video",
+    call: data.call || null
+  };
+  const isVid = pendingIncomingCall.call_type === "video";
+  document.getElementById("inc-title").textContent = isVid ? "Incoming Group Video Call" : "Incoming Group Voice Call";
+  document.getElementById("inc-from").textContent = `👥 ${pendingIncomingCall.group_name} (by ${pendingIncomingCall.from_name})`;
+  document.getElementById("incoming-call-modal").style.display = "flex";
+  const isAndroidBg = (window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp() && document.hidden);
+  const isIosBg = (_isIosDevice() && document.hidden);
+  if (!isAndroidBg && !isIosBg) startRingtone();
+}
+
+function handleGroupCallJoined(data) {
+  if (!data || !data.call) return;
+  const gc = data.call;
+  _activeGroupCallsMap[gc.group_id] = gc;
+  renderGroupCallBanner();
+  if (activeCall && activeCall.is_group && activeCall.group_id === gc.group_id) {
+    activeCall.room_id = gc.room_id;
+    activeCall.participants = gc.participants || [];
+    renderGroupCallGrid();
+    if (!activeCall.connected) {
+      startCallMediaStream();
+    }
+  }
+}
+
+function handleGroupCallUpdate(data) {
+  if (!data || !data.group_id) return;
+  if (data.call) _activeGroupCallsMap[data.group_id] = data.call;
+  else delete _activeGroupCallsMap[data.group_id];
+  renderGroupCallBanner();
+  if (activeCall && activeCall.is_group && activeCall.group_id === data.group_id && data.call) {
+    activeCall.participants = data.call.participants || [];
+    renderGroupCallGrid();
+  }
+}
+
+function handleGroupCallEnded(data) {
+  if (!data || !data.group_id) return;
+  delete _activeGroupCallsMap[data.group_id];
+  renderGroupCallBanner();
+  if (pendingIncomingCall && pendingIncomingCall.is_group && pendingIncomingCall.group_id === data.group_id) {
+    dismissIncomingCallModal();
+  }
+  if (activeCall && activeCall.is_group && activeCall.group_id === data.group_id) {
+    finishCallWithTone("end", "📞 Group Call Ended");
+  }
+}
+
+function renderGroupCallGrid() {
+  const grid = document.getElementById("call-group-grid");
+  const placeholder = document.getElementById("call-voice-placeholder");
+  if (!grid || !activeCall || !activeCall.is_group) return;
+  const others = (activeCall.participants || []).filter(p => p.user_id !== currentUser.user_id);
+  const totalCnt = (activeCall.participants || []).length;
+  document.getElementById("call-peer-label").textContent = `${activeCall.call_type === "video" ? "📹" : "📞"} ${activeCall.peer_name} (${totalCnt} in call)`;
+
+  if (!others.length) {
+    grid.style.display = "none";
+    placeholder.style.display = "block";
+    document.getElementById("call-stage-name").textContent = activeCall.peer_name;
+    document.getElementById("call-stage-sub").textContent = "Waiting for group members to join...";
+    return;
+  }
+
+  placeholder.style.display = "none";
+  grid.style.display = "grid";
+
+  // Remove tiles for participants who left
+  const activeUids = new Set(others.map(p => p.user_id));
+  Array.from(grid.querySelectorAll(".gcall-tile")).forEach(el => {
+    const uid = el.getAttribute("data-uid");
+    if (!activeUids.has(uid)) {
+      if (_groupPeerObjUrls[uid]) { URL.revokeObjectURL(_groupPeerObjUrls[uid]); delete _groupPeerObjUrls[uid]; }
+      el.remove();
+    }
+  });
+
+  // Add or update tiles for current remote participants
+  others.forEach(p => {
+    let tile = grid.querySelector(`.gcall-tile[data-uid="${CSS.escape(p.user_id)}"]`);
+    if (!tile) {
+      tile = document.createElement("div");
+      tile.className = "gcall-tile";
+      tile.setAttribute("data-uid", p.user_id);
+      const avInner = p.avatar_url
+        ? `<img src="${esc(p.avatar_url)}" onerror="this.remove();" />`
+        : esc((p.username || p.user_id || "?").charAt(0).toUpperCase());
+      tile.innerHTML = `<div class="gcall-av">${avInner}</div><img class="gcall-vid" alt="" /><div class="gcall-lbl">${esc(p.username || p.user_id)}</div>`;
+      grid.appendChild(tile);
+    }
+    const vidImg = tile.querySelector("img.gcall-vid");
+    if (vidImg && !p.cam_on) {
+      vidImg.style.display = "none";
+    }
+  });
+}
+
+function renderGroupPeerJpeg(uid, u8) {
+  const grid = document.getElementById("call-group-grid");
+  if (!grid) return;
+  let tile = grid.querySelector(`.gcall-tile[data-uid="${CSS.escape(uid)}"]`);
+  if (!tile && activeCall && activeCall.is_group) {
+    // Auto-create tile if frame arrived slightly before participant list update
+    activeCall.participants = activeCall.participants || [];
+    if (!activeCall.participants.some(p => p.user_id === uid)) {
+      activeCall.participants.push({ user_id: uid, username: uid, avatar_url: "", cam_on: true });
+      renderGroupCallGrid();
+      tile = grid.querySelector(`.gcall-tile[data-uid="${CSS.escape(uid)}"]`);
+    }
+  }
+  if (!tile) return;
+  const img = tile.querySelector("img.gcall-vid");
+  if (!img) return;
+  const blob = new Blob([u8], { type: "image/jpeg" });
+  const objUrl = URL.createObjectURL(blob);
+  img.src = objUrl;
+  img.style.display = "block";
+  if (_groupPeerObjUrls[uid]) URL.revokeObjectURL(_groupPeerObjUrls[uid]);
+  _groupPeerObjUrls[uid] = objUrl;
+}
+
+function pulseGroupPeerSpeaking(uid) {
+  const grid = document.getElementById("call-group-grid");
+  if (!grid) return;
+  const tile = grid.querySelector(`.gcall-tile[data-uid="${CSS.escape(uid)}"]`);
+  if (!tile) return;
+  tile.classList.add("speaking");
+  if (_groupPeerSpeakTimers[uid]) clearTimeout(_groupPeerSpeakTimers[uid]);
+  _groupPeerSpeakTimers[uid] = setTimeout(() => { tile.classList.remove("speaking"); }, 450);
 }
 
 let _ringInterval = null;
@@ -3568,19 +3982,58 @@ async function acceptIncomingCall() {
   ensureCallAudioCtx();
   dismissIncomingCallModal();
 
+  // Handle Incoming GROUP Voice/Video Call
+  if (d.is_group) {
+    activeCall = {
+      is_group: true,
+      group_id: d.group_id,
+      room_id: d.room_id,
+      peer_id: d.group_id,
+      peer_name: d.group_name || d.group_id,
+      call_type: d.call_type || "video",
+      is_caller: false,
+      connected: false,
+      muted: false,
+      speakerOn: true,
+      camOn: (d.call_type === "video"),
+      facingMode: "user",
+      participants: (d.call && d.call.participants) ? d.call.participants : []
+    };
+    showCallOverlay();
+    ensureCallAudioCtx();
+    await acquireLocalCallMedia(activeCall.call_type === "video", "user");
+    if (!activeCall) return;
+    if (!ws || ws.readyState !== 1) connectWS();
+    const sendJoin = () => {
+      if (ws && ws.readyState === 1 && activeCall) {
+        ws.send(JSON.stringify({
+          action: "group_call_join",
+          group_id: activeCall.group_id,
+          room_id: activeCall.room_id,
+          call_type: activeCall.call_type,
+          cam_on: activeCall.camOn
+        }));
+      }
+    };
+    if (ws && ws.readyState === 1) sendJoin();
+    else setTimeout(sendJoin, 450);
+    return;
+  }
+
   // Double-check with server that Caller did NOT already hang up (blocks ghost accept 100%!)
   try {
     const chk = await fetch(`/api/call/pending/${encodeURIComponent(currentUser.user_id)}`, { cache: "no-store" });
     if (chk.ok) {
       const info = await chk.json();
       if (!info.active || !info.offer || info.offer.room_id !== d.room_id) {
-        await appAlert("📵 អ្នកហៅបានបិទ Call រួចហើយ!");
+        await appAlert("📵 Caller already ended the call.");
         return;
       }
     }
   } catch(_){}
 
   activeCall = {
+    is_group: false,
     room_id: d.room_id,
     peer_id: d.from_id,
     peer_name: d.from_name || d.from_id,
@@ -3619,6 +4072,7 @@ function declineIncomingCall() {
   if (!pendingIncomingCall) return;
   const d = pendingIncomingCall;
   dismissIncomingCallModal();
+  if (d.is_group) return; // Declining a group call just dismisses ringtone; user can still Join later from banner!
   if (ws && ws.readyState === 1) {
     try {
       ws.send(JSON.stringify({
@@ -3840,6 +4294,18 @@ async function startCallMediaStream() {
       playRemotePcm(bytes.subarray(1));
     } else if (kind === 2) {
       renderRemoteJpeg(bytes.subarray(1));
+    } else if ((kind === 0x11 || kind === 0x12) && bytes.length > 2) {
+      const uidLen = bytes[1];
+      if (bytes.length > 2 + uidLen) {
+        const senderUid = new TextDecoder().decode(bytes.subarray(2, 2 + uidLen));
+        const payload = bytes.subarray(2 + uidLen);
+        if (kind === 0x11) {
+          playRemotePcm(payload, senderUid);
+          pulseGroupPeerSpeaking(senderUid);
+        } else {
+          renderGroupPeerJpeg(senderUid, payload);
+        }
+      }
     }
   };
 
@@ -3913,7 +4379,7 @@ function stopCallCamera() {
   if (vidEl) vidEl.srcObject = null;
 }
 
-function playRemotePcm(u8) {
+function playRemotePcm(u8, peerKey = "") {
   if (!callAudioCtx || u8.byteLength < 2) return;
   try {
     const sampleCount = Math.floor(u8.byteLength / 2);
@@ -3928,9 +4394,16 @@ function playRemotePcm(u8) {
     src.connect(gainNode);
     gainNode.connect(callAudioCtx.destination);
     const now = callAudioCtx.currentTime;
-    if (callNextPlayTime < now || callNextPlayTime > now + 0.5) callNextPlayTime = now;
-    src.start(callNextPlayTime);
-    callNextPlayTime += audioBuf.duration;
+    if (peerKey) {
+      let nextT = _groupPeerNextPlayTime[peerKey] || 0;
+      if (nextT < now || nextT > now + 0.5) nextT = now;
+      src.start(nextT);
+      _groupPeerNextPlayTime[peerKey] = nextT + audioBuf.duration;
+    } else {
+      if (callNextPlayTime < now || callNextPlayTime > now + 0.5) callNextPlayTime = now;
+      src.start(callNextPlayTime);
+      callNextPlayTime += audioBuf.duration;
+    }
   } catch(e){}
 }
 
@@ -3974,6 +4447,9 @@ function toggleCallCam() {
   lbl.textContent = activeCall.camOn ? "Cam Off" : "Cam On";
   if (activeCall.camOn) startCallCamera();
   else { stopCallCamera(); document.getElementById("call-local-video").style.display = "none"; }
+  if (activeCall.is_group && ws && ws.readyState === 1) {
+    try { ws.send(JSON.stringify({ action: "group_call_cam", group_id: activeCall.group_id, cam_on: activeCall.camOn })); } catch(_){}
+  }
 }
 
 function flipCallCam() {
@@ -3982,23 +4458,27 @@ function flipCallCam() {
   if (activeCall.camOn) startCallCamera();
 }
 
-function endActiveCall(notifyPeer) {
+function endActiveCall(notifyPeer, silentTone = false) {
+  stopRingbackTone();
+  if (_callClosingTimer) { clearTimeout(_callClosingTimer); _callClosingTimer = null; }
   const prev = activeCall;
+  if (prev && !silentTone) playEndCallTone();
   activeCall = null;
   if (callClockInt) { clearInterval(callClockInt); callClockInt = null; }
   stopCallCamera();
   try { if (callMicNode) callMicNode.disconnect(); } catch(e){}
   try { if (callMicStream) callMicStream.getTracks().forEach(t => t.stop()); } catch(e){}
-  try { if (callAudioCtx) callAudioCtx.close(); } catch(e){}
   try { if (callWs) callWs.close(); } catch(e){}
-  callMicNode = callMicStream = callAudioCtx = callWs = null;
-  if (lastRemoteObjUrl) { URL.revokeObjectURL(lastRemoteObjUrl); lastRemoteObjUrl = null; }
-  document.getElementById("call-overlay").style.display = "none";
-  if (window.AndroidBridge && AndroidBridge.cancelCallPopup) {
-    try { AndroidBridge.cancelCallPopup(); } catch(_){}
-  }
+  callMicNode = callMicStream = callWs = null;
+  setTimeout(_cleanupCallOverlayUI, silentTone ? 0 : 280);
 
   if (notifyPeer && prev) {
+    if (prev.is_group) {
+      if (ws && ws.readyState === 1) {
+        try { ws.send(JSON.stringify({ action: "group_call_leave", group_id: prev.group_id, room_id: prev.room_id })); } catch(_){}
+      }
+      return;
+    }
     if (ws && ws.readyState === 1) {
       try { ws.send(JSON.stringify({ action: "call_end", target_id: prev.peer_id, room_id: prev.room_id })); } catch(_){}
     }
@@ -5623,9 +6103,9 @@ function adminChatWithUser(uid) {
   const u = _adminUsersCache.find(x => x.user_id === uid);
   const existing = contacts.find(c => c.type === "user" && c.id === uid);
   if (existing) {
-    selectChat(existing);
+    openChat(existing);
   } else {
-    selectChat({ type: "user", id: uid, name: (u && u.username) || uid, online: !!(u && u.online), avatar_url: (u && u.avatar_url) || "" });
+    openChat({ type: "user", id: uid, name: (u && u.username) || uid, online: !!(u && u.online), avatar_url: (u && u.avatar_url) || "" });
   }
   if (window.innerWidth <= 768) closeAdminPanel();
 }
