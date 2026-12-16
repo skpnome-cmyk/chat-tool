@@ -280,7 +280,18 @@ def init_db():
         conn.close()
 
 
+try:
+    import supabase_sync
+except Exception:
+    supabase_sync = None
+
+if supabase_sync and supabase_sync.is_enabled():
+    supabase_sync.restore_db(DB_PATH)
+
 init_db()
+
+if supabase_sync and supabase_sync.is_enabled():
+    supabase_sync.start_background_sync(DB_PATH, interval_sec=15)
 
 
 # ==============================================================================
@@ -3233,6 +3244,8 @@ async def upload_file(file: UploadFile = File(...)):
     dest = os.path.join(UPLOAD_DIR, safe_name)
     with open(dest, "wb") as f:
         shutil.copyfileobj(file.file, f)
+    if supabase_sync and supabase_sync.is_enabled():
+        supabase_sync.upload_media(safe_name, dest)
     return {"ok": True, "file_url": f"/uploads/{safe_name}", "file_name": orig_name}
 
 
@@ -3356,6 +3369,8 @@ async def serve_ring_audio(filename: str):
 async def serve_upload(filename: str):
     safe = os.path.basename(filename)
     path = os.path.join(UPLOAD_DIR, safe)
+    if not os.path.exists(path) and supabase_sync and supabase_sync.is_enabled():
+        supabase_sync.ensure_media_local(safe, path)
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="File not found")
     ext = os.path.splitext(path)[1].lower()
