@@ -175,6 +175,14 @@ def init_db():
                 PRIMARY KEY (group_id, user_id)
             );
 
+            CREATE TABLE IF NOT EXISTS group_invite_links (
+                code TEXT PRIMARY KEY,
+                group_id TEXT NOT NULL,
+                is_primary INTEGER DEFAULT 0,
+                created_by TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 sender_id TEXT NOT NULL,
@@ -236,6 +244,25 @@ def init_db():
         ):
             if col_name not in user_cols:
                 cur.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
+
+        grp_cols = [r["name"] for r in cur.execute("PRAGMA table_info(groups)").fetchall()]
+        for col_name, col_def in (
+            ("avatar_url", "TEXT DEFAULT ''"),
+            ("description", "TEXT DEFAULT ''"),
+            ("group_type", "TEXT DEFAULT 'Private'"),
+            ("history_visible", "INTEGER DEFAULT 0"),
+            ("reactions", "TEXT DEFAULT 'All'"),
+            ("welcome_msg", "TEXT DEFAULT ''"),
+            ("permissions_json", "TEXT DEFAULT ''"),
+        ):
+            if col_name not in grp_cols:
+                cur.execute(f"ALTER TABLE groups ADD COLUMN {col_name} {col_def}")
+
+        gm_cols = [r["name"] for r in cur.execute("PRAGMA table_info(group_members)").fetchall()]
+        if "role" not in gm_cols:
+            cur.execute("ALTER TABLE group_members ADD COLUMN role TEXT DEFAULT 'member'")
+        if "restricted" not in gm_cols:
+            cur.execute("ALTER TABLE group_members ADD COLUMN restricted INTEGER DEFAULT 0")
 
         # Ensure default ADMIN user exists (default password: admin123)
         admin_row = cur.execute("SELECT user_id, password_hash FROM users WHERE user_id = 'ADMIN'").fetchone()
@@ -374,6 +401,7 @@ class CreateGroupReq(BaseModel):
     name: str
     created_by: str
     members: List[str]
+    avatar_url: Optional[str] = ""
 
 
 class ClearChatReq(BaseModel):
@@ -2007,6 +2035,40 @@ async def update_profile(req: UpdateProfileReq):
     return {"ok": True}
 
 
+@app.get("/api/users/search")
+async def search_users_api(q: str = "", user_id: str = ""):
+    q_clean = q.strip()
+    uid = user_id.strip().upper()
+    if not q_clean:
+        return {"users": []}
+    like = f"%{q_clean}%"
+    with _db_lock:
+        conn = _get_conn()
+        rows = conn.execute(
+            """
+            SELECT user_id, username, avatar_url, COALESCE(phone, '') AS phone
+            FROM users
+            WHERE user_id != ?
+              AND (UPPER(user_id) LIKE UPPER(?) OR LOWER(username) LIKE LOWER(?) OR REPLACE(COALESCE(phone,''), ' ', '') LIKE ?)
+            LIMIT 15
+            """,
+            (uid, like, like, f"%{q_clean.replace(' ', '')}%"),
+        ).fetchall()
+        conn.close()
+    return {
+        "users": [
+            {
+                "user_id": r["user_id"],
+                "username": r["username"],
+                "avatar_url": r["avatar_url"] or "",
+                "phone": r["phone"] or "",
+                "online": bool(getattr(manager, "is_online", lambda _: False)(r["user_id"])),
+            }
+            for r in rows
+        ]
+    }
+
+
 @app.post("/api/friends/add")
 async def add_friend(req: AddFriendReq):
     u1 = req.user_id.strip().upper()
@@ -2018,6 +2080,8 @@ async def add_friend(req: AddFriendReq):
     with _db_lock:
         conn = _get_conn()
         row = conn.execute("SELECT user_id, username FROM users WHERE user_id = ?", (u2,)).fetchone()
+        sender_row = conn.execute("SELECT username FROM users WHERE user_id = ?", (u1,)).fetchone()
+        sender_name = sender_row["username"] if sender_row else u1
         if not row:
             # Also try matching by phone number
             clean_phone = req.friend_id.strip().replace(" ", "").replace("-", "")
@@ -2038,7 +2102,14 @@ async def add_friend(req: AddFriendReq):
             (u1, u2),
         ).fetchone()
         if already:
+            conn.execute(
+                "UPDATE chat_prefs SET hidden = 0 WHERE (user_id = ? AND target_type = 'user' AND target_id = ?) OR (user_id = ? AND target_type = 'user' AND target_id = ?)",
+                (u1, u2, u2, u1),
+            )
+            conn.commit()
             conn.close()
+            await manager.send_to_user(u1, {"event": "contacts_updated"})
+            await manager.send_to_user(u2, {"event": "contacts_updated"})
             return {"ok": True, "status": "already_friends", "friend_id": u2, "username": row["username"]}
 
         now = _now_str()
@@ -2074,7 +2145,8 @@ async def add_friend(req: AddFriendReq):
         await manager.send_to_user(u1, {"event": "contacts_updated"})
         await manager.send_to_user(u2, {"event": "contacts_updated"})
     else:
-        await manager.send_to_user(u2, {"event": "friend_request_received", "from_user_id": u1})
+        await manager.send_to_user(u2, {"event": "friend_request_received", "from_user_id": u1, "from_username": sender_name})
+        await manager.send_to_user(u2, {"event": "contacts_updated"})
     return {"ok": True, "status": status_result, "friend_id": u2, "username": row["username"]}
 
 
@@ -2085,7 +2157,7 @@ async def get_friend_requests(user_id: str):
         conn = _get_conn()
         rows = conn.execute(
             """
-            SELECT fr.from_user_id AS user_id, fr.created_at, u.username, u.avatar_url, u.is_online
+            SELECT fr.from_user_id AS user_id, fr.created_at, u.username, u.avatar_url
             FROM friend_requests fr
             JOIN users u ON u.user_id = fr.from_user_id
             WHERE fr.to_user_id = ? AND fr.status = 'pending'
@@ -2094,7 +2166,17 @@ async def get_friend_requests(user_id: str):
             (uid,),
         ).fetchall()
         conn.close()
-    return {"requests": [dict(r) for r in rows]}
+    reqs = [
+        {
+            "user_id": r["user_id"],
+            "created_at": r["created_at"],
+            "username": r["username"],
+            "avatar_url": r["avatar_url"] or "",
+            "online": bool(getattr(manager, "is_online", lambda _: False)(r["user_id"])),
+        }
+        for r in rows
+    ]
+    return {"requests": reqs}
 
 
 @app.post("/api/friends/confirm")
@@ -2123,12 +2205,46 @@ async def confirm_friend_request(req: AddFriendReq):
             (u2, u1, now),
         )
         conn.execute(
+            "UPDATE chat_prefs SET hidden = 0 WHERE (user_id = ? AND target_type = 'user' AND target_id = ?) OR (user_id = ? AND target_type = 'user' AND target_id = ?)",
+            (u1, u2, u2, u1),
+        )
+        conn.execute(
             "DELETE FROM friend_requests WHERE (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)",
             (u1, u2, u2, u1),
         )
+        u1_row = conn.execute("SELECT username, avatar_url FROM users WHERE user_id = ?", (u1,)).fetchone()
+        u1_name = u1_row["username"] if u1_row else u1
+        u1_av = (u1_row["avatar_url"] or "") if u1_row else ""
+        welcome_txt = "✅ Friend request confirmed! You can now chat together."
+        cur = conn.execute(
+            "INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, created_at) VALUES (?, 'user', ?, 'text', ?, '', '', ?)",
+            (u1, u2, welcome_txt, now),
+        )
+        msg_id = cur.lastrowid
         conn.commit()
         conn.close()
 
+    msg_payload = {
+        "event": "new_message",
+        "message": {
+            "id": msg_id,
+            "sender_id": u1,
+            "sender_name": u1_name,
+            "sender_avatar": u1_av,
+            "target_type": "user",
+            "target_id": u2,
+            "msg_type": "text",
+            "content": welcome_txt,
+            "file_url": "",
+            "file_name": "",
+            "created_at": now,
+            "time_short": _time_short(now),
+            "seen_by": [u1],
+            "is_seen": False,
+        },
+    }
+    await manager.send_to_user(u1, msg_payload)
+    await manager.send_to_user(u2, msg_payload)
     await manager.send_to_user(u1, {"event": "contacts_updated"})
     await manager.send_to_user(u2, {"event": "contacts_updated"})
     return {"ok": True, "friend_id": u2}
@@ -2154,6 +2270,420 @@ async def reject_friend_request(req: AddFriendReq):
     return {"ok": True, "friend_id": u2}
 
 
+class AddGroupMembersReq(BaseModel):
+    group_id: str
+    members: List[str]
+    sync: bool = False
+    user_id: str = ""
+
+
+class UpdateGroupReq(BaseModel):
+    group_id: str
+    user_id: str
+    name: Optional[str] = None
+    description: Optional[str] = None
+    avatar_url: Optional[str] = None
+    group_type: Optional[str] = None
+    history_visible: Optional[bool] = None
+    reactions: Optional[str] = None
+    welcome_msg: Optional[str] = None
+    permissions_json: Optional[str] = None
+
+
+class DeleteGroupReq(BaseModel):
+    group_id: str
+    user_id: str
+
+
+class CreateInviteReq(BaseModel):
+    user_id: str = ""
+    revoke_primary: bool = False
+
+
+class JoinInviteReq(BaseModel):
+    code: str
+    user_id: str
+
+
+@app.get("/api/groups/{group_id}/invites")
+async def get_group_invites(group_id: str):
+    gid = group_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT group_id FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        rows = conn.execute(
+            "SELECT code, is_primary, created_at FROM group_invite_links WHERE group_id = ? ORDER BY is_primary DESC, created_at DESC",
+            (gid,),
+        ).fetchall()
+        if not rows:
+            code = secrets.token_urlsafe(10)
+            now = _now_str()
+            conn.execute(
+                "INSERT INTO group_invite_links (code, group_id, is_primary, created_by, created_at) VALUES (?, ?, 1, 'ADMIN', ?)",
+                (code, gid, now),
+            )
+            conn.commit()
+            rows = conn.execute(
+                "SELECT code, is_primary, created_at FROM group_invite_links WHERE group_id = ? ORDER BY is_primary DESC, created_at DESC",
+                (gid,),
+            ).fetchall()
+        conn.close()
+    return {"ok": True, "links": [{"code": r["code"], "is_primary": bool(r["is_primary"]), "created_at": r["created_at"]} for r in rows]}
+
+
+@app.post("/api/groups/{group_id}/invites")
+async def create_group_invite(group_id: str, req: CreateInviteReq):
+    gid = group_id.strip().upper()
+    code = secrets.token_urlsafe(10)
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT group_id FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if req.revoke_primary:
+            conn.execute("DELETE FROM group_invite_links WHERE group_id = ? AND is_primary = 1", (gid,))
+            conn.execute(
+                "INSERT INTO group_invite_links (code, group_id, is_primary, created_by, created_at) VALUES (?, ?, 1, ?, ?)",
+                (code, gid, req.user_id.strip().upper(), now),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO group_invite_links (code, group_id, is_primary, created_by, created_at) VALUES (?, ?, 0, ?, ?)",
+                (code, gid, req.user_id.strip().upper(), now),
+            )
+        conn.commit()
+        rows = conn.execute(
+            "SELECT code, is_primary, created_at FROM group_invite_links WHERE group_id = ? ORDER BY is_primary DESC, created_at DESC",
+            (gid,),
+        ).fetchall()
+        conn.close()
+    return {"ok": True, "code": code, "links": [{"code": r["code"], "is_primary": bool(r["is_primary"]), "created_at": r["created_at"]} for r in rows]}
+
+
+@app.post("/api/groups/join_link")
+async def join_group_by_link(req: JoinInviteReq):
+    code = req.code.strip()
+    uid = req.user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT group_id FROM group_invite_links WHERE code = ?", (code,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Invite link is invalid or expired.")
+        gid = row["group_id"]
+        grp = conn.execute("SELECT name FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found.")
+        conn.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (gid, uid))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True, "group_id": gid, "name": grp["name"]}
+
+
+def _get_group_role_and_perms(conn, gid: str, uid: str):
+    uid_u = (uid or "").strip().upper()
+    grp = conn.execute(
+        "SELECT created_by, COALESCE(permissions_json,'') AS permissions_json FROM groups WHERE group_id = ?",
+        (gid,),
+    ).fetchone()
+    if not grp:
+        return None
+    owner_id = (grp["created_by"] or "").strip().upper()
+    gm = conn.execute(
+        "SELECT COALESCE(role,'member') AS role, COALESCE(restricted,0) AS restricted FROM group_members WHERE group_id = ? AND user_id = ?",
+        (gid, uid_u),
+    ).fetchone()
+    is_owner = (uid_u == "ADMIN") or (uid_u != "" and uid_u == owner_id)
+    is_admin = is_owner or (bool(gm) and gm["role"] == "admin")
+    is_restricted = (not is_admin) and bool(gm) and bool(gm["restricted"])
+    perms = {}
+    if grp["permissions_json"]:
+        try:
+            perms = json.loads(grp["permissions_json"])
+        except Exception:
+            perms = {}
+    return {
+        "owner_id": owner_id,
+        "is_owner": is_owner,
+        "is_admin": is_admin,
+        "is_restricted": is_restricted,
+        "perms": perms,
+    }
+
+
+@app.get("/api/groups/{group_id}/info")
+async def get_group_info(group_id: str, user_id: str = ""):
+    gid = group_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute(
+            "SELECT group_id, name, created_by, created_at, COALESCE(avatar_url,'') AS avatar_url, COALESCE(description,'') AS description, COALESCE(group_type,'Private') AS group_type, COALESCE(history_visible,0) AS history_visible, COALESCE(reactions,'All') AS reactions, COALESCE(welcome_msg,'') AS welcome_msg, COALESCE(permissions_json,'') AS permissions_json FROM groups WHERE group_id = ?",
+            (gid,),
+        ).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid,)).fetchone()["c"]
+        admin_cnt = conn.execute(
+            "SELECT COUNT(*) AS c FROM group_members WHERE group_id = ? AND (role = 'admin' OR user_id = ?)",
+            (gid, grp["created_by"]),
+        ).fetchone()["c"]
+        invite_cnt = conn.execute(
+            "SELECT COUNT(*) AS c FROM group_invite_links WHERE group_id = ?", (gid,)
+        ).fetchone()["c"]
+        role_info = _get_group_role_and_perms(conn, gid, user_id) if user_id else {"is_owner": False, "is_admin": False, "is_restricted": False}
+        conn.close()
+    return {
+        "ok": True,
+        "group": {
+            "group_id": grp["group_id"],
+            "name": grp["name"],
+            "created_by": grp["created_by"],
+            "avatar_url": grp["avatar_url"],
+            "description": grp["description"],
+            "group_type": grp["group_type"],
+            "history_visible": bool(grp["history_visible"]),
+            "reactions": grp["reactions"],
+            "welcome_msg": grp["welcome_msg"],
+            "permissions_json": grp["permissions_json"],
+            "member_count": cnt,
+            "admin_count": max(1, admin_cnt),
+            "invite_count": max(1, invite_cnt),
+            "my_is_owner": bool(role_info["is_owner"]),
+            "my_is_admin": bool(role_info["is_admin"]),
+            "my_is_restricted": bool(role_info["is_restricted"]),
+        },
+    }
+
+
+@app.post("/api/groups/update")
+async def update_group_info(req: UpdateGroupReq):
+    gid = req.group_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        role_info = _get_group_role_and_perms(conn, gid, req.user_id)
+        if not role_info:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if not role_info["is_admin"]:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Only Group Admins or Owner can manage group settings.")
+        if req.name is not None and req.name.strip():
+            conn.execute("UPDATE groups SET name = ? WHERE group_id = ?", (req.name.strip(), gid))
+        if req.description is not None:
+            conn.execute("UPDATE groups SET description = ? WHERE group_id = ?", (req.description.strip(), gid))
+        if req.avatar_url is not None:
+            conn.execute("UPDATE groups SET avatar_url = ? WHERE group_id = ?", (req.avatar_url.strip(), gid))
+        if req.group_type is not None:
+            conn.execute("UPDATE groups SET group_type = ? WHERE group_id = ?", (req.group_type.strip(), gid))
+        if req.history_visible is not None:
+            conn.execute("UPDATE groups SET history_visible = ? WHERE group_id = ?", (1 if req.history_visible else 0, gid))
+        if req.reactions is not None:
+            conn.execute("UPDATE groups SET reactions = ? WHERE group_id = ?", (req.reactions.strip(), gid))
+        if req.welcome_msg is not None:
+            conn.execute("UPDATE groups SET welcome_msg = ? WHERE group_id = ?", (req.welcome_msg.strip(), gid))
+        if req.permissions_json is not None:
+            conn.execute("UPDATE groups SET permissions_json = ? WHERE group_id = ?", (req.permissions_json, gid))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True}
+
+
+@app.post("/api/groups/delete")
+async def delete_group_endpoint(req: DeleteGroupReq):
+    gid = req.group_id.strip().upper()
+    uid = req.user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if uid != "ADMIN" and grp["created_by"] != uid:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Only the group owner or Admin can delete this group.")
+        conn.execute("DELETE FROM group_members WHERE group_id = ?", (gid,))
+        conn.execute("DELETE FROM messages WHERE target_type = 'group' AND target_id = ?", (gid,))
+        conn.execute("DELETE FROM groups WHERE group_id = ?", (gid,))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True}
+
+
+class SetGroupAdminReq(BaseModel):
+    group_id: str
+    target_user_id: str
+    is_admin: bool
+    user_id: str = ""
+
+
+@app.post("/api/groups/set_admin")
+async def set_group_admin(req: SetGroupAdminReq):
+    gid = req.group_id.strip().upper()
+    tuid = req.target_user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        if req.user_id:
+            role_info = _get_group_role_and_perms(conn, gid, req.user_id)
+            if not role_info or not role_info["is_admin"]:
+                conn.close()
+                raise HTTPException(status_code=403, detail="Only Group Admins or Owner can manage administrators.")
+        conn.execute(
+            "UPDATE group_members SET role = ? WHERE group_id = ? AND user_id = ?",
+            ("admin" if req.is_admin else "member", gid, tuid),
+        )
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True}
+
+
+class GroupMemberActionReq(BaseModel):
+    group_id: str
+    target_user_id: str
+    restricted: Optional[bool] = None
+    user_id: str = ""
+
+
+@app.post("/api/groups/leave")
+async def leave_group_endpoint(req: DeleteGroupReq):
+    gid = req.group_id.strip().upper()
+    uid = req.user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if grp["created_by"] == uid:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Group Owner cannot leave; please delete the group instead.")
+        conn.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (gid, uid))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True}
+
+
+@app.post("/api/groups/remove_member")
+async def remove_group_member(req: GroupMemberActionReq):
+    gid = req.group_id.strip().upper()
+    tuid = req.target_user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        if req.user_id:
+            role_info = _get_group_role_and_perms(conn, gid, req.user_id)
+            if not role_info or not role_info["is_admin"]:
+                conn.close()
+                raise HTTPException(status_code=403, detail="Only Group Admins or Owner can remove members.")
+        grp = conn.execute("SELECT created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if grp["created_by"] == tuid:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Cannot remove the group owner.")
+        conn.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (gid, tuid))
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid,)).fetchone()["c"]
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True, "member_count": cnt}
+
+
+@app.post("/api/groups/restrict_member")
+async def restrict_group_member(req: GroupMemberActionReq):
+    gid = req.group_id.strip().upper()
+    tuid = req.target_user_id.strip().upper()
+    val = 1 if req.restricted else 0
+    with _db_lock:
+        conn = _get_conn()
+        if req.user_id:
+            role_info = _get_group_role_and_perms(conn, gid, req.user_id)
+            if not role_info or not role_info["is_admin"]:
+                conn.close()
+                raise HTTPException(status_code=403, detail="Only Group Admins or Owner can restrict members.")
+        conn.execute(
+            "UPDATE group_members SET restricted = ? WHERE group_id = ? AND user_id = ?",
+            (val, gid, tuid),
+        )
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True, "restricted": bool(val)}
+
+
+@app.get("/api/groups/{group_id}/members")
+async def get_group_members(group_id: str):
+    gid = group_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        owner_id = grp["created_by"] if grp else ""
+        rows = conn.execute(
+            """
+            SELECT u.user_id, u.username, u.avatar_url, COALESCE(gm.role, 'member') AS gm_role, COALESCE(gm.restricted, 0) AS gm_restricted
+            FROM group_members gm
+            JOIN users u ON u.user_id = gm.user_id
+            WHERE gm.group_id = ?
+            """,
+            (gid,),
+        ).fetchall()
+        conn.close()
+    members = [
+        {
+            "user_id": r["user_id"],
+            "username": r["username"],
+            "avatar_url": r["avatar_url"],
+            "is_online": bool(getattr(manager, "is_online", lambda _: False)(r["user_id"])),
+            "is_owner": (r["user_id"] == owner_id),
+            "is_admin": (r["gm_role"] == "admin" or r["user_id"] == owner_id),
+            "is_restricted": bool(r["gm_restricted"]),
+        }
+        for r in rows
+    ]
+    return {"members": members}
+
+
+@app.post("/api/groups/add_member")
+async def add_group_members(req: AddGroupMembersReq):
+    gid = req.group_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT group_id, created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        role_info = _get_group_role_and_perms(conn, gid, req.user_id) if req.user_id else {"is_admin": True, "perms": {}}
+        is_admin = bool(role_info and role_info["is_admin"])
+        if not is_admin:
+            perms = role_info["perms"] if role_info else {}
+            if perms.get("add_members") is False:
+                conn.close()
+                raise HTTPException(status_code=403, detail="Group permissions do not allow adding members.")
+        clean_members = {m.strip().upper() for m in req.members if m and m.strip()}
+        if grp["created_by"]:
+            clean_members.add(grp["created_by"].strip().upper())
+        if req.sync and is_admin:
+            conn.execute("DELETE FROM group_members WHERE group_id = ?", (gid,))
+        for uid in clean_members:
+            conn.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (gid, uid))
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid,)).fetchone()["c"]
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return {"ok": True, "member_count": cnt}
+
+
 @app.post("/api/groups/create")
 async def create_group(req: CreateGroupReq):
     name = req.name.strip()
@@ -2170,8 +2700,8 @@ async def create_group(req: CreateGroupReq):
         conn = _get_conn()
         cur = conn.cursor()
         cur.execute(
-            "INSERT INTO groups (group_id, name, created_by, created_at) VALUES (?, ?, ?, ?)",
-            (gid, name, creator, now),
+            "INSERT INTO groups (group_id, name, created_by, avatar_url, created_at) VALUES (?, ?, ?, ?, ?)",
+            (gid, name, creator, (req.avatar_url or "").strip(), now),
         )
         for m in members_clean:
             cur.execute("SELECT 1 FROM users WHERE user_id = ?", (m,))
@@ -2297,7 +2827,7 @@ async def get_contacts(user_id: str):
         # 2. Groups the user is in
         group_rows = conn.execute(
             """
-            SELECT g.group_id, g.name, g.created_at
+            SELECT g.group_id, g.name, g.created_at, COALESCE(g.avatar_url, '') AS avatar_url
             FROM groups g
             JOIN group_members gm ON gm.group_id = g.group_id
             WHERE gm.user_id = ?
@@ -2359,6 +2889,7 @@ async def get_contacts(user_id: str):
                     "type": "group",
                     "id": gid,
                     "name": gr["name"],
+                    "avatar_url": gr["avatar_url"] or "",
                     "member_count": cnt,
                     "online": True,
                     "last_msg": preview,
@@ -2371,6 +2902,45 @@ async def get_contacts(user_id: str):
                     "pinned_at": pr.get("pinned_at") or "",
                     "muted": bool(pr.get("muted")),
                     "manual_unread": manual_unread,
+                }
+            )
+
+        # 3. Incoming pending friend requests (so receiver can open inbox and tap Confirm)
+        existing_user_ids = {c["id"] for c in contacts if c["type"] == "user"}
+        pending_rows = conn.execute(
+            """
+            SELECT fr.from_user_id AS user_id, fr.created_at, u.username, u.role, u.status, u.avatar_url
+            FROM friend_requests fr
+            JOIN users u ON u.user_id = fr.from_user_id
+            WHERE fr.to_user_id = ? AND fr.status = 'pending'
+            ORDER BY fr.created_at DESC
+            """,
+            (uid,),
+        ).fetchall()
+        for pr_row in pending_rows:
+            puid = pr_row["user_id"]
+            if puid in existing_user_ids:
+                continue
+            contacts.append(
+                {
+                    "type": "user",
+                    "id": puid,
+                    "name": pr_row["username"],
+                    "role": pr_row["role"],
+                    "status": pr_row["status"],
+                    "avatar_url": pr_row["avatar_url"] or "",
+                    "online": manager.is_online(puid),
+                    "last_msg": "👋 Friend Request — tap to Confirm",
+                    "last_time": _time_short(pr_row["created_at"]),
+                    "last_sender_id": puid,
+                    "last_seen": False,
+                    "sort_ts": pr_row["created_at"],
+                    "unread_count": 1,
+                    "pinned": False,
+                    "pinned_at": "",
+                    "muted": False,
+                    "manual_unread": False,
+                    "pending_request": True,
                 }
             )
         conn.close()
@@ -3146,8 +3716,30 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                     continue
 
                 now = _now_str()
+                blocked_reason = ""
                 with _db_lock:
                     conn = _get_conn()
+                    if t_type == "group":
+                        rinfo = _get_group_role_and_perms(conn, t_id, uid)
+                        if rinfo and not rinfo["is_admin"]:
+                            if rinfo["is_restricted"]:
+                                blocked_reason = "You are restricted from sending messages in this group."
+                            else:
+                                perms = rinfo["perms"] or {}
+                                if msg_type == "text" and perms.get("send_messages") is False:
+                                    blocked_reason = "Group admins disabled sending text messages."
+                                elif msg_type == "image" and perms.get("photos") is False:
+                                    blocked_reason = "Group admins disabled sending photos."
+                                elif msg_type == "video" and perms.get("videos") is False:
+                                    blocked_reason = "Group admins disabled sending videos."
+                                elif msg_type in ("voice", "audio") and perms.get("voices") is False:
+                                    blocked_reason = "Group admins disabled sending voice messages."
+                                elif msg_type == "file" and perms.get("files") is False:
+                                    blocked_reason = "Group admins disabled sending files."
+                    if blocked_reason:
+                        conn.close()
+                        await manager.send_to_user(uid, {"event": "error_alert", "detail": blocked_reason})
+                        continue
                     cur = conn.cursor()
                     cur.execute(
                         """

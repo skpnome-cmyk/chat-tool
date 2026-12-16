@@ -195,7 +195,7 @@
     .c-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px; }
     .c-preview { font-size: 12px; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .unread-badge {
-      background: #0284c7; color: #fff; font-size: 11px; font-weight: 800;
+      background: #ef4444; color: #fff; font-size: 11px; font-weight: 800;
       padding: 1px 7px; border-radius: 999px; flex-shrink: 0;
     }
     .unread-badge.muted { background: #64748b; }
@@ -512,26 +512,78 @@
     }
     .settings-card {
       width: 100%; max-width: 390px; max-height: 86vh; overflow-y: auto;
-      background: #fff; color: #0f172a; border-radius: 16px; padding: 18px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      background: #f1f5f9; color: #0f172a; border-radius: 12px; padding: 18px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.45);
     }
-    .settings-card h3 { margin: 0 0 10px; color: var(--primary); font-size: 17px; }
+    .settings-card h3 { margin: 0 0 14px; color: #0369a1; font-size: 18px; font-weight: 800; text-align: center; }
     .set-sec {
-      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
-      padding: 10px 12px; margin-bottom: 10px;
+      background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 12px; margin-bottom: 10px;
     }
-    .set-sec-title { font-size: 12.5px; font-weight: 800; color: var(--primary); margin-bottom: 7px; }
-    .settings-card input[type="text"], .settings-card input[type="password"] {
-      width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px;
-      margin-bottom: 6px; font-size: 14px; font-weight: 600;
+    .set-sec-title { font-size: 12.5px; font-weight: 800; color: #0369a1; margin-bottom: 8px; }
+    .settings-card input[type="text"], .settings-card input[type="password"], .settings-card .set-select {
+      width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px;
+      background: #ffffff; color: #0f172a; margin-bottom: 8px; font-size: 13.5px; font-weight: 600;
     }
     .set-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .set-btn {
-      padding: 7px 11px; border: none; border-radius: 8px; background: var(--accent);
+      padding: 8px 12px; border: none; border-radius: 4px; background: #004e7c;
       color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    .set-btn.gray { background: #64748b; }
+    .set-btn.gray { background: #475569; }
     .set-btn.green { background: #16a34a; }
+    body.light-mode .sidebar { background: #ffffff !important; color: #0f172a !important; border-right: 1px solid #cbd5e1; }
+    body.light-mode .my-profile { background: #f8fafc !important; color: #0f172a !important; border-bottom: 1px solid #e2e8f0; }
+    body.light-mode .my-profile .icon-btn, body.light-mode .my-profile span { color: #0f172a !important; }
+    body.light-mode .my-id, body.light-mode .c-time, body.light-mode .c-sub, body.light-mode .contact-item span, body.light-mode .contact-item div { color: rgb(0, 85, 127) !important; opacity: 1 !important; }
+    body.light-mode .c-name { color: #0f172a !important; }
+    body.light-mode .contact-item .unread-badge { color: #ffffff !important; }
+    body.light-mode .s-btn.secondary { background: #0284c7 !important; color: #ffffff !important; }
+    body.light-mode #sidebar-search-box { background: #f1f5f9 !important; border-color: #cbd5e1 !important; }
+    body.light-mode #sidebar-search-input { color: #0f172a !important; }
+    body.light-mode #global-search-results { background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.light-mode .contact-item { color: #0f172a !important; }
+    body.light-mode .contact-item:hover, body.light-mode .contact-item.active { background: #e2e8f0 !important; }
+    body.light-mode .chat-header { background: #ffffff !important; color: #0f172a !important; border-bottom: 1px solid #e2e8f0; }
+    body.light-mode .chat-messages { background: #e8eef5 !important; }
+    body.light-mode .chat-input-bar { background: #ffffff !important; border-top: 1px solid #e2e8f0; }
+    body.light-mode .chat-input-bar input { background: #f1f5f9 !important; color: #0f172a !important; }
+    body.light-mode #side-menu-drawer { background: #ffffff !important; color: #0f172a !important; }
+    body.light-mode #side-menu-drawer > div:first-child { background: #f1f5f9 !important; border-bottom-color: #e2e8f0 !important; }
+    body.light-mode #side-menu-drawer button, body.light-mode #side-menu-drawer > div > div { color: #0f172a !important; }
+    body.light-mode #settings-submenu { background: #f8fafc !important; }
+    body.light-mode #profile-modal > div,
+    body.light-mode #friend-profile-modal > div,
+    body.light-mode #fpm-more-menu,
+    body.light-mode #auto-delete-modal > div,
+    body.light-mode #edit-contact-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #profile-modal button,
+    body.light-mode #friend-profile-modal button,
+    body.light-mode #fpm-more-menu button,
+    body.light-mode #auto-delete-modal button { background: #f1f5f9 !important; color: #0f172a !important; }
+    body.light-mode #friend-profile-modal > div > div:last-child button,
+    body.light-mode #fpm-more-menu button { background: transparent !important; }
+    body.light-mode #edit-contact-modal input { color: #0f172a !important; border-bottom-color: #cbd5e1 !important; }
+    body.light-mode #fpm-phone { color: #0f172a !important; }
+    body.light-mode #group-info-sidebar, body.light-mode #edit-group-modal > div, body.light-mode #gis-more-menu, body.light-mode #group-permissions-modal > div, body.light-mode #group-invite-modal > div, body.light-mode #group-admins-modal > div, body.light-mode #gis-member-ctx, body.light-mode #friend-notif-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #gis-member-ctx button { color: #0f172a !important; }
+    body.light-mode #group-admins-modal input { background: #f1f5f9 !important; color: #0f172a !important; }
+    body.light-mode #group-permissions-modal .gp-divider, body.light-mode #group-invite-modal .gp-divider { background: #f1f5f9 !important; }
+    body.light-mode #gi-primary-box { background: #f1f5f9 !important; color: #0f172a !important; }
+    .gp-switch { position: relative; width: 38px; height: 22px; border-radius: 999px; background: #ef4444; cursor: pointer; transition: background 0.18s; flex-shrink: 0; border: none; padding: 0; }
+    .gp-switch.on { background: #0ea5e9; }
+    .gp-switch::after { content: "✕"; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #17212b; color: #ef4444; font-size: 10px; font-weight: 900; display: flex; align-items: center; justify-content: center; transition: left 0.18s, color 0.18s; }
+    .gp-switch.on::after { content: "✓"; left: 18px; color: #0ea5e9; }
+    body.light-mode .gp-switch::after { background: #ffffff; }
+    body.light-mode #group-info-sidebar button { color: #0f172a !important; }
+    body.light-mode #gis-actions-grid button { background: #f1f5f9 !important; color: #0f172a !important; }
+    body.light-mode #edit-group-modal input { color: #0f172a !important; border-bottom-color: #cbd5e1 !important; }
+    body.light-mode #edit-group-modal .eg-divider { background: #f1f5f9 !important; }
+    body.light-mode #edit-group-modal .eg-row { color: #0f172a !important; }
+    body.light-mode #edit-group-modal .eg-row-danger { color: #ef4444 !important; }
+    body.light-mode .chat-sheet, body.light-mode .msg-ctx, body.light-mode #msg-ctx { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode .chat-sheet-hdr { background: #f1f5f9 !important; color: #0369a1 !important; border-bottom-color: #e2e8f0 !important; }
+    body.light-mode .chat-sheet-btn, body.light-mode .chat-sheet-cancel, body.light-mode .msg-ctx button, body.light-mode #msg-ctx button { background: #ffffff !important; color: #0f172a !important; border-color: #e2e8f0 !important; }
     .swatch {
       width: 24px; height: 24px; border-radius: 50%; border: 2px solid #cbd5e1; cursor: pointer; padding: 0;
     }
@@ -635,12 +687,21 @@
         <button type="button" class="forgot-link" onclick="openForgotModal()">Forgot Password?</button>
       </div>
       <button id="login-btn" onclick="doLogin()">🔐 Login</button>
-      <div id="login-error"></div>
-      <div style="margin-top:12px;padding-top:14px;border-top:1px solid #e2e8f0;">
-        <a class="dl-btn-win" href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe">WINDOW</a>
-        <div class="dl-btn-row">
-          <a class="dl-btn-ios" href="/download/Tool_Chat.mobileconfig" onclick="showIosProfileTip()">APPLE</a>
-          <a class="dl-btn-and" href="/download/Tool_Chat.apk" download="Tool_Chat.apk">ANDROID</a>
+      <div id="login-error" style="min-height:0;margin:4px 0;"></div>
+      <div style="margin-top:0;padding-top:10px;border-top:1px solid #e2e8f0;">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+          <a href="/download/Tool_Chat.mobileconfig" onclick="showIosProfileTip()" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#d1d5db"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.78-.96 2.84 1.04.08 2.08-.52 2.72-1.3"/></svg>
+            <span>iPhone</span>
+          </a>
+          <a href="/download/Tool_Chat.apk" download="Tool_Chat.apk" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#22c55e"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-2.86-1.21-6.08-1.21-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+            <span>Android</span>
+          </a>
+          <a href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+            <svg width="14" height="14" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9" fill="#38bdf8"/><rect x="13" y="2" width="9" height="9" fill="#6366f1"/><rect x="2" y="13" width="9" height="9" fill="#3b82f6"/><rect x="13" y="13" width="9" height="9" fill="#7c3aed"/></svg>
+            <span>Window</span>
+          </a>
         </div>
         <div class="contact-admin-foot">
           Contact Admin: <a href="tel:099322967">099322967</a> / <a href="tel:098322967">098322967</a>
@@ -674,11 +735,15 @@
 
   <!-- MAIN CHAT APP -->
   <div id="app-screen">
+    <div id="friend-req-toast" style="display:none;position:fixed;top:14px;right:14px;max-width:310px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.45);z-index:10020;cursor:pointer;">
+      <div style="font-size:12.5px;font-weight:800;color:#38bdf8;margin-bottom:3px;">🔔 New Friend Request</div>
+      <div id="friend-req-toast-msg" style="font-size:13px;">Someone sent you a friend request</div>
+    </div>
     <!-- PROFILE MODAL -->
     <div id="profile-modal" onclick="if(event.target===this)closeProfileModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:10000;align-items:center;justify-content:center;padding:16px;">
       <div style="width:100%;max-width:340px;background:#1e293b;color:#f8fafc;border-radius:16px;padding:20px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.5);position:relative;text-align:center;">
         <button type="button" onclick="closeProfileModal()" style="position:absolute;top:12px;right:12px;background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;line-height:1;">✕</button>
-        <div class="avatar" id="pm-avatar" style="width:76px;height:76px;font-size:28px;margin:6px auto 10px;">U</div>
+        <div class="avatar" id="pm-avatar" onclick="uploadProfilePhoto()" title="Upload Profile Photo" style="width:76px;height:76px;font-size:28px;margin:6px auto 10px;cursor:pointer;">U</div>
         <div id="pm-name" style="font-size:17px;font-weight:800;">User</div>
         <div style="font-size:12.5px;color:#38bdf8;margin-top:2px;">online</div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px;">
@@ -704,17 +769,18 @@
           <div id="fpm-name" style="font-size:17px;font-weight:800;">Friend</div>
           <div id="fpm-status" style="font-size:12.5px;color:#38bdf8;margin-top:2px;">online</div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px;">
+            <button type="button" onclick="closeFriendProfileModal();startCall('voice');" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">📞</span><span>Call</span></button>
             <button type="button" onclick="closeFriendProfileModal()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">💬</span><span>Message</span></button>
             <button type="button" onclick="appAlert('Notifications muted for this chat.')" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">🔔</span><span>Mute</span></button>
-            <button type="button" onclick="closeFriendProfileModal();startCall('voice');" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">📞</span><span>Call</span></button>
             <button type="button" onclick="toggleFpmMoreMenu(event)" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;"><span style="font-size:17px;">⋯</span><span>More</span></button>
           </div>
+          <button id="fpm-add-member-btn" type="button" onclick="openAddGroupMemberPicker()" style="display:none;width:100%;margin-top:10px;padding:9px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">👤+ Add Member</button>
           <div id="fpm-more-menu" style="display:none;position:absolute;right:18px;top:210px;width:210px;background:#1e2c3a;border:1px solid rgba(255,255,255,0.12);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,0.6);z-index:10002;padding:6px 0;text-align:left;font-size:13.5px;">
-            <button type="button" onclick="toggleFpmMoreMenu();appAlert('Auto-Delete timer enabled (24h).');" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>⏱️</span><span>Auto-Delete</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();openAutoDeleteModal();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>⏱️</span><span>Auto-Delete</span></button>
             <button type="button" onclick="toggleFpmMoreMenu();shareFriendContact();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>↪️</span><span>Share this contact</span></button>
-            <button type="button" onclick="toggleFpmMoreMenu();appAlert('Contact info is synced with user profile.');" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>✏️</span><span>Edit contact</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();openEditContactModal();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>✏️</span><span>Edit contact</span></button>
             <button type="button" onclick="toggleFpmMoreMenu();exportFriendChatHistory();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>📥</span><span>Export chat history</span></button>
-            <button type="button" onclick="toggleFpmMoreMenu();closeFriendProfileModal();appAlert('User blocked.');" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>🚫</span><span>Block user</span></button>
+            <button type="button" onclick="toggleFpmMoreMenu();toggleBlockFriend();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>🚫</span><span id="fpm-more-block-label">Block user</span></button>
             <button type="button" onclick="toggleFpmMoreMenu();deleteFriendContact();" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;background:none;border:none;color:#f87171;font-weight:600;cursor:pointer;text-align:left;"><span>🗑️</span><span>Delete contact</span></button>
           </div>
         </div>
@@ -722,12 +788,311 @@
           <span style="opacity:0.7;">Mobile / ID</span>
           <span id="fpm-phone" style="font-weight:700;color:#e2e8f0;">-</span>
         </div>
-        <div id="fpm-media-stats" style="padding:10px 18px;border-bottom:1px solid rgba(255,255,255,0.07);font-size:13px;display:flex;flex-direction:column;gap:8px;"></div>
-        <div style="padding:8px 0;font-size:13.5px;">
-          <button type="button" onclick="shareFriendContact()" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>↪️</span><span>Share this contact</span></button>
-          <button type="button" onclick="closeFriendProfileModal();appAlert('Contact info is synced with user profile.');" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>✏️</span><span>Edit contact</span></button>
-          <button type="button" onclick="deleteFriendContact()" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>🗑️</span><span>Delete contact</span></button>
-          <button type="button" onclick="closeFriendProfileModal();appAlert('User blocked.');" style="width:100%;display:flex;align-items:center;gap:14px;padding:10px 18px;background:none;border:none;color:#f87171;font-weight:600;cursor:pointer;text-align:left;"><span>🚫</span><span>Block user</span></button>
+        <div id="fpm-media-stats" style="padding:10px 18px;border-bottom:1px solid rgba(255,255,255,0.07);font-size:12px;display:flex;flex-direction:column;gap:8px;"></div>
+        <div style="padding:8px 0;font-size:12px;">
+          <button type="button" onclick="shareFriendContact()" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 18px;background:none;border:none;color:#f1f5f9;font-size:12px;cursor:pointer;text-align:left;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg><span>Share this contact</span></button>
+          <button type="button" onclick="openEditContactModal()" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 18px;background:none;border:none;color:#f1f5f9;font-size:12px;cursor:pointer;text-align:left;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M18.5 11.5l3 3L15 21H12v-3l6.5-6.5z"/></svg><span>Edit contact</span></button>
+          <button type="button" onclick="deleteFriendContact()" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 18px;background:none;border:none;color:#f1f5f9;font-size:12px;cursor:pointer;text-align:left;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>Delete contact</span></button>
+          <button type="button" onclick="toggleBlockFriend()" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 18px;background:none;border:none;color:#f87171;font-size:12px;font-weight:600;cursor:pointer;text-align:left;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg><span id="fpm-block-label">Block user</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FRIEND NOTIFICATIONS MODAL -->
+    <div id="friend-notif-modal" onclick="if(event.target===this)closeFriendNotifModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:10006;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:360px;max-height:80vh;background:#17212b;color:#f1f5f9;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden;">
+        <div style="padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;">
+          <div style="font-size:15.5px;font-weight:800;">🔔 Notifications</div>
+          <button type="button" onclick="closeFriendNotifModal()" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;line-height:1;">✕</button>
+        </div>
+        <div id="friend-notif-list" style="flex:1;overflow-y:auto;padding:8px 0;"></div>
+      </div>
+    </div>
+
+    <!-- GROUP MEMBER RIGHT-CLICK CONTEXT MENU -->
+    <div id="gis-member-ctx" style="display:none;position:fixed;min-width:210px;background:#17212b;color:#f1f5f9;border:1px solid rgba(255,255,255,0.12);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,0.65);z-index:10010;padding:6px 0;font-size:13.5px;">
+      <button type="button" onclick="gisMemberAction('profile')" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 16px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M6.168 18.849A4 4 0 0 1 10 16h4a4 4 0 0 1 3.834 2.855"/></svg>
+        <span>View profile</span>
+      </button>
+      <button type="button" id="gmc-promote-btn" onclick="gisMemberAction('admin')" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 16px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 12 9 15 12"/><polyline points="9 15 12 12 15 15"/></svg>
+        <span id="gmc-promote-lbl">Promote to admin</span>
+      </button>
+      <button type="button" id="gmc-restrict-btn" onclick="gisMemberAction('restrict')" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 16px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        <span id="gmc-restrict-lbl">Restrict user</span>
+      </button>
+      <button type="button" id="gmc-remove-btn" onclick="gisMemberAction('remove')" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 16px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>Remove from group</span>
+      </button>
+    </div>
+
+    <!-- GROUP INFO RIGHT SIDEBAR -->
+    <div id="gis-backdrop" onclick="toggleGroupInfoSidebar(false)" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9998;"></div>
+    <div id="group-info-sidebar" style="position:fixed;top:0;right:-320px;width:300px;max-width:85vw;height:100%;background:#17212b;color:#f1f5f9;z-index:9999;transition:right 0.22s ease;display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,0.45);">
+      <div style="padding:16px 16px 14px;border-bottom:1px solid rgba(255,255,255,0.08);position:relative;text-align:center;">
+        <div class="avatar" id="gis-avatar" style="width:64px;height:64px;font-size:24px;margin:4px auto 8px;background:#0284c7;">G</div>
+        <div id="gis-name" style="font-size:16px;font-weight:800;">Group</div>
+        <div id="gis-count" style="font-size:12px;color:#94a3b8;margin-top:2px;">0 members</div>
+        <div id="gis-actions-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;">
+          <button type="button" onclick="appAlert('Group notifications muted.')" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>🔔</span><span>Mute</span></button>
+          <button type="button" id="gis-manage-btn" onclick="openEditGroupModal()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>⚙️</span><span>Manage</span></button>
+          <button type="button" onclick="toggleGroupInfoSidebar(false);startCall('video');" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>🎙️</span><span>Video chat</span></button>
+          <button type="button" onclick="toggleGisMoreMenu(event)" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>⋯</span><span>More</span></button>
+        </div>
+        <div id="gis-more-menu" style="display:none;position:absolute;right:16px;top:196px;width:205px;background:#1e2c3a;border:1px solid rgba(255,255,255,0.12);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,0.6);z-index:10005;padding:6px 0;text-align:left;font-size:13px;">
+          <button type="button" onclick="toggleGisMoreMenu();openAutoDeleteModal();" style="width:100%;display:flex;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>⏱️</span><span>Auto-Delete</span></button>
+          <button type="button" onclick="toggleGisMoreMenu();exportFriendChatHistory();" style="width:100%;display:flex;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>📥</span><span>Export chat history</span></button>
+          <button type="button" id="gis-more-edit-btn" onclick="toggleGisMoreMenu();openEditGroupModal();" style="width:100%;display:flex;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;color:#f1f5f9;cursor:pointer;text-align:left;"><span>⚙️</span><span>Edit group</span></button>
+          <button type="button" id="gis-more-leave-btn" onclick="toggleGisMoreMenu();leaveCurrentGroup();" style="width:100%;display:flex;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;color:#f87171;font-weight:600;cursor:pointer;text-align:left;"><span>🚪</span><span id="gis-more-leave-lbl">Leave group</span></button>
+        </div>
+      </div>
+      <div style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12.5px;font-weight:800;color:#94a3b8;">
+        <span id="gis-members-hdr">👥 MEMBERS</span>
+        <button type="button" id="gis-add-member-btn" onclick="openAddGroupMemberPicker()" title="Add Member" style="background:none;border:none;color:#38bdf8;font-size:16px;cursor:pointer;">👤+</button>
+      </div>
+      <div id="gis-members-list" style="flex:1;overflow-y:auto;padding:6px 0;"></div>
+    </div>
+
+    <!-- GROUP ADMINISTRATORS MODAL -->
+    <div id="group-admins-modal" onclick="if(event.target===this)closeGroupAdminsModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.68);z-index:10006;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:350px;height:460px;max-height:86vh;background:#17212b;color:#f1f5f9;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;">
+        <div style="padding:16px 18px 10px;border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div id="ga-title" style="font-size:16px;font-weight:800;margin-bottom:10px;">Administrators</div>
+          <input id="ga-search" type="text" oninput="renderGroupAdminsUI()" placeholder="🔍 Search" style="width:100%;padding:7px 10px;border:none;border-radius:8px;background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+        </div>
+        <div id="ga-list" style="flex:1;overflow-y:auto;padding:8px 0;"></div>
+        <div style="padding:12px 18px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;">
+          <button type="button" id="ga-add-btn" onclick="toggleGaPickMode()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:4px 0;">Add Administrator</button>
+          <button type="button" onclick="closeGroupAdminsModal()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:4px 0;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GROUP INVITE LINKS MODAL -->
+    <div id="group-invite-modal" onclick="if(event.target===this)closeGroupInviteModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.68);z-index:10006;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:#17212b;color:#f1f5f9;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
+        <div style="padding:16px 18px 14px;">
+          <div style="font-size:16px;font-weight:800;margin-bottom:12px;">Invite links</div>
+          <div style="font-size:12.5px;color:#38bdf8;font-weight:700;margin-bottom:10px;">Primary link</div>
+          <div id="gi-primary-box" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:8px;background:#232e3c;margin-bottom:12px;">
+            <span id="gi-primary-url" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:all;">Loading...</span>
+            <button type="button" onclick="revokePrimaryInviteLink()" title="Reset / Revoke Primary Link" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;line-height:1;padding:0 4px;">⋮</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button type="button" onclick="copyPrimaryInviteLink()" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copy Link</span>
+            </button>
+            <button type="button" onclick="sharePrimaryInviteLink()" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
+              <span>Share Link</span>
+            </button>
+          </div>
+        </div>
+        <div class="gp-divider" style="height:8px;background:#0e1621;"></div>
+        <div style="padding:6px 0;">
+          <button type="button" onclick="createAdditionalInviteLink()" style="width:100%;display:flex;align-items:center;gap:12px;padding:11px 18px;background:none;border:none;color:#38bdf8;font-size:13.5px;font-weight:700;cursor:pointer;text-align:left;">
+            <span style="width:20px;height:20px;border-radius:50%;background:#0284c7;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;">+</span>
+            <span>Create a New Link</span>
+          </button>
+          <div id="gi-extra-links" style="padding:0 18px;"></div>
+        </div>
+        <div class="gp-divider" style="padding:10px 18px;background:#0e1621;font-size:12px;color:#64748b;line-height:1.45;">
+          You can generate invite links that expire after they are used.
+        </div>
+        <div style="padding:10px 18px 14px;display:flex;justify-content:flex-end;">
+          <button type="button" onclick="closeGroupInviteModal()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GROUP PERMISSIONS MODAL -->
+    <div id="group-permissions-modal" onclick="if(event.target===this)closeGroupPermissionsModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.68);z-index:10006;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:#17212b;color:#f1f5f9;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
+        <div style="padding:16px 18px 8px;">
+          <div style="font-size:16px;font-weight:800;margin-bottom:10px;">Permissions</div>
+          <div style="font-size:12.5px;color:#38bdf8;font-weight:700;margin-bottom:8px;">What can members of this group do?</div>
+          <div id="gp-perms-list" style="display:flex;flex-direction:column;gap:2px;"></div>
+        </div>
+        <div class="gp-divider" style="height:8px;background:#0e1621;margin:8px 0;"></div>
+        <div style="padding:8px 18px 14px;">
+          <div style="font-size:13px;color:#38bdf8;font-weight:700;margin-bottom:10px;">Slow mode</div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#94a3b8;margin-bottom:6px;">
+            <span>Off</span><span>5s</span><span>10s</span><span>30s</span><span>1m</span><span>5m</span><span>15m</span><span>1h</span>
+          </div>
+          <input id="gp-slow-slider" type="range" min="0" max="7" step="1" value="0" oninput="onGpSlowModeChange(this.value)" style="width:100%;accent-color:#0ea5e9;cursor:pointer;" />
+          <div style="font-size:11.5px;color:#64748b;margin-top:8px;line-height:1.4;">Members will be able to send only one message per this interval.</div>
+        </div>
+        <div style="padding:10px 18px 14px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:flex-end;gap:18px;">
+          <button type="button" onclick="closeGroupPermissionsModal()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Cancel</button>
+          <button type="button" onclick="saveGroupPermissions()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EDIT GROUP MODAL (MANAGE) -->
+    <div id="edit-group-modal" onclick="if(event.target===this)closeEditGroupModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:10004;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:360px;max-height:90vh;overflow-y:auto;background:#17212b;color:#f1f5f9;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,0.6);">
+        <div style="padding:16px 18px 14px;">
+          <div style="font-size:16px;font-weight:800;margin-bottom:14px;">Edit group</div>
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+            <button type="button" id="eg-avatar-btn" onclick="uploadEditGroupPhoto()" title="Upload Group Photo" style="width:58px;height:58px;border-radius:50%;border:none;background:#4fa3e3;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;flex-shrink:0;padding:0;">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z"/></svg>
+            </button>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:11.5px;color:#64748b;margin-bottom:2px;">Group name</div>
+              <input id="eg-name" type="text" placeholder="Group name" style="width:100%;padding:5px 0;border:none;border-bottom:1px solid rgba(255,255,255,0.2);background:transparent;color:#fff;font-size:14.5px;font-weight:600;outline:none;" />
+            </div>
+          </div>
+          <input id="eg-desc" type="text" placeholder="Description (optional)" style="width:100%;padding:6px 0;border:none;background:transparent;color:#cbd5e1;font-size:13px;outline:none;" />
+        </div>
+        <div class="eg-divider" style="height:8px;background:#0e1621;"></div>
+        <div style="padding:4px 0;">
+          <button type="button" class="eg-row" onclick="toggleEgType()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg><span>Group type</span></span>
+            <span id="eg-type-val" style="color:#38bdf8;font-weight:600;">Private</span>
+          </button>
+          <button type="button" class="eg-row" onclick="toggleEgHistory()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>Chat history for new members</span></span>
+            <span id="eg-history-val" style="color:#38bdf8;font-weight:600;">Hidden</span>
+          </button>
+        </div>
+        <div class="eg-divider" style="height:8px;background:#0e1621;"></div>
+        <div style="padding:4px 0;">
+          <button type="button" class="eg-row" onclick="toggleEgReactions()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>Reactions</span></span>
+            <span id="eg-reactions-val" style="color:#38bdf8;font-weight:600;">All</span>
+          </button>
+          <button type="button" class="eg-row" onclick="editEgWelcome()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span>Welcome Message</span></span>
+            <span id="eg-welcome-val" style="color:#38bdf8;font-weight:600;">Off</span>
+          </button>
+          <button type="button" class="eg-row" onclick="openGroupPermissionsModal()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>Permissions</span></span>
+            <span id="eg-perm-val" style="color:#38bdf8;font-weight:600;">14/15</span>
+          </button>
+          <button type="button" class="eg-row" onclick="openGroupInviteModal()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Invite links</span></span>
+            <span id="eg-invite-val" style="color:#38bdf8;font-weight:600;">1</span>
+          </button>
+          <button type="button" class="eg-row" onclick="openGroupAdminsModal()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polygon points="12 8 13.09 10.26 15.5 10.61 13.75 12.32 14.18 14.72 12 13.58 9.82 14.72 10.25 12.32 8.5 10.61 10.91 10.26 12 8" fill="currentColor" stroke="none"/></svg><span>Administrators</span></span>
+            <span id="eg-admins-val" style="color:#38bdf8;font-weight:600;">1</span>
+          </button>
+          <button type="button" class="eg-row" onclick="closeEditGroupModal();openAddGroupMemberPicker();" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:none;border:none;color:#f1f5f9;font-size:13.5px;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:14px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Members</span></span>
+            <span id="eg-members-val" style="color:#38bdf8;font-weight:600;">0</span>
+          </button>
+        </div>
+        <div class="eg-divider" style="height:8px;background:#0e1621;"></div>
+        <div id="eg-delete-wrap" style="padding:4px 0;">
+          <button type="button" id="eg-delete-btn" class="eg-row-danger" onclick="confirmDeleteGroup()" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#ef4444;font-size:13.5px;font-weight:600;cursor:pointer;text-align:left;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+            <span>Delete group</span>
+          </button>
+        </div>
+        <div style="padding:10px 18px 14px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:flex-end;gap:18px;">
+          <button type="button" onclick="closeEditGroupModal()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Cancel</button>
+          <button type="button" onclick="saveEditGroupModal()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEW GROUP MODAL -->
+    <div id="new-group-modal" onclick="if(event.target===this)closeNewGroupModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:10003;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:360px;background:#17212b;color:#f1f5f9;border-radius:14px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,0.55);">
+        <!-- Step 1: Group Name -->
+        <div id="ng-step-1" style="padding:20px 18px 14px;">
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
+            <button type="button" id="ng-avatar-btn" onclick="uploadNewGroupPhoto()" title="Upload Group Photo" style="width:54px;height:54px;border-radius:50%;border:none;background:#38bdf8;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;cursor:pointer;overflow:hidden;padding:0;">📷</button>
+            <div style="flex:1;">
+              <div style="font-size:12px;color:#38bdf8;font-weight:700;margin-bottom:4px;">Group name</div>
+              <input id="ng-name-input" type="text" placeholder="Enter group name" style="width:100%;padding:6px 0;border:none;border-bottom:2px solid #38bdf8;background:transparent;color:#fff;font-size:15px;outline:none;" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:16px;">
+            <button type="button" onclick="closeNewGroupModal()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Cancel</button>
+            <button type="button" onclick="goToGroupMembersStep()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Next</button>
+          </div>
+        </div>
+        <!-- Step 2: Add Members -->
+        <div id="ng-step-2" style="display:none;flex-direction:column;max-height:80vh;">
+          <div style="padding:14px 18px 10px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:16px;font-weight:800;">Add Members <span id="ng-member-count" style="font-size:12.5px;opacity:0.65;font-weight:600;margin-left:6px;">0</span></div>
+            <input id="ng-search-input" type="text" oninput="renderGroupMemberPicker()" placeholder="🔍 Search" style="width:100%;margin-top:10px;padding:7px 10px;border:none;border-radius:8px;background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+          </div>
+          <div id="ng-members-list" style="flex:1;overflow-y:auto;max-height:340px;padding:6px 0;"></div>
+          <div style="padding:10px 18px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:flex-end;gap:16px;">
+            <button type="button" onclick="closeNewGroupModal()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Cancel</button>
+            <button type="button" id="ng-submit-btn" onclick="submitNewGroup()" style="background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;padding:6px 10px;">Create</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOWNLOAD APP MODAL -->
+    <div id="download-app-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:10003;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:340px;background:#f1f5f9;color:#0f172a;border-radius:12px;padding:18px 16px 20px;box-shadow:0 16px 40px rgba(0,0,0,0.45);position:relative;text-align:center;">
+        <button type="button" onclick="document.getElementById('download-app-modal').style.display='none'" style="position:absolute;top:10px;right:12px;background:none;border:none;color:#475569;font-size:18px;font-weight:700;cursor:pointer;">✕</button>
+        <div style="font-size:20px;font-weight:800;color:#0369a1;margin-bottom:16px;">Download APP</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+          <a href="/download/Tool_Chat.mobileconfig" onclick="showIosProfileTip()" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#d1d5db"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.78-.96 2.84 1.04.08 2.08-.52 2.72-1.3"/></svg>
+            <span>iPhone</span>
+          </a>
+          <a href="/download/Tool_Chat.apk" download="Tool_Chat.apk" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#22c55e"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-2.86-1.21-6.08-1.21-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+            <span>Android</span>
+          </a>
+          <a href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+            <svg width="14" height="14" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9" fill="#38bdf8"/><rect x="13" y="2" width="9" height="9" fill="#6366f1"/><rect x="2" y="13" width="9" height="9" fill="#3b82f6"/><rect x="13" y="13" width="9" height="9" fill="#7c3aed"/></svg>
+            <span>Window</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUTO-DELETE MODAL -->
+    <div id="auto-delete-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:10003;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:300px;background:#17212b;color:#f1f5f9;border-radius:14px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,0.6);">
+        <div style="font-size:15px;font-weight:800;margin-bottom:10px;">⏱️ Auto-Delete Messages</div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+          <button type="button" onclick="setAutoDeleteHours(0)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">Off</button>
+          <button type="button" onclick="setAutoDeleteHours(1)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">1h</button>
+          <button type="button" onclick="setAutoDeleteHours(2)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">2h</button>
+          <button type="button" onclick="setAutoDeleteHours(3)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">3h</button>
+          <button type="button" onclick="setAutoDeleteHours(4)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">4h</button>
+          <button type="button" onclick="setAutoDeleteHours(5)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">5h</button>
+          <button type="button" onclick="setAutoDeleteHours(6)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">6h</button>
+          <button type="button" onclick="setAutoDeleteHours(12)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">12h</button>
+          <button type="button" onclick="setAutoDeleteHours(24)" style="padding:9px;border:none;border-radius:8px;background:#232e3c;color:#f1f5f9;font-weight:600;cursor:pointer;">24h</button>
+          <button type="button" onclick="setAutoDeleteCustomDay()" style="padding:9px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;">Custom Day</button>
+        </div>
+        <button type="button" onclick="document.getElementById('auto-delete-modal').style.display='none'" style="width:100%;margin-top:10px;padding:8px;border:none;border-radius:8px;background:rgba(255,255,255,0.08);color:#cbd5e1;cursor:pointer;">Cancel</button>
+      </div>
+    </div>
+
+    <!-- EDIT CONTACT MODAL -->
+    <div id="edit-contact-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:10003;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:320px;background:#17212b;color:#f1f5f9;border-radius:14px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,0.6);">
+        <div style="font-size:16px;font-weight:800;margin-bottom:14px;">Edit contact</div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+          <div class="avatar" id="ec-avatar" style="width:50px;height:50px;font-size:20px;">?</div>
+          <div>
+            <div id="ec-orig-name" style="font-weight:700;font-size:15px;">Friend</div>
+            <div id="ec-phone" style="font-size:12px;opacity:0.7;">ID: -</div>
+          </div>
+        </div>
+        <div style="font-size:12px;opacity:0.7;margin-bottom:4px;">First name</div>
+        <input id="ec-first" type="text" style="width:100%;padding:8px 10px;border:none;border-bottom:1px solid rgba(255,255,255,0.2);background:transparent;color:#fff;font-size:14px;outline:none;margin-bottom:12px;" placeholder="First name">
+        <div style="font-size:12px;color:#38bdf8;margin-bottom:4px;">Last name</div>
+        <input id="ec-last" type="text" style="width:100%;padding:8px 10px;border:none;border-bottom:2px solid #38bdf8;background:transparent;color:#fff;font-size:14px;outline:none;margin-bottom:16px;" placeholder="Last name">
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" onclick="document.getElementById('edit-contact-modal').style.display='none'" style="padding:8px 14px;border:none;border-radius:8px;background:rgba(255,255,255,0.08);color:#cbd5e1;font-weight:600;cursor:pointer;">Cancel</button>
+          <button type="button" onclick="saveEditContact()" style="padding:8px 16px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;">Save</button>
         </div>
       </div>
     </div>
@@ -735,7 +1100,7 @@
     <!-- SLIDE-OUT MENU DRAWER -->
     <div id="side-menu-backdrop" onclick="closeSideMenu()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9998;"></div>
     <div id="side-menu-drawer" style="position:fixed;top:0;left:-290px;width:275px;max-width:82vw;height:100%;background:#17212b;color:#f1f5f9;z-index:9999;transition:left 0.22s ease;display:flex;flex-direction:column;box-shadow:4px 0 24px rgba(0,0,0,0.45);">
-      <div style="padding:18px 16px 14px;background:#1e2c3a;border-bottom:1px solid rgba(255,255,255,0.08);">
+      <div style="padding:18px 16px 14px;padding-top:max(18px, calc(env(safe-area-inset-top) + 14px));background:#1e2c3a;border-bottom:1px solid rgba(255,255,255,0.08);">
         <div style="display:flex;align-items:center;gap:12px;">
           <div class="avatar" id="menu-avatar" style="width:48px;height:48px;font-size:18px;">U</div>
           <div style="min-width:0;">
@@ -748,29 +1113,70 @@
             <span style="opacity:0.75;">Phone Number:</span>
             <b id="menu-phone" style="margin-left:4px;color:#38bdf8;">Not set</b>
           </div>
-          <button type="button" onclick="editPhoneNumber()" style="padding:3px 8px;border:none;border-radius:6px;background:rgba(56,189,248,0.2);color:#7dd3fc;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0;">✏️ Add/Edit</button>
+          <button type="button" onclick="editPhoneNumber()" title="Edit Phone Number" style="padding:3px 8px;border:none;border-radius:6px;background:rgba(56,189,248,0.2);color:#7dd3fc;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✏️</button>
         </div>
       </div>
-      <div style="flex:1;overflow-y:auto;padding:8px 0;">
+      <div id="menu-main-view" style="flex:1;overflow-y:auto;padding:8px 0;">
         <button type="button" onclick="closeSideMenu();createGroup();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
-          <span style="font-size:18px;">👥</span><span>New Group</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="20" y1="11" x2="20" y2="17"/><line x1="17" y1="14" x2="23" y2="14"/></svg><span>New Group</span>
         </button>
         <button type="button" onclick="closeSideMenu();openPhoneContacts();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
-          <span style="font-size:18px;">👤</span><span>Contacts (Phone / ID)</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>Contacts</span>
         </button>
         <button type="button" onclick="closeSideMenu();appAlert('Please select a friend from the list to start a call.');" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
-          <span style="font-size:18px;">📞</span><span>Calls</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Calls</span>
         </button>
         <button type="button" onclick="closeSideMenu();openSavedMessages();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
-          <span style="font-size:18px;">🔖</span><span>Saved Messages</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Saved Messages</span>
         </button>
-        <button type="button" onclick="closeSideMenu();editProfile();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
-          <span style="font-size:18px;">⚙️</span><span>Settings</span>
+        <button type="button" onclick="showSettingsMenuView()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+          <div style="display:flex;align-items:center;gap:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></div>
         </button>
+        <div id="settings-submenu" style="display:none;background:rgba(0,0,0,0.18);padding:4px 0;">
+          <button type="button" onclick="closeSideMenu();openSettingsSection('notifications');" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 36px;background:none;border:none;color:#cbd5e1;font-size:13px;font-weight:600;cursor:pointer;text-align:left;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.85;flex-shrink:0;"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            <span>Notifications</span>
+          </button>
+          <button type="button" onclick="closeSideMenu();openSettingsSection('chat');" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 36px;background:none;border:none;color:#cbd5e1;font-size:13px;font-weight:600;cursor:pointer;text-align:left;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Chat Setting</span>
+          </button>
+          <button type="button" onclick="closeSideMenu();openSettingsSection('privacy');" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 36px;background:none;border:none;color:#cbd5e1;font-size:13px;font-weight:600;cursor:pointer;text-align:left;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            <span>Privacy &amp; Security</span>
+          </button>
+        </div>
         <div onclick="toggleNightMode()" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;">
-          <div style="display:flex;align-items:center;gap:14px;"><span style="font-size:18px;">🌙</span><span>Night Mode</span></div>
+          <div style="display:flex;align-items:center;gap:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Night Mode</span></div>
           <span id="night-mode-status" style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.22);color:#7dd3fc;">ON</span>
         </div>
+        <button type="button" onclick="closeSideMenu();document.getElementById('download-app-modal').style.display='flex';" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#38bdf8" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#0ea5e9"/><path d="M12 7v7m0 0l-3-3m3 3l3-3M8 16h8" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+          <span>Download</span>
+        </button>
+      </div>
+      <div id="menu-settings-view" style="display:none;flex:1;overflow-y:auto;padding:8px 0;">
+        <button type="button" onclick="showMainMenuView()" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 18px;background:none;border:none;color:#38bdf8;font-size:13.5px;font-weight:700;cursor:pointer;text-align:left;border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:4px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span>Back</span>
+        </button>
+        <button type="button" onclick="closeSideMenu();openSettingsSection('notifications');" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:700;cursor:pointer;text-align:left;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.85;flex-shrink:0;"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          <span>Notifications</span>
+        </button>
+        <button type="button" onclick="closeSideMenu();openSettingsSection('chat');" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:700;cursor:pointer;text-align:left;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Chat Setting</span>
+        </button>
+        <button type="button" onclick="closeSideMenu();openSettingsSection('privacy');" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:700;cursor:pointer;text-align:left;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          <span>Privacy &amp; Security</span>
+        </button>
+      </div>
+      <div style="padding:10px 16px;padding-bottom:max(10px, env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,0.08);">
+        <button type="button" onclick="closeSideMenu();doLogout();" style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(239,68,68,0.14);border:none;border-radius:8px;color:#f87171;font-size:14px;font-weight:700;cursor:pointer;text-align:left;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Log Out</span>
+        </button>
       </div>
     </div>
     <div class="app-layout" id="app-layout">
@@ -785,19 +1191,20 @@
             <div class="my-name" id="my-name">User</div>
             <div class="my-id" id="my-id">ID: -</div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;cursor:pointer;flex-shrink:0;" onclick="doLogout()" title="Log Out">
-            <span style="font-size:13.5px;font-weight:800;color:#ffffff;letter-spacing:0.2px;white-space:nowrap;">Log Out</span>
-            <button type="button" class="icon-btn" style="background:rgba(255,255,255,0.16);color:#fff;pointer-events:none;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            </button>
-          </div>
         </div>
         <div class="sidebar-actions">
           <button class="s-btn" id="btn-gen-id" style="display:none;" onclick="adminGenerateId()">🆔 New ID</button>
-          <button class="s-btn" onclick="addFriend()">👤+ Friend</button>
-          <button class="s-btn" onclick="createGroup()">👥+ Group</button>
-          <button class="s-btn secondary" onclick="editProfile()">⚙️ Profile</button>
-          <button class="s-btn secondary" id="btn-notif" onclick="openFriendNotifications()" style="position:relative;">🔔<span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;">0</span></button>
+          <button class="s-btn" onclick="addFriend()" style="font-size:10px;">👤+ Friend</button>
+          <button class="s-btn" onclick="createGroup()" style="font-size:10px;">👥+ Group</button>
+          <button class="s-btn" id="btn-notif" onclick="openFriendNotifications()" style="position:relative;white-space:nowrap;font-size:10px;padding-left:6px;padding-right:6px;">🔔Notification<span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;">0</span></button>
+        </div>
+        <div id="sidebar-search-wrap" style="padding:0 10px 8px;">
+          <div id="sidebar-search-box" style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:20px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.14);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7;flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="sidebar-search-input" type="text" oninput="onSidebarSearch()" placeholder="Search ID, Name, Phone..." style="flex:1;min-width:0;border:none;background:transparent;color:#fff;font-size:13px;outline:none;" />
+            <button type="button" id="sidebar-search-clear" onclick="clearSidebarSearch()" style="display:none;background:none;border:none;color:inherit;opacity:0.7;font-size:14px;font-weight:700;cursor:pointer;padding:0 2px;line-height:1;">✕</button>
+          </div>
+          <div id="global-search-results" style="display:none;margin-top:6px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.12);overflow:hidden;"></div>
         </div>
         <div id="push-banner" style="display:none;margin:0 10px 8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.18);border:1px solid rgba(125,211,252,0.45);font-size:12px;color:#e0f2fe;">
           <div id="push-banner-txt" style="margin-bottom:6px;font-weight:700;">🔔 បើក Notification ដើម្បីទទួលដំណឹងពេលបិទ App / Lock Screen</div>
@@ -829,11 +1236,22 @@
             <button class="icon-btn ic-loc" onclick="shareLocation()" title="Share Location">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
             </button>
+            <button class="icon-btn" id="btn-group-sidebar" style="display:none;background:#f1f5f9;color:#00557f;" onclick="toggleGroupInfoSidebar()" title="Group Info">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+            </button>
             <button class="icon-btn" style="background:#f1f5f9;color:#00557f;" onclick="openHeaderMenu()" title="Menu">
               <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>
             </button>
           </div>
         </header>
+
+        <div id="chat-confirm-bar" style="display:none;padding:10px 14px;background:rgba(16,185,129,0.14);border-bottom:1px solid rgba(16,185,129,0.35);align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;z-index:5;">
+          <span id="chat-confirm-text" style="font-size:13px;font-weight:700;color:#0f172a;">Friend request</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="confirmActiveChatFriend()" style="padding:7px 22px;border:none;border-radius:8px;background:#10b981;color:#fff;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,0.35);">Confirm</button>
+            <button type="button" onclick="declineActiveChatFriend()" style="padding:7px 14px;border:none;border-radius:8px;background:#ef4444;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Decline</button>
+          </div>
+        </div>
 
         <div class="messages-area" id="messages-area">
           <div class="empty-state">💬 ជ្រើសរើសអ្នកជជែក ឬ Group នៅខាងឆ្វេងដើម្បីចាប់ផ្តើម!</div>
@@ -925,13 +1343,13 @@
   <!-- PROFILE / THEME / WALLPAPER / RINGTONE SETTINGS MODAL -->
   <div id="settings-modal" onclick="if(event.target===this)closeSettingsModal()">
     <div class="settings-card">
-      <h3>⚙️ Profile, Theme & Ringtone</h3>
-      <div class="set-sec">
+      <h3 id="settings-modal-title">⚙️ Profile, Theme & Ringtone</h3>
+      <div class="set-sec" data-sec="profile">
         <div class="set-sec-title">👤 Account Profile</div>
         <input id="set-username" type="text" placeholder="Display Name" />
         <button type="button" class="set-btn" onclick="document.getElementById('avatar-picker').click()">📷 Change Avatar Photo</button>
       </div>
-      <div class="set-sec">
+      <div class="set-sec" data-sec="chat">
         <div class="set-sec-title">🎨 Chat Background Color & Wallpaper</div>
         <div class="set-row" style="margin-bottom:8px;">
           <input id="set-bg-color" type="color" value="#e8eef5" onchange="previewChatBgColor(this.value)" style="width:36px;height:28px;border:none;background:none;cursor:pointer;" />
@@ -946,7 +1364,7 @@
           <button type="button" class="set-btn gray" onclick="resetChatBackground()">🔄 Reset</button>
         </div>
       </div>
-      <div class="set-sec">
+      <div class="set-sec" data-sec="notifications">
         <div class="set-sec-title">💬 Message Sound (≤ 0:00:02 — សំឡេងពេលគេឆាតមក)</div>
         <select id="set-msg-sound-sel" class="set-select" onchange="onMsgSoundSelect(this.value)"></select>
         <div class="set-row">
@@ -955,7 +1373,7 @@
           <button type="button" class="set-btn gray" onclick="resetMsgSound()">🔄 Default</button>
         </div>
       </div>
-      <div class="set-sec">
+      <div class="set-sec" data-sec="notifications">
         <div class="set-sec-title">🔔 Call & Video Call Ringtone (≥ 0:00:02 — សំឡេងរោទិ៍ Call)</div>
         <select id="set-call-ring-sel" class="set-select" onchange="onCallRingSelect(this.value)"></select>
         <div class="set-row">
@@ -965,7 +1383,7 @@
         </div>
         <div id="set-ring-name" style="font-size:11.5px;color:#64748b;margin-top:5px;">Default ringtone</div>
       </div>
-      <div class="set-sec">
+      <div class="set-sec" data-sec="notifications">
         <div class="set-sec-title">📲 Offline Push Notifications (Lock Screen)</div>
         <div id="set-push-status" style="font-size:12px;color:#475569;margin-bottom:6px;font-weight:700;">Checking status...</div>
         <div class="set-row">
@@ -974,7 +1392,7 @@
           <button type="button" class="set-btn gray" onclick="disablePushNotifications()">🔕 Off</button>
         </div>
       </div>
-      <div class="set-sec">
+      <div class="set-sec" data-sec="install">
         <div class="set-sec-title">📲 Install App (Windows • Apple • Android)</div>
         <div class="set-row" style="margin-bottom:6px;">
           <a href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe" class="set-btn" style="background:#173c73;text-decoration:none;">💻 WINDOW</a>
@@ -986,7 +1404,7 @@
           🤖 <b>Android:</b> ចុច Download <b>Tool_Chat.apk</b> → បើកដំឡើងផ្ទាល់បានភ្លាម!
         </div>
       </div>
-      <div class="set-sec">
+      <div class="set-sec" data-sec="privacy">
         <div class="set-sec-title">🔑 Change Password / Recovery PIN (Optional)</div>
         <input id="set-old-pw" type="password" placeholder="Old Password (if changing)" />
         <input id="set-new-pw" type="password" placeholder="New Password (min 4 chars)" />
@@ -1485,7 +1903,29 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-function handlePendingDeepLink() {
+async function handlePendingDeepLink() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const joinCode = params.get("join");
+    if (joinCode && currentUser && currentUser.user_id) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      const res = await fetch("/api/groups/join_link", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ code: joinCode, user_id: currentUser.user_id })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        await refreshContacts();
+        const grp = contacts.find(c => c.type === "group" && c.id === d.group_id);
+        if (grp) openChat(grp);
+        appAlert(`Joined group "${d.name || d.group_id}"!`);
+      } else {
+        const d = await res.json().catch(() => ({}));
+        appAlert(d.detail || "Invite link is invalid.");
+      }
+      return;
+    }
+  } catch (e) {}
   if (!_pendingOpenChat || !contacts.length) return;
   const parts = _pendingOpenChat.split(":");
   if (parts.length === 2) {
@@ -1764,6 +2204,13 @@ function handleWsEvent(data) {
     refreshContacts();
   } else if (ev === "friend_request_received") {
     refreshFriendRequests();
+    refreshContacts();
+    try { if (typeof playMsgSound === "function") playMsgSound(); } catch(e){}
+    if (data.from_user_id) {
+      showFriendReqToast(data.from_username || data.from_user_id, data.from_user_id);
+    }
+  } else if (ev === "error_alert") {
+    appAlert(data.detail || "Action not allowed.");
   }
 }
 
@@ -1874,8 +2321,8 @@ function openHeaderMenu() {
       <input id="menu-vol-sld" type="range" min="0" max="100" value="${curVol}" style="flex:1;accent-color:#38bdf8;cursor:pointer;" oninput="onMediaVolInput(this.value);document.getElementById('menu-vol-pct').textContent=this.value+'%';document.getElementById('menu-vol-ic').textContent=(Number(this.value)===0?'🔇':'🔊');" />
       <span id="menu-vol-pct" style="font-size:12.5px;font-weight:800;min-width:36px;text-align:right;color:#7dd3fc;">${curVol}%</span>
     </div>
-    <button class="chat-sheet-btn" onclick="closeChatSheet();editProfile();">🎨 Chat Background / Wallpaper</button>
-    <button class="chat-sheet-btn" onclick="closeChatSheet();editProfile();">🔔 Custom Ringtone & Profile</button>
+    <button class="chat-sheet-btn" onclick="closeChatSheet();openSettingsSection('chat');">🎨 Chat Background / Wallpaper</button>
+    <button class="chat-sheet-btn" onclick="closeChatSheet();openSettingsSection('notifications');">🔔 Custom Ringtone & Profile</button>
     ${chatActionsHtml}
     <button class="chat-sheet-btn cancel" onclick="closeChatSheet()">Close</button>
   `;
@@ -1954,16 +2401,93 @@ async function chatSheetAction(act) {
   }
 }
 
+let _sidebarSearchTimer = null;
+function onSidebarSearch() {
+  const inp = document.getElementById("sidebar-search-input");
+  const clr = document.getElementById("sidebar-search-clear");
+  const q = (inp ? inp.value : "").trim();
+  if (clr) clr.style.display = q ? "inline-block" : "none";
+  renderContacts();
+  if (_sidebarSearchTimer) clearTimeout(_sidebarSearchTimer);
+  const gBox = document.getElementById("global-search-results");
+  if (!q) {
+    if (gBox) { gBox.style.display = "none"; gBox.innerHTML = ""; }
+    return;
+  }
+  _sidebarSearchTimer = setTimeout(() => runGlobalUserSearch(q), 240);
+}
+function clearSidebarSearch() {
+  const inp = document.getElementById("sidebar-search-input");
+  if (inp) inp.value = "";
+  onSidebarSearch();
+}
+async function runGlobalUserSearch(q) {
+  const gBox = document.getElementById("global-search-results");
+  if (!gBox || !currentUser) return;
+  try {
+    const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}&user_id=${encodeURIComponent(currentUser.user_id)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const existingIds = new Set((contacts || []).filter(c => c.type === "user").map(c => String(c.id).toUpperCase()));
+    const users = (data.users || []).filter(u => !existingIds.has(String(u.user_id).toUpperCase()));
+    if (!users.length) {
+      gBox.style.display = "none";
+      gBox.innerHTML = "";
+      return;
+    }
+    gBox.style.display = "block";
+    gBox.innerHTML = `<div style="padding:6px 12px;font-size:11px;font-weight:800;opacity:0.7;border-bottom:1px solid rgba(255,255,255,0.08);">Global Search (ID / User)</div>` +
+      users.map(u => {
+        const name = esc(u.username || u.user_id);
+        const uid = esc(u.user_id);
+        const av = u.avatar_url
+          ? `<img src="${u.avatar_url}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;">`
+          : `<div style="width:32px;height:32px;border-radius:50%;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0;">${name.charAt(0).toUpperCase()}</div>`;
+        return `<div style="display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid rgba(255,255,255,0.06);">
+          ${av}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
+            <div style="font-size:11px;opacity:0.7;">ID: ${uid}${u.phone ? " · " + esc(u.phone) : ""}</div>
+          </div>
+          <button type="button" onclick="quickAddFriendById('${uid}')" style="padding:4px 9px;border:none;border-radius:6px;background:#0284c7;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0;">+ Add</button>
+        </div>`;
+      }).join("");
+  } catch (e) {}
+}
+async function quickAddFriendById(fid) {
+  if (!currentUser || !fid) return;
+  const res = await fetch("/api/friends/add", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) {
+    if (data.status === "already_friends") appAlert("Already friends with " + (data.username || fid));
+    else if (data.status === "accepted") { appAlert("Confirmed friend: " + (data.username || fid)); refreshContacts(); }
+    else appAlert("Friend request sent to " + (data.username || fid) + "!");
+    clearSidebarSearch();
+  } else {
+    appAlert(data.detail || "Failed to add friend.");
+  }
+}
+
 function renderContacts() {
   const list = document.getElementById("contact-list");
   list.innerHTML = "";
-  contacts.forEach(c => {
+  const q = (document.getElementById("sidebar-search-input")?.value || "").trim().toLowerCase();
+  const visibleContacts = q ? contacts.filter(c =>
+    (c.name || "").toLowerCase().includes(q) ||
+    (c.id || "").toLowerCase().includes(q) ||
+    (c.phone || "").toLowerCase().includes(q) ||
+    (c.last_msg || "").toLowerCase().includes(q)
+  ) : contacts;
+  visibleContacts.forEach(c => {
     const isActive = activeTarget && activeTarget.type === c.type && activeTarget.id === c.id;
     if (isActive) { activeTarget = c; updateChatHeader(); }
     const div = document.createElement("div");
     div.className = "contact-item" + (c.pinned ? " pinned" : "") + (isActive ? " active" : "");
     const avHtml = c.type === "group"
-      ? `<div class="avatar">👥</div>`
+      ? (c.avatar_url ? `<div class="avatar"><img src="${c.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>` : `<div class="avatar">👥</div>`)
       : `<div class="avatar-wrap">${renderAvatarHtml(c.name, c.avatar_url)}<span class="online-dot ${c.online ? 'on' : ''}"></span></div>`;
     let rightStatus = "";
     if (c.unread_count > 0) {
@@ -2050,6 +2574,10 @@ function updateChatHeader() {
 
 async function openChat(c) {
   activeTarget = c;
+  const gsb = document.getElementById("btn-group-sidebar");
+  if (gsb) gsb.style.display = (c && c.type === "group") ? "inline-flex" : "none";
+  toggleGroupInfoSidebar(false);
+  updateChatConfirmBar();
   cancelReply();
   updateChatHeader();
   document.getElementById("app-layout").classList.add("in-chat");
@@ -3408,7 +3936,7 @@ async function clearChat() {
   });
 }
 async function addFriend() {
-  const fid = await appPrompt("Add Friend (ID or Phone)", "", "Enter Friend ID or Phone Number");
+  const fid = await appPrompt("Add Friend", "", "Enter Friend ID or Phone Number");
   if (!fid || !fid.trim()) return;
   const res = await fetch("/api/friends/add", {
     method: "POST", headers: {"Content-Type":"application/json"},
@@ -3427,15 +3955,73 @@ async function addFriend() {
   }
   else appAlert(data.detail || "Failed");
 }
+let _pendingFriendRequests = [];
+let _frToastTimer = null;
+function showFriendReqToast(fromName, fromId) {
+  const t = document.getElementById("friend-req-toast");
+  const tm = document.getElementById("friend-req-toast-msg");
+  if (!t || !tm) return;
+  tm.textContent = `${fromName} (${fromId}) sent you a friend request. Tap to view & Confirm.`;
+  t.onclick = () => {
+    t.style.display = "none";
+    openFriendReqChat(fromId);
+  };
+  t.style.display = "block";
+  if (_frToastTimer) clearTimeout(_frToastTimer);
+  _frToastTimer = setTimeout(() => { t.style.display = "none"; }, 6500);
+}
+function openFriendReqChat(uid) {
+  const existing = (contacts || []).find(c => c.type === "user" && String(c.id).toUpperCase() === String(uid).toUpperCase());
+  if (existing) {
+    openChat(existing);
+    return;
+  }
+  const rq = (_pendingFriendRequests || []).find(r => String(r.user_id).toUpperCase() === String(uid).toUpperCase());
+  openChat({
+    type: "user",
+    id: uid,
+    name: rq ? (rq.username || uid) : uid,
+    avatar_url: rq ? (rq.avatar_url || "") : "",
+    online: rq ? !!rq.online : false,
+    pending_request: true
+  });
+}
+function updateChatConfirmBar() {
+  const bar = document.getElementById("chat-confirm-bar");
+  const txt = document.getElementById("chat-confirm-text");
+  if (!bar) return;
+  if (!activeTarget || activeTarget.type !== "user") {
+    bar.style.display = "none";
+    return;
+  }
+  const aid = String(activeTarget.id || "").toUpperCase();
+  const match = (_pendingFriendRequests || []).find(r => String(r.user_id).toUpperCase() === aid);
+  if (match) {
+    if (txt) txt.textContent = `👋 ${match.username || match.user_id} sent you a friend request`;
+    bar.style.display = "flex";
+  } else {
+    bar.style.display = "none";
+  }
+}
+async function confirmActiveChatFriend() {
+  if (!activeTarget || activeTarget.type !== "user") return;
+  await confirmFriendRequest(activeTarget.id);
+}
+async function declineActiveChatFriend() {
+  if (!activeTarget || activeTarget.type !== "user") return;
+  await rejectFriendRequest(activeTarget.id);
+  refreshContacts();
+  backToList();
+}
 async function refreshFriendRequests() {
   if (!currentUser) return;
-  const box = document.getElementById("friend-requests-box");
-  if (!box) return;
   try {
     const res = await fetch(`/api/friends/requests/${encodeURIComponent(currentUser.user_id)}`);
     if (!res.ok) return;
     const data = await res.json();
     const reqs = data.requests || [];
+    _pendingFriendRequests = reqs;
+    updateChatConfirmBar();
     const badge = document.getElementById("notif-badge");
     if (badge) {
       if (reqs.length > 0) {
@@ -3445,25 +4031,43 @@ async function refreshFriendRequests() {
         badge.style.display = "none";
       }
     }
-    if (!reqs.length) {
-      box.style.display = "none";
-      box.innerHTML = "";
-      return;
-    }
-    box.style.display = "block";
-    box.innerHTML = `<div style="font-weight:800;margin-bottom:6px;">Friend Requests (${reqs.length})</div>` +
-      reqs.map(r => {
-        const name = (r.username || r.user_id).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
-        const uid = (r.user_id || "").replace(/[<>&"']/g, "");
-        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid rgba(255,255,255,0.12);">
-          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>${name}</b> <span style="opacity:0.75;font-size:11px;">(${uid})</span></div>
-          <div style="display:flex;gap:4px;flex-shrink:0;">
-            <button type="button" onclick="confirmFriendRequest('${uid}')" style="padding:4px 8px;border:none;border-radius:6px;background:#10b981;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">Confirm</button>
-            <button type="button" onclick="rejectFriendRequest('${uid}')" style="padding:4px 8px;border:none;border-radius:6px;background:rgba(239,68,68,0.85);color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">Decline</button>
-          </div>
-        </div>`;
-      }).join("");
+    const oldBox = document.getElementById("friend-requests-box");
+    if (oldBox) { oldBox.style.display = "none"; oldBox.innerHTML = ""; }
+    renderFriendNotifModalList();
   } catch(e) {}
+}
+function renderFriendNotifModalList() {
+  const list = document.getElementById("friend-notif-list");
+  if (!list) return;
+  const reqs = _pendingFriendRequests || [];
+  if (!reqs.length) {
+    list.innerHTML = `<div style="padding:26px 18px;text-align:center;opacity:0.65;font-size:13.5px;">No new friend requests.</div>`;
+    return;
+  }
+  list.innerHTML = reqs.map(r => {
+    const name = (r.username || r.user_id).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    const uid = (r.user_id || "").replace(/[<>&"']/g, "");
+    const av = r.avatar_url
+      ? `<img src="${r.avatar_url}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;">`
+      : `<div style="width:38px;height:38px;border-radius:50%;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${name.charAt(0).toUpperCase()}</div>`;
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,0.06);">
+      <div onclick="closeFriendNotifModal();openFriendReqChat('${uid}');" style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;cursor:pointer;" title="Open Chat">
+        ${av}
+        <div style="min-width:0;">
+          <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
+          <div style="font-size:11.5px;opacity:0.7;">ID: ${uid}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button type="button" onclick="confirmFriendRequest('${uid}')" style="padding:5px 10px;border:none;border-radius:6px;background:#10b981;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Confirm</button>
+        <button type="button" onclick="rejectFriendRequest('${uid}')" style="padding:5px 10px;border:none;border-radius:6px;background:#ef4444;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Decline</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+function closeFriendNotifModal() {
+  const m = document.getElementById("friend-notif-modal");
+  if (m) m.style.display = "none";
 }
 async function confirmFriendRequest(fid) {
   if (!currentUser) return;
@@ -3488,12 +4092,9 @@ async function rejectFriendRequest(fid) {
 }
 async function openFriendNotifications() {
   await refreshFriendRequests();
-  const box = document.getElementById("friend-requests-box");
-  if (box && box.style.display !== "none") {
-    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  } else {
-    appAlert("No new friend requests.");
-  }
+  renderFriendNotifModalList();
+  const m = document.getElementById("friend-notif-modal");
+  if (m) m.style.display = "flex";
 }
 function openProfileModal() {
   if (currentUser) {
@@ -3542,15 +4143,99 @@ function openFriendProfileModal() {
       if (m.content && /https?:\/\//i.test(m.content)) links++;
     });
     fpmStats.innerHTML = `
-      <div>🖼️ ${photos} photos</div>
-      <div>🎬 ${videos} videos</div>
-      <div>📄 ${files} files</div>
-      <div>🔗 ${links} shared links</div>
-      <div>🎤 ${voices} voice messages</div>
+      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>${photos} photos</span></div>
+      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 6l2-3"/><path d="M13 6l2-3"/><polygon points="10 13 15 16 10 19 10 13" fill="currentColor" stroke="none"/></svg><span>${videos} videos</span></div>
+      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg><span>${files} files</span></div>
+      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>${links} shared links</span></div>
+      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg><span>${voices} voice messages</span></div>
     `;
   }
   const m = document.getElementById("friend-profile-modal");
   if (m) m.style.display = "flex";
+  const addBtn = document.getElementById("fpm-add-member-btn");
+  if (addBtn) addBtn.style.display = (activeTarget.type === "group") ? "block" : "none";
+  updateBlockButtonLabels();
+}
+function _getBlockedMap() {
+  if (!currentUser) return {};
+  try { return JSON.parse(localStorage.getItem("blocked_users_" + currentUser.user_id) || "{}"); } catch(e) { return {}; }
+}
+function updateBlockButtonLabels() {
+  if (!activeTarget) return;
+  const blocked = !!_getBlockedMap()[activeTarget.id];
+  const l1 = document.getElementById("fpm-block-label");
+  const l2 = document.getElementById("fpm-more-block-label");
+  if (l1) l1.textContent = blocked ? "Unblock user" : "Block user";
+  if (l2) l2.textContent = blocked ? "Unblock user" : "Block user";
+}
+function toggleBlockFriend() {
+  if (!activeTarget || !currentUser) return;
+  const map = _getBlockedMap();
+  if (map[activeTarget.id]) {
+    delete map[activeTarget.id];
+    localStorage.setItem("blocked_users_" + currentUser.user_id, JSON.stringify(map));
+    updateBlockButtonLabels();
+    appAlert("User unblocked.");
+  } else {
+    map[activeTarget.id] = true;
+    localStorage.setItem("blocked_users_" + currentUser.user_id, JSON.stringify(map));
+    updateBlockButtonLabels();
+    appAlert("User blocked.");
+  }
+}
+function openAutoDeleteModal() {
+  const m = document.getElementById("auto-delete-modal");
+  if (m) m.style.display = "flex";
+}
+function setAutoDeleteHours(hrs) {
+  if (!activeTarget || !currentUser) return;
+  localStorage.setItem(`auto_del_${currentUser.user_id}_${activeTarget.id}`, String(hrs));
+  const m = document.getElementById("auto-delete-modal");
+  if (m) m.style.display = "none";
+  appAlert(hrs > 0 ? `Auto-Delete set to ${hrs}h.` : "Auto-Delete turned off.");
+}
+async function setAutoDeleteCustomDay() {
+  const d = await appPrompt("Custom Days", "7", "Enter number of days (e.g. 7)");
+  if (!d || isNaN(Number(d)) || Number(d) <= 0) return;
+  setAutoDeleteHours(Number(d) * 24);
+}
+function openEditContactModal() {
+  if (!activeTarget) return;
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type) || {};
+  const av = document.getElementById("ch-avatar");
+  const ecAv = document.getElementById("ec-avatar");
+  const ecOrig = document.getElementById("ec-orig-name");
+  const ecPh = document.getElementById("ec-phone");
+  const ecFirst = document.getElementById("ec-first");
+  const ecLast = document.getElementById("ec-last");
+  if (ecAv && av) ecAv.innerHTML = av.innerHTML;
+  const curName = activeTarget.name || c.name || activeTarget.id;
+  if (ecOrig) ecOrig.textContent = curName;
+  if (ecPh) ecPh.textContent = c.phone ? c.phone : ("ID: " + activeTarget.id);
+  const parts = curName.trim().split(/\s+/);
+  if (ecFirst) ecFirst.value = parts[0] || "";
+  if (ecLast) ecLast.value = parts.slice(1).join(" ") || "";
+  const m = document.getElementById("edit-contact-modal");
+  if (m) m.style.display = "flex";
+}
+function saveEditContact() {
+  if (!activeTarget || !currentUser) return;
+  const first = (document.getElementById("ec-first")?.value || "").trim();
+  const last = (document.getElementById("ec-last")?.value || "").trim();
+  const fullName = [first, last].filter(Boolean).join(" ").trim();
+  if (!fullName) return;
+  localStorage.setItem(`contact_alias_${currentUser.user_id}_${activeTarget.id}`, fullName);
+  activeTarget.name = fullName;
+  const chName = document.getElementById("ch-name");
+  const fpmName = document.getElementById("fpm-name");
+  if (chName) chName.textContent = fullName;
+  if (fpmName) fpmName.textContent = fullName;
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type);
+  if (c) c.name = fullName;
+  renderContacts();
+  const m = document.getElementById("edit-contact-modal");
+  if (m) m.style.display = "none";
+  appAlert("Contact name updated!");
 }
 function closeFriendProfileModal() {
   const mm = document.getElementById("fpm-more-menu");
@@ -3576,8 +4261,13 @@ function exportFriendChatHistory() {
 function shareFriendContact() {
   if (!activeTarget) return;
   const txt = `${activeTarget.name || activeTarget.id} (ID: ${activeTarget.id})`;
-  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(()=>{});
-  appAlert("Copied contact: " + txt);
+  const shareUrl = window.location.origin;
+  if (navigator.share) {
+    navigator.share({ title: "Share Contact", text: txt, url: shareUrl }).catch(()=>{});
+    return;
+  }
+  if (navigator.clipboard) navigator.clipboard.writeText(`${txt} - ${shareUrl}`).catch(()=>{});
+  appAlert("Copied contact link: " + txt);
 }
 async function deleteFriendContact() {
   if (!activeTarget || !currentUser) return;
@@ -3646,6 +4336,8 @@ async function editUsernameOnly() {
   }
 }
 function openSideMenu() {
+  toggleGroupInfoSidebar(false);
+  showMainMenuView();
   if (currentUser) {
     const mn = document.getElementById("menu-name");
     const mi = document.getElementById("menu-id");
@@ -3669,6 +4361,34 @@ function closeSideMenu() {
   const dr = document.getElementById("side-menu-drawer");
   if (bd) bd.style.display = "none";
   if (dr) dr.style.left = "-290px";
+}
+function showSettingsMenuView() {
+  const mv = document.getElementById("menu-main-view");
+  const sv = document.getElementById("menu-settings-view");
+  if (mv) mv.style.display = "none";
+  if (sv) sv.style.display = "block";
+}
+function showMainMenuView() {
+  const mv = document.getElementById("menu-main-view");
+  const sv = document.getElementById("menu-settings-view");
+  if (sv) sv.style.display = "none";
+  if (mv) mv.style.display = "block";
+}
+async function openSettingsSection(sec) {
+  await editProfile();
+  const modal = document.getElementById("settings-modal");
+  const title = document.getElementById("settings-modal-title");
+  if (!modal) return;
+  modal.querySelectorAll(".set-sec").forEach(el => {
+    el.style.display = (!sec || el.dataset.sec === sec) ? "block" : "none";
+  });
+  if (title) {
+    if (sec === "notifications") title.textContent = "🔔 Notifications";
+    else if (sec === "chat") title.textContent = "💬 Chat Setting";
+    else if (sec === "privacy") title.textContent = "🛡️ Privacy & Security";
+    else if (sec === "install") title.textContent = "📲 Download App";
+    else title.textContent = "⚙️ Profile, Theme & Ringtone";
+  }
 }
 async function editPhoneNumber() {
   if (!currentUser) return;
@@ -3713,20 +4433,818 @@ function openSavedMessages() {
 }
 function toggleNightMode() {
   const isLight = document.body.classList.toggle("light-mode");
+  localStorage.setItem("tool_chat_night_mode", isLight ? "off" : "on");
   const st = document.getElementById("night-mode-status");
   if (st) st.textContent = isLight ? "OFF" : "ON";
 }
-async function createGroup() {
-  const name = await appPrompt("Group Name", "", "Enter Group Name");
-  if (!name || !name.trim()) return;
-  const membersStr = await appPrompt("Member IDs (comma separated)", "ADMIN", "ADMIN,421421");
-  if (membersStr === null) return;
-  const members = membersStr.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
+(function initNightMode() {
+  if (localStorage.getItem("tool_chat_night_mode") === "off") {
+    document.body.classList.add("light-mode");
+    const st = document.getElementById("night-mode-status");
+    if (st) st.textContent = "OFF";
+  }
+})();
+let _ngSelectedMembers = new Set();
+let _ngAddToGroupId = null;
+let _gisCurrentMembers = [];
+let _gisCtxTarget = null;
+let _gisMyRole = { is_owner: false, is_admin: false, is_restricted: false, perms: {} };
+function _applyGisRoleUI() {
+  const isAdmin = !!_gisMyRole.is_admin;
+  const isOwner = !!_gisMyRole.is_owner;
+  const canAdd = isAdmin || (_gisMyRole.perms && _gisMyRole.perms.add_members !== false);
+  const grid = document.getElementById("gis-actions-grid");
+  const mBtn = document.getElementById("gis-manage-btn");
+  const meBtn = document.getElementById("gis-more-edit-btn");
+  const addBtn = document.getElementById("gis-add-member-btn");
+  const lvLbl = document.getElementById("gis-more-leave-lbl");
+  if (mBtn) mBtn.style.display = isAdmin ? "flex" : "none";
+  if (meBtn) meBtn.style.display = isAdmin ? "flex" : "none";
+  if (grid) grid.style.gridTemplateColumns = isAdmin ? "repeat(4,1fr)" : "repeat(3,1fr)";
+  if (addBtn) addBtn.style.display = canAdd ? "inline-block" : "none";
+  if (lvLbl) lvLbl.textContent = isOwner ? "Delete group" : "Leave group";
+}
+async function leaveCurrentGroup() {
+  if (!activeTarget || activeTarget.type !== "group" || !currentUser) return;
+  if (_gisMyRole.is_owner) {
+    await openEditGroupModal();
+    confirmDeleteGroup();
+    return;
+  }
+  const ok = await appConfirm(`Leave group "${activeTarget.name || activeTarget.id}"?`);
+  if (!ok) return;
+  const res = await fetch("/api/groups/leave", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ group_id: activeTarget.id, user_id: currentUser.user_id })
+  });
+  if (res.ok) {
+    toggleGroupInfoSidebar(false);
+    await refreshContacts();
+    backToList();
+    appAlert("You left the group.");
+  } else {
+    const d = await res.json().catch(() => ({}));
+    appAlert(d.detail || "Could not leave group.");
+  }
+}
+function openGisMemberCtx(e, uid) {
+  e.preventDefault();
+  e.stopPropagation();
+  const u = _gisCurrentMembers.find(x => x.user_id === uid);
+  if (!u) return;
+  _gisCtxTarget = u;
+  const menu = document.getElementById("gis-member-ctx");
+  if (!menu) return;
+  const isOwner = !!u.is_owner;
+  const canManageMember = !!_gisMyRole.is_admin && !isOwner && u.user_id !== currentUser?.user_id;
+  const pBtn = document.getElementById("gmc-promote-btn");
+  const rBtn = document.getElementById("gmc-restrict-btn");
+  const rmBtn = document.getElementById("gmc-remove-btn");
+  const pLbl = document.getElementById("gmc-promote-lbl");
+  const rLbl = document.getElementById("gmc-restrict-lbl");
+  if (pBtn) pBtn.style.display = canManageMember ? "flex" : "none";
+  if (rBtn) rBtn.style.display = canManageMember ? "flex" : "none";
+  if (rmBtn) rmBtn.style.display = canManageMember ? "flex" : "none";
+  if (pLbl) pLbl.textContent = u.is_admin ? "Dismiss admin" : "Promote to admin";
+  if (rLbl) rLbl.textContent = u.is_restricted ? "Unrestrict user" : "Restrict user";
+  menu.style.display = "block";
+  const x = Math.min(e.clientX, window.innerWidth - 220);
+  const y = Math.min(e.clientY, window.innerHeight - 190);
+  menu.style.left = Math.max(8, x) + "px";
+  menu.style.top = Math.max(8, y) + "px";
+}
+function closeGisMemberCtx() {
+  const menu = document.getElementById("gis-member-ctx");
+  if (menu) menu.style.display = "none";
+}
+document.addEventListener("click", () => closeGisMemberCtx());
+async function gisMemberAction(action) {
+  const u = _gisCtxTarget;
+  closeGisMemberCtx();
+  if (!u || !activeTarget || activeTarget.type !== "group") return;
+  const gid = activeTarget.id;
+  if (action === "profile") {
+    toggleGroupInfoSidebar(false);
+    const existing = (contacts || []).find(c => c.type === "user" && c.id === u.user_id);
+    if (existing) {
+      openChat(existing);
+    } else {
+      openChat({ type: "user", id: u.user_id, name: u.username || u.user_id, avatar_url: u.avatar_url || "", online: !!u.is_online });
+    }
+  } else if (action === "admin") {
+    const nextAdmin = !u.is_admin;
+    const res = await fetch("/api/groups/set_admin", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ group_id: gid, target_user_id: u.user_id, is_admin: nextAdmin, user_id: currentUser?.user_id || "" })
+    });
+    if (res.ok) {
+      toggleGroupInfoSidebar(true);
+      appAlert(nextAdmin ? `${u.username || u.user_id} promoted to Admin.` : `${u.username || u.user_id} dismissed from Admin.`);
+    } else {
+      const d = await res.json().catch(() => ({}));
+      appAlert(d.detail || "Permission denied.");
+    }
+  } else if (action === "restrict") {
+    const nextRestr = !u.is_restricted;
+    const res = await fetch("/api/groups/restrict_member", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ group_id: gid, target_user_id: u.user_id, restricted: nextRestr, user_id: currentUser?.user_id || "" })
+    });
+    if (res.ok) {
+      toggleGroupInfoSidebar(true);
+      appAlert(nextRestr ? `${u.username || u.user_id} restricted.` : `${u.username || u.user_id} unrestricted.`);
+    } else {
+      const d = await res.json().catch(() => ({}));
+      appAlert(d.detail || "Permission denied.");
+    }
+  } else if (action === "remove") {
+    const ok = await appConfirm(`Remove "${u.username || u.user_id}" from this group?`);
+    if (!ok) return;
+    const res = await fetch("/api/groups/remove_member", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ group_id: gid, target_user_id: u.user_id, user_id: currentUser?.user_id || "" })
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data.member_count != null) {
+        activeTarget.member_count = data.member_count;
+        const chSt = document.getElementById("ch-status");
+        if (chSt) chSt.textContent = `${data.member_count} members`;
+      }
+      refreshContacts();
+      toggleGroupInfoSidebar(true);
+      appAlert(`${u.username || u.user_id} removed from group.`);
+    } else {
+      const d = await res.json().catch(() => ({}));
+      appAlert(d.detail || "Failed to remove member.");
+    }
+  }
+}
+function toggleGisMoreMenu(e) {
+  if (e) e.stopPropagation();
+  const mm = document.getElementById("gis-more-menu");
+  if (!mm) return;
+  mm.style.display = mm.style.display === "block" ? "none" : "block";
+}
+async function toggleGroupInfoSidebar(force) {
+  const gmm = document.getElementById("gis-more-menu");
+  if (gmm) gmm.style.display = "none";
+  const sb = document.getElementById("group-info-sidebar");
+  const bd = document.getElementById("gis-backdrop");
+  if (!sb) return;
+  const open = (typeof force === "boolean") ? force : (sb.style.right !== "0px");
+  sb.style.right = open ? "0px" : "-320px";
+  if (bd) bd.style.display = open ? "block" : "none";
+  if (open && activeTarget && activeTarget.type === "group") {
+    const gn = document.getElementById("gis-name");
+    const gc = document.getElementById("gis-count");
+    const ga = document.getElementById("gis-avatar");
+    const gm = document.getElementById("gis-members-hdr");
+    const gl = document.getElementById("gis-members-list");
+    const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === "group") || {};
+    if (gn) gn.textContent = activeTarget.name || c.name || activeTarget.id;
+    if (ga) {
+      const gAv = activeTarget.avatar_url || c.avatar_url || "";
+      ga.innerHTML = gAv
+        ? `<img src="${gAv}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+        : (activeTarget.name || "G").charAt(0).toUpperCase();
+    }
+    if (gl) gl.innerHTML = `<div style="padding:14px 16px;opacity:0.6;font-size:12.5px;">Loading members...</div>`;
+    try {
+      const [infoRes, res] = await Promise.all([
+        fetch(`/api/groups/${encodeURIComponent(activeTarget.id)}/info?user_id=${encodeURIComponent(currentUser?.user_id || "")}`),
+        fetch(`/api/groups/${encodeURIComponent(activeTarget.id)}/members`)
+      ]);
+      if (infoRes.ok) {
+        const iData = await infoRes.json();
+        const g = iData.group || {};
+        _gisMyRole = {
+          is_owner: !!g.my_is_owner,
+          is_admin: !!g.my_is_admin,
+          is_restricted: !!g.my_is_restricted,
+          perms: _parseGroupPerms(g.permissions_json)
+        };
+        _applyGisRoleUI();
+      }
+      const data = res.ok ? await res.json() : { members: [] };
+      const members = data.members || [];
+      _gisCurrentMembers = members;
+      if (gc) gc.textContent = `${members.length} members`;
+      if (gm) gm.textContent = `👥 ${members.length} MEMBERS`;
+      if (gl) {
+        gl.innerHTML = members.map(u => {
+          const name = (u.username || u.user_id).replace(/[<>&"]/g, ch => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[ch]));
+          const st = u.is_restricted ? "restricted" : (u.is_online ? "online" : "last seen recently");
+          const stCol = u.is_restricted ? "#f87171" : (u.is_online ? "#38bdf8" : "#94a3b8");
+          const av = u.avatar_url
+            ? `<img src="${u.avatar_url}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;">`
+            : `<div style="width:36px;height:36px;border-radius:50%;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${name.charAt(0).toUpperCase()}</div>`;
+          return `<div oncontextmenu="openGisMemberCtx(event, '${u.user_id}')" style="display:flex;align-items:center;gap:10px;padding:8px 16px;cursor:pointer;" title="Right-click for options">
+            ${av}
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
+              <div style="font-size:11.5px;color:${stCol};">${st}</div>
+            </div>
+            ${u.is_owner ? `<span style="font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(139,92,246,0.22);color:#c4b5fd;font-weight:700;">owner</span>` : (u.is_admin ? `<span style="font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(56,189,248,0.18);color:#38bdf8;font-weight:700;">admin</span>` : "")}
+          </div>`;
+        }).join("");
+      }
+    } catch (e) {}
+  }
+}
+let _egState = { group_id: "", name: "", description: "", avatar_url: "", group_type: "Private", history_visible: false, reactions: "All", welcome_msg: "", created_by: "", member_count: 0 };
+async function openEditGroupModal() {
+  if (!activeTarget || activeTarget.type !== "group") return;
+  const gid = activeTarget.id;
+  _egState = { group_id: gid, name: activeTarget.name || gid, description: "", avatar_url: activeTarget.avatar_url || "", group_type: "Private", history_visible: false, reactions: "All", welcome_msg: "", created_by: "", member_count: 0 };
+  try {
+    const res = await fetch(`/api/groups/${encodeURIComponent(gid)}/info?user_id=${encodeURIComponent(currentUser?.user_id || "")}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.group) _egState = Object.assign(_egState, data.group);
+    }
+  } catch (e) {}
+  if (!_egState.my_is_admin) {
+    appAlert("Only Group Admins or Owner can manage group settings.");
+    return;
+  }
+  const delWrap = document.getElementById("eg-delete-wrap");
+  if (delWrap) delWrap.style.display = _egState.my_is_owner ? "block" : "none";
+  document.getElementById("eg-name").value = _egState.name || "";
+  document.getElementById("eg-desc").value = _egState.description || "";
+  _renderEgAvatar();
+  _renderEgFields();
+  document.getElementById("edit-group-modal").style.display = "flex";
+}
+function closeEditGroupModal() {
+  const m = document.getElementById("edit-group-modal");
+  if (m) m.style.display = "none";
+}
+function _renderEgAvatar() {
+  const btn = document.getElementById("eg-avatar-btn");
+  if (!btn) return;
+  if (_egState.avatar_url) {
+    btn.innerHTML = `<img src="${_egState.avatar_url}" style="width:100%;height:100%;object-fit:cover;">`;
+  } else {
+    btn.innerHTML = `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z"/></svg>`;
+  }
+}
+function _renderEgFields() {
+  document.getElementById("eg-type-val").textContent = _egState.group_type || "Private";
+  document.getElementById("eg-history-val").textContent = _egState.history_visible ? "Visible" : "Hidden";
+  document.getElementById("eg-reactions-val").textContent = _egState.reactions || "All";
+  document.getElementById("eg-welcome-val").textContent = _egState.welcome_msg ? "On" : "Off";
+  document.getElementById("eg-members-val").textContent = String(_egState.member_count || 0);
+  const aEl = document.getElementById("eg-admins-val");
+  if (aEl) aEl.textContent = String(_egState.admin_count || 1);
+  const iEl = document.getElementById("eg-invite-val");
+  if (iEl) iEl.textContent = String(_egState.invite_count || 1);
+  const p = _parseGroupPerms(_egState.permissions_json);
+  const pEl = document.getElementById("eg-perm-val");
+  if (pEl) pEl.textContent = `${_countEnabledPerms(p)}/15`;
+}
+let _gaMembers = [];
+let _gaPickMode = false;
+async function openGroupAdminsModal() {
+  if (!_egState.group_id) return;
+  _gaPickMode = false;
+  const srch = document.getElementById("ga-search");
+  if (srch) srch.value = "";
+  document.getElementById("group-admins-modal").style.display = "flex";
+  document.getElementById("ga-list").innerHTML = `<div style="padding:16px 18px;opacity:0.6;font-size:13px;">Loading...</div>`;
+  try {
+    const res = await fetch(`/api/groups/${encodeURIComponent(_egState.group_id)}/members`);
+    if (res.ok) {
+      const data = await res.json();
+      _gaMembers = data.members || [];
+      renderGroupAdminsUI();
+    }
+  } catch (e) {}
+}
+function closeGroupAdminsModal() {
+  const m = document.getElementById("group-admins-modal");
+  if (m) m.style.display = "none";
+}
+function toggleGaPickMode() {
+  _gaPickMode = !_gaPickMode;
+  const srch = document.getElementById("ga-search");
+  if (srch) srch.value = "";
+  renderGroupAdminsUI();
+}
+function renderGroupAdminsUI() {
+  const title = document.getElementById("ga-title");
+  const addBtn = document.getElementById("ga-add-btn");
+  const box = document.getElementById("ga-list");
+  if (!box) return;
+  const q = (document.getElementById("ga-search")?.value || "").trim().toLowerCase();
+  if (title) title.textContent = _gaPickMode ? "Add Administrator" : "Administrators";
+  if (addBtn) addBtn.textContent = _gaPickMode ? "← Back to Admins" : "Add Administrator";
+  const admins = _gaMembers.filter(m => m.is_owner || m.is_admin);
+  _egState.admin_count = Math.max(1, admins.length);
+  const aEl = document.getElementById("eg-admins-val");
+  if (aEl) aEl.textContent = String(_egState.admin_count);
+  const source = _gaPickMode ? _gaMembers.filter(m => !m.is_owner && !m.is_admin) : admins;
+  const filtered = q ? source.filter(u => (u.username || "").toLowerCase().includes(q) || (u.user_id || "").toLowerCase().includes(q)) : source;
+  if (!filtered.length) {
+    box.innerHTML = `<div style="padding:20px 18px;text-align:center;opacity:0.6;font-size:13px;">${_gaPickMode ? "No more members to promote" : "No administrators found"}</div>`;
+    return;
+  }
+  box.innerHTML = filtered.map(u => {
+    const name = (u.username || u.user_id).replace(/[<>&"]/g, ch => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[ch]));
+    const av = u.avatar_url
+      ? `<img src="${u.avatar_url}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;">`
+      : `<div style="width:40px;height:40px;border-radius:50%;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${name.charAt(0).toUpperCase()}</div>`;
+    if (_gaPickMode) {
+      return `<div onclick="setGroupMemberAdmin('${u.user_id}', true)" style="display:flex;align-items:center;gap:12px;padding:9px 18px;cursor:pointer;">
+        ${av}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
+          <div style="font-size:12px;color:#94a3b8;">Tap to promote to Admin</div>
+        </div>
+        <span style="font-size:12px;color:#38bdf8;font-weight:700;">+ Add</span>
+      </div>`;
+    }
+    const roleSub = u.is_owner ? "Owner" : "Admin";
+    const badge = u.is_owner
+      ? `<span style="font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(139,92,246,0.22);color:#a78bfa;font-weight:700;">owner</span>`
+      : `<div style="display:flex;align-items:center;gap:6px;"><span style="font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.18);color:#38bdf8;font-weight:700;">admin</span><button type="button" onclick="setGroupMemberAdmin('${u.user_id}', false)" title="Remove Admin" style="background:none;border:none;color:#f87171;font-size:14px;font-weight:800;cursor:pointer;">✕</button></div>`;
+    return `<div style="display:flex;align-items:center;gap:12px;padding:9px 18px;">
+      ${av}
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
+        <div style="font-size:12px;color:#38bdf8;">${roleSub}</div>
+      </div>
+      ${badge}
+    </div>`;
+  }).join("");
+}
+async function setGroupMemberAdmin(uid, isAdmin) {
+  const res = await fetch("/api/groups/set_admin", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ group_id: _egState.group_id, target_user_id: uid, is_admin: isAdmin, user_id: currentUser?.user_id || "" })
+  });
+  if (res.ok) {
+    const m = _gaMembers.find(x => x.user_id === uid);
+    if (m) m.is_admin = isAdmin;
+    if (isAdmin) _gaPickMode = false;
+    renderGroupAdminsUI();
+    const sb = document.getElementById("group-info-sidebar");
+    if (sb && sb.style.right === "0px") toggleGroupInfoSidebar(true);
+  }
+}
+const _GP_MEDIA_KEYS = [
+  ["photos", "Photos"],
+  ["videos", "Video files"],
+  ["video_msgs", "Video messages"],
+  ["music", "Music"],
+  ["voices", "Voice messages"],
+  ["files", "Files"],
+  ["stickers", "Stickers & GIFs"],
+  ["links", "Embed links"],
+  ["polls", "Send polls"],
+  ["reactions", "Reactions"]
+];
+function _defaultGroupPerms() {
+  return {
+    send_messages: true,
+    photos: true, videos: true, video_msgs: true, music: true, voices: true,
+    files: true, stickers: true, links: true, polls: true, reactions: true,
+    add_members: true, pin_messages: true, edit_own_tags: false, change_group_info: true,
+    slow_mode: 0
+  };
+}
+function _parseGroupPerms(raw) {
+  const def = _defaultGroupPerms();
+  if (!raw) return def;
+  try { return Object.assign(def, JSON.parse(raw)); } catch (e) { return def; }
+}
+function _countEnabledPerms(p) {
+  const keys = ["send_messages", ..._GP_MEDIA_KEYS.map(x => x[0]), "add_members", "pin_messages", "edit_own_tags", "change_group_info"];
+  return keys.filter(k => !!p[k]).length;
+}
+let _gpDraft = _defaultGroupPerms();
+let _gpMediaExpanded = true;
+function openGroupPermissionsModal() {
+  _gpDraft = _parseGroupPerms(_egState.permissions_json);
+  _gpMediaExpanded = true;
+  const sl = document.getElementById("gp-slow-slider");
+  if (sl) sl.value = String(_gpDraft.slow_mode || 0);
+  renderGroupPermsUI();
+  const m = document.getElementById("group-permissions-modal");
+  if (m) m.style.display = "flex";
+}
+function closeGroupPermissionsModal() {
+  const m = document.getElementById("group-permissions-modal");
+  if (m) m.style.display = "none";
+}
+function toggleGpPerm(key) {
+  _gpDraft[key] = !_gpDraft[key];
+  renderGroupPermsUI();
+}
+function toggleGpMediaAll() {
+  const cnt = _GP_MEDIA_KEYS.filter(([k]) => !!_gpDraft[k]).length;
+  const next = cnt < _GP_MEDIA_KEYS.length;
+  _GP_MEDIA_KEYS.forEach(([k]) => { _gpDraft[k] = next; });
+  renderGroupPermsUI();
+}
+function toggleGpMediaExpand() {
+  _gpMediaExpanded = !_gpMediaExpanded;
+  renderGroupPermsUI();
+}
+function onGpSlowModeChange(val) {
+  _gpDraft.slow_mode = Number(val) || 0;
+}
+function renderGroupPermsUI() {
+  const box = document.getElementById("gp-perms-list");
+  if (!box) return;
+  const mediaCnt = _GP_MEDIA_KEYS.filter(([k]) => !!_gpDraft[k]).length;
+  const mediaOn = mediaCnt > 0;
+  const rowSwitch = (key, label) => `
+    <div onclick="toggleGpPerm('${key}')" style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;cursor:pointer;font-size:13.5px;">
+      <span>${label}</span>
+      <button type="button" class="gp-switch ${_gpDraft[key] ? 'on' : ''}" style="pointer-events:none;"></button>
+    </div>`;
+  const mediaRows = _gpMediaExpanded ? _GP_MEDIA_KEYS.map(([k, lbl]) => {
+    const ck = !!_gpDraft[k];
+    return `<div onclick="toggleGpPerm('${k}')" style="display:flex;align-items:center;gap:12px;padding:7px 0 7px 4px;cursor:pointer;font-size:13.5px;">
+      <div style="width:19px;height:19px;border-radius:5px;border:2px solid ${ck ? '#0ea5e9' : '#64748b'};background:${ck ? '#0ea5e9' : 'transparent'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0;">${ck ? '✓' : ''}</div>
+      <span>${lbl}</span>
+    </div>`;
+  }).join("") : "";
+  box.innerHTML =
+    rowSwitch("send_messages", "Send messages") +
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-size:13.5px;">
+      <div onclick="toggleGpMediaExpand()" style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;">
+        <span>Send media</span>
+        <span style="font-size:12px;font-weight:700;opacity:0.85;">${mediaCnt}/10</span>
+        <span style="font-size:11px;opacity:0.7;">${_gpMediaExpanded ? '⌃' : '⌄'}</span>
+      </div>
+      <button type="button" onclick="toggleGpMediaAll()" class="gp-switch ${mediaOn ? 'on' : ''}"></button>
+    </div>` +
+    mediaRows +
+    rowSwitch("add_members", "Add members") +
+    rowSwitch("pin_messages", "Pin messages") +
+    rowSwitch("edit_own_tags", "Edit own tags") +
+    rowSwitch("change_group_info", "Change group info");
+}
+async function saveGroupPermissions() {
+  _egState.permissions_json = JSON.stringify(_gpDraft);
+  _renderEgFields();
+  closeGroupPermissionsModal();
+  await fetch("/api/groups/update", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({
+      group_id: _egState.group_id,
+      user_id: currentUser.user_id,
+      permissions_json: _egState.permissions_json
+    })
+  }).catch(() => {});
+  appAlert("Permissions saved!");
+}
+function toggleEgType() {
+  _egState.group_type = (_egState.group_type === "Public") ? "Private" : "Public";
+  _renderEgFields();
+}
+function toggleEgHistory() {
+  _egState.history_visible = !_egState.history_visible;
+  _renderEgFields();
+}
+function toggleEgReactions() {
+  _egState.reactions = (_egState.reactions === "Off") ? "All" : "Off";
+  _renderEgFields();
+}
+async function editEgWelcome() {
+  const msg = await appPrompt("Welcome Message", _egState.welcome_msg || "", "Enter welcome message (leave empty to turn Off)");
+  if (msg === null) return;
+  _egState.welcome_msg = msg.trim();
+  _renderEgFields();
+}
+let _giLinks = [];
+function _formatInviteUrl(code) {
+  return `${window.location.origin}/?join=${encodeURIComponent(code)}`;
+}
+async function openGroupInviteModal() {
+  if (!_egState.group_id) return;
+  document.getElementById("group-invite-modal").style.display = "flex";
+  document.getElementById("gi-primary-url").textContent = "Loading...";
+  try {
+    const res = await fetch(`/api/groups/${encodeURIComponent(_egState.group_id)}/invites`);
+    if (res.ok) {
+      const data = await res.json();
+      _giLinks = data.links || [];
+      renderGroupInvitesUI();
+    }
+  } catch (e) {}
+}
+function closeGroupInviteModal() {
+  const m = document.getElementById("group-invite-modal");
+  if (m) m.style.display = "none";
+}
+function renderGroupInvitesUI() {
+  const primary = _giLinks.find(x => x.is_primary) || _giLinks[0];
+  const extras = _giLinks.filter(x => x !== primary);
+  const urlEl = document.getElementById("gi-primary-url");
+  if (urlEl) urlEl.textContent = primary ? _formatInviteUrl(primary.code) : "-";
+  const cntEl = document.getElementById("eg-invite-val");
+  if (cntEl) cntEl.textContent = String(_giLinks.length || 1);
+  const exEl = document.getElementById("gi-extra-links");
+  if (exEl) {
+    exEl.innerHTML = extras.map(lk => {
+      const u = _formatInviteUrl(lk.code);
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,0.06);font-size:12px;">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:0.85;">${u}</span>
+        <button type="button" onclick="copyTextValue('${u}')" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Copy</button>
+      </div>`;
+    }).join("");
+  }
+}
+function copyTextValue(val) {
+  if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => {});
+  appAlert("Link copied!\n" + val);
+}
+function copyPrimaryInviteLink() {
+  const primary = _giLinks.find(x => x.is_primary) || _giLinks[0];
+  if (!primary) return;
+  copyTextValue(_formatInviteUrl(primary.code));
+}
+function sharePrimaryInviteLink() {
+  const primary = _giLinks.find(x => x.is_primary) || _giLinks[0];
+  if (!primary) return;
+  const u = _formatInviteUrl(primary.code);
+  if (navigator.share) {
+    navigator.share({ title: `Join ${_egState.name || "Group"}`, text: `Join my group "${_egState.name || "Group"}"`, url: u }).catch(() => {});
+  } else {
+    copyTextValue(u);
+  }
+}
+async function revokePrimaryInviteLink() {
+  const ok = await appConfirm("Reset Primary Invite Link? The old link will stop working.");
+  if (!ok) return;
+  const res = await fetch(`/api/groups/${encodeURIComponent(_egState.group_id)}/invites`, {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser?.user_id || "", revoke_primary: true })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    _giLinks = data.links || [];
+    renderGroupInvitesUI();
+    appAlert("New primary invite link generated!");
+  }
+}
+async function createAdditionalInviteLink() {
+  const res = await fetch(`/api/groups/${encodeURIComponent(_egState.group_id)}/invites`, {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser?.user_id || "", revoke_primary: false })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    _giLinks = data.links || [];
+    renderGroupInvitesUI();
+    appAlert("New invite link created!");
+  }
+}
+function copyEgInviteLink() { openGroupInviteModal(); }
+function uploadEditGroupPhoto() {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/*";
+  inp.onchange = async () => {
+    const file = inp.files && inp.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    const up = await fetch("/api/upload", { method: "POST", body: fd });
+    if (!up.ok) { appAlert("Upload failed."); return; }
+    const udata = await up.json();
+    const url = udata.url || udata.file_url || "";
+    if (url) {
+      _egState.avatar_url = url;
+      _renderEgAvatar();
+    }
+  };
+  inp.click();
+}
+async function saveEditGroupModal() {
+  const name = (document.getElementById("eg-name").value || "").trim();
+  const desc = (document.getElementById("eg-desc").value || "").trim();
+  if (!name) { appAlert("Please enter a group name."); return; }
+  const res = await fetch("/api/groups/update", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({
+      group_id: _egState.group_id,
+      user_id: currentUser.user_id,
+      name,
+      description: desc,
+      avatar_url: _egState.avatar_url,
+      group_type: _egState.group_type,
+      history_visible: _egState.history_visible,
+      reactions: _egState.reactions,
+      welcome_msg: _egState.welcome_msg,
+      permissions_json: _egState.permissions_json || ""
+    })
+  });
+  if (res.ok) {
+    activeTarget.name = name;
+    activeTarget.avatar_url = _egState.avatar_url;
+    const chName = document.getElementById("ch-name");
+    const gisName = document.getElementById("gis-name");
+    if (chName) chName.textContent = name;
+    if (gisName) gisName.textContent = name;
+    if (_egState.avatar_url) {
+      const gisAv = document.getElementById("gis-avatar");
+      if (gisAv) gisAv.innerHTML = `<img src="${_egState.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+    }
+    closeEditGroupModal();
+    refreshContacts();
+    appAlert("Group updated!");
+  } else {
+    const d = await res.json().catch(() => ({}));
+    appAlert(d.detail || "Failed to update group.");
+  }
+}
+async function confirmDeleteGroup() {
+  const ok = await appConfirm(`Delete group "${_egState.name}" permanently?`);
+  if (!ok) return;
+  const res = await fetch("/api/groups/delete", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ group_id: _egState.group_id, user_id: currentUser.user_id })
+  });
+  if (res.ok) {
+    closeEditGroupModal();
+    toggleGroupInfoSidebar(false);
+    refreshContacts();
+    backToList();
+    appAlert("Group deleted.");
+  } else {
+    const d = await res.json().catch(() => ({}));
+    appAlert(d.detail || "Cannot delete group.");
+  }
+}
+let _ngExistingMemberIds = new Set();
+async function openAddGroupMemberPicker() {
+  if (!activeTarget || activeTarget.type !== "group") return;
+  closeFriendProfileModal();
+  _ngAddToGroupId = activeTarget.id;
+  _ngSelectedMembers = new Set();
+  _ngExistingMemberIds = new Set();
+  const subBtn = document.getElementById("ng-submit-btn");
+  if (subBtn) subBtn.textContent = "Save";
+  document.getElementById("ng-step-1").style.display = "none";
+  document.getElementById("ng-step-2").style.display = "flex";
+  const srch = document.getElementById("ng-search-input");
+  if (srch) srch.value = "";
+  const m = document.getElementById("new-group-modal");
+  if (m) m.style.display = "flex";
+  try {
+    const res = await fetch(`/api/groups/${encodeURIComponent(activeTarget.id)}/members`);
+    if (res.ok) {
+      const data = await res.json();
+      (data.members || []).forEach(mem => {
+        if (mem.user_id && mem.user_id !== currentUser?.user_id) {
+          _ngSelectedMembers.add(mem.user_id);
+          _ngExistingMemberIds.add(mem.user_id);
+        }
+      });
+    }
+  } catch (e) {}
+  renderGroupMemberPicker();
+}
+let _ngAvatarUrl = "";
+function uploadNewGroupPhoto() {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/*";
+  inp.onchange = async () => {
+    const file = inp.files && inp.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    const up = await fetch("/api/upload", { method: "POST", body: fd });
+    if (!up.ok) { appAlert("Upload failed."); return; }
+    const udata = await up.json();
+    const url = udata.url || udata.file_url || "";
+    if (url) {
+      _ngAvatarUrl = url;
+      const btn = document.getElementById("ng-avatar-btn");
+      if (btn) btn.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;">`;
+    }
+  };
+  inp.click();
+}
+function createGroup() {
+  _ngAddToGroupId = null;
+  _ngAvatarUrl = "";
+  _ngSelectedMembers = new Set();
+  const ngAvBtn = document.getElementById("ng-avatar-btn");
+  if (ngAvBtn) ngAvBtn.innerHTML = "📷";
+  const subBtn = document.getElementById("ng-submit-btn");
+  if (subBtn) subBtn.textContent = "Create";
+  const inp = document.getElementById("ng-name-input");
+  const s1 = document.getElementById("ng-step-1");
+  const s2 = document.getElementById("ng-step-2");
+  if (inp) inp.value = "";
+  if (s1) s1.style.display = "block";
+  if (s2) s2.style.display = "none";
+  const m = document.getElementById("new-group-modal");
+  if (m) m.style.display = "flex";
+  if (inp) setTimeout(() => inp.focus(), 50);
+}
+function closeNewGroupModal() {
+  const m = document.getElementById("new-group-modal");
+  if (m) m.style.display = "none";
+}
+function goToGroupMembersStep() {
+  const name = (document.getElementById("ng-name-input")?.value || "").trim();
+  if (!name) { appAlert("Please enter a group name."); return; }
+  document.getElementById("ng-step-1").style.display = "none";
+  document.getElementById("ng-step-2").style.display = "flex";
+  const srch = document.getElementById("ng-search-input");
+  if (srch) srch.value = "";
+  renderGroupMemberPicker();
+}
+function renderGroupMemberPicker() {
+  const listEl = document.getElementById("ng-members-list");
+  const cntEl = document.getElementById("ng-member-count");
+  if (!listEl) return;
+  const q = (document.getElementById("ng-search-input")?.value || "").trim().toLowerCase();
+  const users = (contacts || []).filter(c => c.type === "user" && c.id !== currentUser?.user_id);
+  const filtered = q ? users.filter(u => (u.name || "").toLowerCase().includes(q) || (u.id || "").toLowerCase().includes(q)) : users;
+  if (cntEl) cntEl.textContent = `${_ngSelectedMembers.size} / ${users.length}`;
+  if (!filtered.length) {
+    listEl.innerHTML = `<div style="padding:18px;text-align:center;opacity:0.6;font-size:13px;">No contacts found</div>`;
+    return;
+  }
+  listEl.innerHTML = filtered.map(u => {
+    const checked = _ngSelectedMembers.has(u.id);
+    const name = (u.name || u.id).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    const online = !!(u.online || u.is_online);
+    const st = online ? "online" : "last seen recently";
+    const stCol = online ? "#38bdf8" : "#94a3b8";
+    const av = u.avatar_url
+      ? `<img src="${u.avatar_url}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;">`
+      : `<div style="width:40px;height:40px;border-radius:50%;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${name.charAt(0).toUpperCase()}</div>`;
+    return `<div onclick="toggleNgMember('${u.id}')" style="display:flex;align-items:center;gap:12px;padding:8px 18px;cursor:pointer;${checked ? 'background:rgba(56,189,248,0.08);' : ''}">
+      ${av}
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
+        <div style="font-size:12px;color:${stCol};">${st}</div>
+      </div>
+      <div style="width:22px;height:22px;border-radius:6px;border:2px solid ${checked ? '#0ea5e9' : '#64748b'};background:${checked ? '#0ea5e9' : 'transparent'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex-shrink:0;">${checked ? '✓' : ''}</div>
+    </div>`;
+  }).join("");
+}
+function toggleNgMember(uid) {
+  if (_ngAddToGroupId && !_gisMyRole.is_admin && _ngExistingMemberIds.has(uid)) {
+    appAlert("Only Group Admins can remove existing members.");
+    return;
+  }
+  if (_ngSelectedMembers.has(uid)) _ngSelectedMembers.delete(uid);
+  else _ngSelectedMembers.add(uid);
+  renderGroupMemberPicker();
+}
+async function submitNewGroup() {
+  const members = Array.from(_ngSelectedMembers);
+  if (_ngAddToGroupId) {
+    const gid = _ngAddToGroupId;
+    if (currentUser?.user_id && !members.includes(currentUser.user_id)) {
+      members.push(currentUser.user_id);
+    }
+    const res = await fetch("/api/groups/add_member", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ group_id: gid, members, sync: !!_gisMyRole.is_admin, user_id: currentUser?.user_id || "" })
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      _ngAddToGroupId = null;
+      closeNewGroupModal();
+      await refreshContacts();
+      if (activeTarget && activeTarget.id === gid && data.member_count != null) {
+        activeTarget.member_count = data.member_count;
+        const chSt = document.getElementById("ch-status");
+        if (chSt) chSt.textContent = `${data.member_count} members`;
+      }
+      const sb = document.getElementById("group-info-sidebar");
+      if (sb && sb.style.right === "0px") toggleGroupInfoSidebar(true);
+      appAlert("Group members updated!");
+    } else {
+      const d = await res.json().catch(() => ({}));
+      appAlert(d.detail || "Failed to update members.");
+    }
+    return;
+  }
+  const name = (document.getElementById("ng-name-input")?.value || "").trim();
+  if (!name) return;
   const res = await fetch("/api/groups/create", {
     method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ name: name.trim(), created_by: currentUser.user_id, members })
+    body: JSON.stringify({ name, created_by: currentUser.user_id, members, avatar_url: _ngAvatarUrl || "" })
   });
-  if (res.ok) refreshContacts();
+  if (res.ok) {
+    closeNewGroupModal();
+    refreshContacts();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    appAlert(d.detail || "Failed to create group.");
+  }
 }
 async function adminGenerateId() {
   const customId = await appPrompt("Custom ID (Optional)", "", "Leave blank for random 6-digit ID");
@@ -3766,6 +5284,10 @@ applyChatBackground();
 
 let _testingRing = false;
 async function editProfile() {
+  const modal = document.getElementById("settings-modal");
+  const title = document.getElementById("settings-modal-title");
+  if (modal) modal.querySelectorAll(".set-sec").forEach(el => el.style.display = "block");
+  if (title) title.textContent = "⚙️ Profile, Theme & Ringtone";
   if (!ringCatalog.message_sounds.length && !ringCatalog.call_ringtones.length) {
     await loadRingCatalog();
   }
