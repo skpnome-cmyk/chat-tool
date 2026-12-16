@@ -588,18 +588,30 @@
       width: 24px; height: 24px; border-radius: 50%; border: 2px solid #cbd5e1; cursor: pointer; padding: 0;
     }
 
-    /* SLEEK PURE-BLACK INCOMING CALL SCREEN (MATCHES REFERENCE STYLE) */
+    /* SLEEK PURE-BLACK INCOMING CALL SCREEN (FULL-SCREEN ON IPHONE & ANDROID + VIBRATE SHAKE) */
+    @keyframes callVibrateShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-3px, 1px) rotate(-4deg); }
+      30% { transform: translate(3px, -1px) rotate(4deg); }
+      45% { transform: translate(-3px, -1px) rotate(-3deg); }
+      60% { transform: translate(3px, 1px) rotate(3deg); }
+      75% { transform: translate(-2px, 0px) rotate(-2deg); }
+    }
     #incoming-call-modal {
-      display: none; position: fixed; inset: 0; z-index: 9999;
+      display: none; position: fixed; inset: 0; z-index: 25000;
+      width: 100vw; height: var(--app-h, 100dvh);
       background: #000000; color: #ffffff; flex-direction: column;
       align-items: center; justify-content: space-between;
-      padding: calc(48px + var(--sat)) 28px calc(44px + var(--sab));
+      padding: max(56px, calc(var(--sat) + 32px)) 28px max(48px, calc(var(--sab) + 28px));
     }
     .inc-top { text-align: center; }
     .call-ring-emblem {
       width: 104px; height: 104px; border-radius: 50%; border: 3px solid #e0f2fe;
       display: inline-flex; align-items: center; justify-content: center;
       margin-bottom: 16px; background: #000000; animation: pulse 1.6s infinite;
+    }
+    #incoming-call-modal .call-ring-emblem {
+      animation: pulse 1.4s infinite, callVibrateShake 0.55s ease-in-out infinite;
     }
     .call-ring-emblem svg { width: 50px; height: 50px; color: #ffffff; }
     .inc-top h3 { margin: 0 0 6px; font-size: 24px; color: #ffffff; font-weight: 800; }
@@ -624,9 +636,10 @@
 
     /* ACTIVE CALL OVERLAY (SLEEK BLACK + SPEAKER BUTTON) */
     #call-overlay {
-      display: none; position: fixed; inset: 0; z-index: 10000;
+      display: none; position: fixed; inset: 0; z-index: 25001;
+      width: 100vw; height: var(--app-h, 100dvh);
       background: #000000; color: #f8fafc; flex-direction: column;
-      padding: calc(14px + var(--sat)) 14px calc(22px + var(--sab));
+      padding: max(18px, calc(var(--sat) + 12px)) 14px max(24px, calc(var(--sab) + 14px));
     }
     .call-top {
       display: flex; align-items: center; justify-content: space-between;
@@ -977,7 +990,7 @@
     <!-- GROUP INFO RIGHT SIDEBAR -->
     <div id="gis-backdrop" onclick="toggleGroupInfoSidebar(false)" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9998;"></div>
     <div id="group-info-sidebar" style="position:fixed;top:0;right:-320px;width:300px;max-width:85vw;height:100%;background:#17212b;color:#f1f5f9;z-index:9999;transition:right 0.22s ease;display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,0.45);">
-      <div style="padding:16px 16px 14px;border-bottom:1px solid rgba(255,255,255,0.08);position:relative;text-align:center;">
+      <div style="padding:max(20px, calc(var(--sat) + 16px)) 16px 14px;border-bottom:1px solid rgba(255,255,255,0.08);position:relative;text-align:center;">
         <div class="avatar" id="gis-avatar" style="width:64px;height:64px;font-size:24px;margin:4px auto 8px;background:#0284c7;">G</div>
         <div id="gis-name" style="font-size:16px;font-weight:800;">Group</div>
         <div id="gis-count" style="font-size:12px;color:#94a3b8;margin-top:2px;">0 members</div>
@@ -1427,8 +1440,8 @@
           <button class="s-btn" onclick="createGroup()" style="font-size:10px;">👥+ Group</button>
           <button class="s-btn" id="btn-notif" onclick="openFriendNotifications()" style="position:relative;white-space:nowrap;font-size:10px;padding-left:6px;padding-right:6px;">🔔Notification<span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;">0</span></button>
         </div>
-        <div id="sidebar-search-wrap" style="padding:0 10px 8px;">
-          <div id="sidebar-search-box" style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:20px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.14);">
+        <div id="sidebar-search-wrap" style="padding:8px 10px 8px;">
+          <div id="sidebar-search-box" style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.14);">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7;flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input id="sidebar-search-input" type="text" oninput="onSidebarSearch()" placeholder="Search ID, Name, Phone..." style="flex:1;min-width:0;border:none;background:transparent;color:#fff;font-size:13px;outline:none;" />
             <button type="button" id="sidebar-search-clear" onclick="clearSidebarSearch()" style="display:none;background:none;border:none;color:inherit;opacity:0.7;font-size:14px;font-weight:700;cursor:pointer;padding:0 2px;line-height:1;">✕</button>
@@ -2153,6 +2166,22 @@ if ("serviceWorker" in navigator) {
     }
     if (msg.type === "push_click" && msg.data) {
       const d = msg.data;
+      if (d.group_id && d.is_call) {
+        fetch(`/api/groups/${encodeURIComponent(d.group_id)}/call`).then(r => r.ok ? r.json() : null).then(res => {
+          if (res && res.active && res.call) {
+            handleIncomingGroupCall({
+              group_id: d.group_id,
+              group_name: res.call.group_name || d.group_id,
+              room_id: res.call.room_id,
+              call_type: res.call.call_type || d.call_type || "video",
+              from_id: res.call.started_by,
+              from_name: res.call.started_by_name,
+              call: res.call
+            });
+          }
+        }).catch(() => {});
+        return;
+      }
       if (d.is_call || d.room_id) {
         checkPendingIncomingCall();
         return;
@@ -2172,6 +2201,32 @@ async function handlePendingDeepLink() {
   try {
     const params = new URLSearchParams(window.location.search);
     const joinCode = params.get("join");
+    const joinGroupCallId = params.get("join_group_call");
+    if (joinGroupCallId && currentUser && currentUser.user_id) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      const grp = contacts.find(c => c.type === "group" && c.id === joinGroupCallId.toUpperCase());
+      if (grp) {
+        await openChat(grp);
+        try {
+          const r = await fetch(`/api/groups/${encodeURIComponent(grp.id)}/call`);
+          if (r.ok) {
+            const d = await r.json();
+            if (d.active && d.call) {
+              handleIncomingGroupCall({
+                group_id: grp.id,
+                group_name: grp.name,
+                room_id: d.call.room_id,
+                call_type: d.call.call_type,
+                from_id: d.call.started_by,
+                from_name: d.call.started_by_name,
+                call: d.call
+              });
+            }
+          }
+        } catch(_) {}
+      }
+      return;
+    }
     if (joinCode && currentUser && currentUser.user_id) {
       window.history.replaceState({}, document.title, window.location.pathname);
       const res = await fetch("/api/groups/join_link", {
@@ -3711,11 +3766,32 @@ function joinCurrentGroupCall() {
   startCall(gc ? gc.call_type : "video");
 }
 
+let _callVibrateInt = null;
+function startCallVibration() {
+  stopCallVibration();
+  const buzz = () => {
+    try {
+      if (navigator && typeof navigator.vibrate === "function") {
+        navigator.vibrate([500, 250, 500, 600]);
+      }
+    } catch (_) {}
+  };
+  buzz();
+  _callVibrateInt = setInterval(buzz, 2000);
+}
+function stopCallVibration() {
+  if (_callVibrateInt) { clearInterval(_callVibrateInt); _callVibrateInt = null; }
+  try {
+    if (navigator && typeof navigator.vibrate === "function") navigator.vibrate(0);
+  } catch (_) {}
+}
+
 function handleIncomingGroupCall(data) {
   if (!data || !data.group_id) return;
   if (data.call) _activeGroupCallsMap[data.group_id] = data.call;
   renderGroupCallBanner();
   if (activeCall) return; // Already in a call
+  try { closeSideMenu(); toggleGroupInfoSidebar(false); } catch(_) {}
   pendingIncomingCall = {
     is_group: true,
     group_id: data.group_id,
@@ -3730,6 +3806,7 @@ function handleIncomingGroupCall(data) {
   document.getElementById("inc-title").textContent = isVid ? "Incoming Group Video Call" : "Incoming Group Voice Call";
   document.getElementById("inc-from").textContent = `👥 ${pendingIncomingCall.group_name} (by ${pendingIncomingCall.from_name})`;
   document.getElementById("incoming-call-modal").style.display = "flex";
+  startCallVibration();
   const isAndroidBg = (window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp() && document.hidden);
   const isIosBg = (_isIosDevice() && document.hidden);
   if (!isAndroidBg && !isIosBg) startRingtone();
@@ -3892,6 +3969,7 @@ let _incPollInt = null;
 function dismissIncomingCallModal() {
   if (_incPollInt) { clearInterval(_incPollInt); _incPollInt = null; }
   stopRingtone();
+  stopCallVibration();
   pendingIncomingCall = null;
   const el = document.getElementById("incoming-call-modal");
   if (el) el.style.display = "none";
@@ -3945,12 +4023,14 @@ function handleIncomingCall(data) {
     return;
   }
   pendingIncomingCall = data;
+  try { closeSideMenu(); toggleGroupInfoSidebar(false); } catch(_) {}
   const isVid = data.call_type === "video";
   document.getElementById("inc-title").textContent = isVid ? "Incoming Video Call" : "Incoming Voice Call";
   document.getElementById("inc-from").textContent = `${data.from_name || data.from_id} (${data.from_id})`;
   document.getElementById("incoming-call-modal").style.display = "flex";
+  startCallVibration();
   // On Android APK or iPhone when app is in background (document.hidden):
-  // - Android uses native IncomingCallActivity ringtone
+  // - Android uses native IncomingCallActivity ringtone + vibration
   // - iOS must NOT start background <audio> (which hijacks Lock Screen with a paused media player and blocks notification sound!)
   const isAndroidBg = (window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp() && document.hidden);
   const isIosBg = (_isIosDevice() && document.hidden);

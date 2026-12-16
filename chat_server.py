@@ -864,13 +864,14 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     const allClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 
-    // Close any previous ringing notifications for this call room (prevents pileup while giving iOS a fresh tag so EVERY ring plays sound + vibrates!)
+    // Close any previous ringing notifications for this call room (prevents pileup while giving iOS/Android a fresh tag so EVERY ring plays sound + vibrates!)
     if (data.room_id && (data.is_call || data.call_cancelled)) {
       try {
-        const prefix = "call_" + data.room_id;
+        const p1 = "call_" + data.room_id;
+        const p2 = "grpcall_" + data.room_id;
         const activeNotifs = await self.registration.getNotifications();
         activeNotifs.forEach((n) => {
-          if (n.tag && n.tag.startsWith(prefix)) n.close();
+          if (n.tag && (n.tag.startsWith(p1) || n.tag.startsWith(p2))) n.close();
         });
       } catch (_) {}
     }
@@ -3711,8 +3712,8 @@ async def _expire_pending_call(room_id: str, caller_id: str, callee_id: str, tim
 
 
 async def _repeat_call_push_ring(room_id: str, callee_id: str, base_payload: dict):
-    """Re-pings Web Push (iPhone Lock Screen) every 3s with a UNIQUE tag so iOS plays notification sound + vibrates repeatedly!"""
-    for step in range(1, 7):
+    """Re-pings Web Push (iPhone/Android Lock Screen) every 3s with a UNIQUE tag so iOS/Android vibrates + rings repeatedly!"""
+    for step in range(1, 12):
         await asyncio.sleep(3.0)
         if room_id not in _pending_call_offers:
             return
@@ -3722,6 +3723,20 @@ async def _repeat_call_push_ring(room_id: str, callee_id: str, base_payload: dic
         ring_payload = dict(base_payload)
         ring_payload["tag"] = f"call_{room_id}_{step}"
         _push_notify_user(callee_id, ring_payload, ttl=30, urgency="high")
+
+
+async def _repeat_group_call_push_ring(gid: str, room_id: str, target_uid: str, base_payload: dict):
+    """Re-pings Web Push for Group Calls on iPhone/Android Lock Screen so phone vibrates + shows call alert."""
+    for step in range(1, 8):
+        await asyncio.sleep(3.0)
+        gc = _active_group_calls.get(gid)
+        if not gc or gc.get("room_id") != room_id:
+            return
+        if target_uid in gc.get("participants", {}):
+            return
+        ring_payload = dict(base_payload)
+        ring_payload["tag"] = f"grpcall_{room_id}_{step}"
+        _push_notify_user(target_uid, ring_payload, ttl=30, urgency="high")
 
 
 @app.websocket("/ws/{user_id}")
@@ -4219,20 +4234,21 @@ async def _start_or_join_group_call(uid: str, gid: str, call_type: str = "video"
                         "call": call_data,
                     },
                 )
-            else:
-                c_lbl = "📹 Group Video Call" if gc["call_type"] == "video" else "📞 Group Voice Call"
-                _push_notify_user(
-                    muid,
-                    {
-                        "title": f"{c_lbl} — {gmeta['name']}",
-                        "body": f"{ub['username']} started a call. Tap to Join!",
-                        "tag": f"grpcall_{gid}",
-                        "url": f"/?open_chat=group:{urllib.parse.quote(gid)}",
-                        "is_call": True,
-                    },
-                    ttl=45,
-                    urgency="high",
-                )
+            # Also push to iPhone/Android Lock Screen if subscribed (even when app is backgrounded!)
+            if _get_user_push_subs(muid):
+                c_lbl = "📹 Incoming Group Video Call" if gc["call_type"] == "video" else "📞 Incoming Group Voice Call"
+                gc_push = {
+                    "title": f"{c_lbl} — {gmeta['name']}",
+                    "body": f"{ub['username']} is calling. Tap to Join!",
+                    "tag": f"grpcall_{gc['room_id']}_0",
+                    "room_id": gc["room_id"],
+                    "group_id": gid,
+                    "call_type": gc["call_type"],
+                    "url": f"/?join_group_call={urllib.parse.quote(gid)}",
+                    "is_call": True,
+                }
+                _push_notify_user(muid, gc_push, ttl=45, urgency="high")
+                asyncio.create_task(_repeat_group_call_push_ring(gid, gc["room_id"], muid, gc_push))
 
 
 async def _leave_group_call(uid: str, gid: str):

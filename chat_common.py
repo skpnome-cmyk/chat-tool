@@ -227,11 +227,16 @@ def scan_ring_catalog() -> dict:
 
 def load_ui_prefs() -> dict:
     cfg = _load_chat_config()
+    aliases = cfg.get("contact_aliases", {})
+    if not isinstance(aliases, dict):
+        aliases = {}
     return {
         "chat_bg_color": str(cfg.get("chat_bg_color", "#f8fafc") or "#f8fafc"),
         "chat_wallpaper": str(cfg.get("chat_wallpaper", "") or ""),
         "ringtone_path": str(cfg.get("ringtone_path", "") or ""),
         "msg_sound_path": str(cfg.get("msg_sound_path", "") or ""),
+        "night_mode": bool(cfg.get("night_mode", False)),
+        "contact_aliases": aliases,
     }
 
 
@@ -240,6 +245,8 @@ def save_ui_prefs(
     chat_wallpaper: str = None,
     ringtone_path: str = None,
     msg_sound_path: str = None,
+    night_mode: bool = None,
+    contact_aliases: dict = None,
 ):
     cfg = _load_chat_config()
     if chat_bg_color is not None:
@@ -250,6 +257,10 @@ def save_ui_prefs(
         cfg["ringtone_path"] = ringtone_path
     if msg_sound_path is not None:
         cfg["msg_sound_path"] = msg_sound_path
+    if night_mode is not None:
+        cfg["night_mode"] = bool(night_mode)
+    if contact_aliases is not None:
+        cfg["contact_aliases"] = contact_aliases
     _save_chat_config(cfg)
 
 
@@ -915,7 +926,7 @@ def _make_status_avatar_pixmap(
     painter.setClipPath(clip)
 
     loaded = False
-    if not is_group and image_path and os.path.exists(image_path):
+    if image_path and os.path.exists(image_path):
         src = QtGui.QPixmap(image_path)
         if not src.isNull():
             scaled = src.scaled(
@@ -1653,6 +1664,7 @@ class ChatPanelController(QtCore.QObject):
         self.username = user_info.get("username", self.user_id)
         self.role = user_info.get("role", "agent")
         self.avatar_url = user_info.get("avatar_url", "")
+        self.phone = user_info.get("phone", "")
         self.on_extra_ws_event = on_extra_ws_event
 
         self.contacts = []
@@ -1662,16 +1674,23 @@ class ChatPanelController(QtCore.QObject):
         self._downloaded_files = {}  # file_url -> local_path
         self._reply_to = None  # {"sender_name": ..., "preview": ...}
         self._pending_attachments = []  # [{"path": ..., "msg_type": ...}, ...]
+        self._pending_requests = []  # incoming friend requests
+        self._global_search_results = []
         self._active_call_dlg = None
         self._incoming_call_dlg = None
         self._incoming_call_room = ""
         self._ui_prefs = load_ui_prefs()
+        self._night_mode = bool(self._ui_prefs.get("night_mode", False))
         self._msg_sound_player = OneShotSoundPlayer(parent=self.win)
+        self._search_timer = QtCore.QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.timeout.connect(self._run_global_search)
 
         self._apply_clean_popup_theme()
         self._fix_icons()
         self._build_responsive_sublayouts()
         self._connect_signals()
+        self._apply_theme_mode()
         self._update_profile_header()
 
         # Start WebSocket worker
@@ -1682,6 +1701,7 @@ class ChatPanelController(QtCore.QObject):
         self.ws.start()
 
         QtCore.QTimer.singleShot(250, self.refresh_contacts)
+        QtCore.QTimer.singleShot(450, self.refresh_friend_requests)
 
     def shutdown(self):
         try:
@@ -1699,7 +1719,98 @@ class ChatPanelController(QtCore.QObject):
     # CLEAN HIGH-CONTRAST POPUP THEME (FIXES BLACK TEXT ON DARK BLUE DIALOGS)
     # --------------------------------------------------------------------------
     def _apply_clean_popup_theme(self):
-        """Scopes main window background to #Form and styles all child popups cleanly."""
+        """Scopes main window background to #Form and styles all child popups cleanly (Light / Night Mode)."""
+        if getattr(self, "_night_mode", False):
+            self.win.setStyleSheet("""
+                QWidget#Form {
+                    background-color: #08121e;
+                }
+                QDialog, QMessageBox, QInputDialog {
+                    background-color: #0f1c2e;
+                    color: #f1f5f9;
+                    font-family: 'Segoe UI', 'Khmer OS Siemreap', sans-serif;
+                }
+                QDialog QLabel, QMessageBox QLabel, QInputDialog QLabel {
+                    background-color: transparent;
+                    color: #f1f5f9;
+                    font-size: 9.5pt;
+                }
+                QDialog QGroupBox {
+                    background-color: #132337;
+                    color: #38bdf8;
+                    border: 1px solid #1e3a5f;
+                    border-radius: 8px;
+                    margin-top: 10px;
+                    padding-top: 12px;
+                    font-weight: 700;
+                }
+                QDialog QGroupBox::title {
+                    subcontrol-origin: margin;
+                    left: 10px;
+                    padding: 0 6px;
+                    color: #38bdf8;
+                    background-color: #0f1c2e;
+                }
+                QDialog QLineEdit, QInputDialog QLineEdit, QDialog QTextEdit, QDialog QComboBox {
+                    background-color: #162942;
+                    color: #f8fafc;
+                    border: 1.5px solid #26466d;
+                    border-radius: 6px;
+                    padding: 6px 10px;
+                    font-size: 9.5pt;
+                    selection-background-color: #008dce;
+                    selection-color: #ffffff;
+                }
+                QDialog QLineEdit:focus, QInputDialog QLineEdit:focus, QDialog QTextEdit:focus, QDialog QComboBox:focus {
+                    border-color: #38bdf8;
+                }
+                QDialog QListWidget, QDialog QTabWidget::pane {
+                    background-color: #132337;
+                    color: #f1f5f9;
+                    border: 1px solid #1e3a5f;
+                    border-radius: 6px;
+                    padding: 4px;
+                }
+                QDialog QTabBar::tab {
+                    background-color: #132337;
+                    color: #94a3b8;
+                    padding: 6px 12px;
+                    border-top-left-radius: 6px;
+                    border-top-right-radius: 6px;
+                    font-weight: 700;
+                }
+                QDialog QTabBar::tab:selected {
+                    background-color: #008dce;
+                    color: #ffffff;
+                }
+                QDialog QListWidget::item:selected {
+                    background-color: #008dce;
+                    color: #ffffff;
+                    border-radius: 4px;
+                }
+                QDialog QCheckBox, QDialog QRadioButton {
+                    background-color: transparent;
+                    color: #f1f5f9;
+                }
+                QDialog QPushButton, QMessageBox QPushButton, QInputDialog QPushButton {
+                    background-color: #008dce;
+                    color: #ffffff;
+                    border: none;
+                    border-radius: 6px;
+                    padding: 6px 16px;
+                    font-weight: 700;
+                    font-size: 9pt;
+                    min-width: 72px;
+                }
+                QDialog QPushButton:hover, QMessageBox QPushButton:hover, QInputDialog QPushButton:hover {
+                    background-color: #0284c7;
+                }
+                QDialog QPushButton:pressed, QMessageBox QPushButton:pressed, QInputDialog QPushButton:pressed {
+                    background-color: #00557f;
+                }
+            """)
+            return
+
         self.win.setStyleSheet("""
             QWidget#Form {
                 background-color: rgb(0, 85, 127);
@@ -1730,7 +1841,7 @@ class ChatPanelController(QtCore.QObject):
                 color: #00557f;
                 background-color: #ffffff;
             }
-            QDialog QLineEdit, QInputDialog QLineEdit, QDialog QTextEdit {
+            QDialog QLineEdit, QInputDialog QLineEdit, QDialog QTextEdit, QDialog QComboBox {
                 background-color: #ffffff;
                 color: #0f172a;
                 border: 1.5px solid #cbd5e1;
@@ -1740,15 +1851,27 @@ class ChatPanelController(QtCore.QObject):
                 selection-background-color: #008dce;
                 selection-color: #ffffff;
             }
-            QDialog QLineEdit:focus, QInputDialog QLineEdit:focus, QDialog QTextEdit:focus {
+            QDialog QLineEdit:focus, QInputDialog QLineEdit:focus, QDialog QTextEdit:focus, QDialog QComboBox:focus {
                 border-color: #008dce;
             }
-            QDialog QListWidget {
+            QDialog QListWidget, QDialog QTabWidget::pane {
                 background-color: #ffffff;
                 color: #0f172a;
                 border: 1px solid #cbd5e1;
                 border-radius: 6px;
                 padding: 4px;
+            }
+            QDialog QTabBar::tab {
+                background-color: #f1f5f9;
+                color: #475569;
+                padding: 6px 12px;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                font-weight: 700;
+            }
+            QDialog QTabBar::tab:selected {
+                background-color: #008dce;
+                color: #ffffff;
             }
             QDialog QListWidget::item:selected {
                 background-color: #008dce;
@@ -1776,6 +1899,115 @@ class ChatPanelController(QtCore.QObject):
                 background-color: #00557f;
             }
         """)
+
+    def toggle_night_mode(self, enabled: bool = None):
+        self._night_mode = (not self._night_mode) if enabled is None else bool(enabled)
+        save_ui_prefs(night_mode=self._night_mode)
+        self._apply_clean_popup_theme()
+        self._apply_theme_mode()
+
+    def _apply_theme_mode(self):
+        dark = bool(getattr(self, "_night_mode", False))
+        prof_box = self.ui.groupBox_profile
+        hdr_box = self.ui.groupBox_name
+        foot_box = self.ui.groupBox_footer_chat
+        if dark:
+            prof_box.setStyleSheet(
+                "QGroupBox { background-color: #0f1c2e; border: 1px solid #1e3a5f; border-radius: 8px; }"
+            )
+            self.ui.label_username.setStyleSheet("color: #f8fafc; font-size: 10pt; font-weight: 800; background: transparent;")
+            self.ui.label_id.setStyleSheet("color: #38bdf8; font-size: 8.5pt; font-weight: 700; background: transparent;")
+            if hasattr(self, "btn_left_menu"):
+                self.btn_left_menu.setStyleSheet(
+                    "QToolButton { background-color: #162942; color: #f8fafc; border: none; border-radius: 8px; font-size: 15px; font-weight: 800; }"
+                    "QToolButton:hover { background-color: #008dce; }"
+                )
+            if hasattr(self, "search_input"):
+                self.search_input.setStyleSheet(
+                    "QLineEdit { background-color: #0f1c2e; color: #f8fafc; border: 1px solid #1e3a5f; border-radius: 14px; padding: 5px 12px; font-size: 9pt; }"
+                    "QLineEdit:focus { border-color: #38bdf8; }"
+                )
+            self.contact_list.setStyleSheet("""
+                QListWidget { background-color: #0b1623; border: none; border-radius: 6px; color: #ffffff; outline: none; padding: 4px 2px; }
+                QListWidget::item { background: transparent; border: none; padding: 0px; margin: 0px; }
+                QListWidget::item:selected, QListWidget::item:hover { background: transparent; }
+            """)
+            hdr_box.setStyleSheet(
+                "QGroupBox { background-color: #0f1c2e; border: none; border-bottom: 1px solid #1e3a5f; }"
+            )
+            self.ui.label_name.setStyleSheet(
+                "color: #f8fafc; font-family: 'Segoe UI', 'Khmer OS Siemreap', sans-serif; "
+                "font-size: 11pt; font-weight: 800; background: transparent;"
+            )
+            foot_box.setStyleSheet(
+                "QGroupBox { background-color: #0f1c2e; border: none; border-top: 1px solid #1e3a5f; }"
+            )
+            self.ui.lineEdit_message.setStyleSheet(
+                "QLineEdit { background-color: #162942; color: #f8fafc; padding: 4px 12px; "
+                "border: 1.5px solid #26466d; border-radius: 16px; font-size: 9.5pt; }"
+                "QLineEdit:focus { border-color: #38bdf8; background-color: #1c3554; }"
+            )
+            self.chat_panel_widget.setStyleSheet("background-color: #08121e;")
+            if hasattr(self, "btn_chat_info"):
+                self.btn_chat_info.setStyleSheet(
+                    "QToolButton { background-color: #162942; color: #38bdf8; border: none; border-radius: 9px; font-size: 14px; font-weight: 800; }"
+                    "QToolButton:hover { background-color: #008dce; color: #ffffff; }"
+                )
+            if hasattr(self, "btn_chat_menu"):
+                self.btn_chat_menu.setIcon(_make_three_dots_icon("#e2e8f0", size=22))
+                self.btn_chat_menu.setStyleSheet(
+                    "QToolButton { background-color: #162942; border: none; border-radius: 9px; }"
+                    "QToolButton:hover { background-color: #008dce; }"
+                )
+        else:
+            prof_box.setStyleSheet(
+                "QGroupBox { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; }"
+            )
+            self.ui.label_username.setStyleSheet("color: #00557f; font-size: 10pt; font-weight: 800; background: transparent;")
+            self.ui.label_id.setStyleSheet("color: #0284c7; font-size: 8.5pt; font-weight: 700; background: transparent;")
+            if hasattr(self, "btn_left_menu"):
+                self.btn_left_menu.setStyleSheet(
+                    "QToolButton { background-color: #f1f5f9; color: #00557f; border: none; border-radius: 8px; font-size: 15px; font-weight: 800; }"
+                    "QToolButton:hover { background-color: #bae6fd; }"
+                )
+            if hasattr(self, "search_input"):
+                self.search_input.setStyleSheet(
+                    "QLineEdit { background-color: rgba(255,255,255,0.14); color: #ffffff; border: 1px solid rgba(186,230,253,0.45); border-radius: 14px; padding: 5px 12px; font-size: 9pt; }"
+                    "QLineEdit:focus { border-color: #38bdf8; background-color: rgba(255,255,255,0.22); }"
+                )
+            self.contact_list.setStyleSheet("""
+                QListWidget { background-color: #00557f; border: none; border-radius: 6px; color: #ffffff; outline: none; padding: 4px 2px; }
+                QListWidget::item { background: transparent; border: none; padding: 0px; margin: 0px; }
+                QListWidget::item:selected, QListWidget::item:hover { background: transparent; }
+            """)
+            hdr_box.setStyleSheet(
+                "QGroupBox { background-color: #ffffff; border: none; border-bottom: 1px solid #cbd5e1; }"
+            )
+            self.ui.label_name.setStyleSheet(
+                "color: #00557f; font-family: 'Segoe UI', 'Khmer OS Siemreap', sans-serif; "
+                "font-size: 11pt; font-weight: 800; background: transparent;"
+            )
+            foot_box.setStyleSheet(
+                "QGroupBox { background-color: #ffffff; border: none; border-top: 1px solid #cbd5e1; }"
+            )
+            self.ui.lineEdit_message.setStyleSheet(
+                "QLineEdit { background-color: #f8fafc; color: #0f172a; padding: 4px 12px; "
+                "border: 1.5px solid #cbd5e1; border-radius: 16px; font-size: 9.5pt; }"
+                "QLineEdit:focus { border-color: #008dce; background-color: #ffffff; }"
+            )
+            self.chat_panel_widget.setStyleSheet("background-color: rgb(232, 232, 232);")
+            if hasattr(self, "btn_chat_info"):
+                self.btn_chat_info.setStyleSheet(
+                    "QToolButton { background-color: #e0f2fe; color: #00557f; border: none; border-radius: 9px; font-size: 14px; font-weight: 800; }"
+                    "QToolButton:hover { background-color: #bae6fd; }"
+                )
+            if hasattr(self, "btn_chat_menu"):
+                self.btn_chat_menu.setIcon(_make_three_dots_icon("#00557f", size=22))
+                self.btn_chat_menu.setStyleSheet(
+                    "QToolButton { background-color: #f1f5f9; border: none; border-radius: 9px; }"
+                    "QToolButton:hover { background-color: #e0f2fe; }"
+                )
+        self._apply_chat_background()
 
     # --------------------------------------------------------------------------
     # ICONS & RESPONSIVE SUB-LAYOUTS (FULL RESIZE READY!)
@@ -1833,13 +2065,27 @@ class ChatPanelController(QtCore.QObject):
             "QGroupBox { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; }"
         )
         prof_lay = QtWidgets.QHBoxLayout(prof_box)
-        prof_lay.setContentsMargins(8, 4, 8, 4)
-        prof_lay.setSpacing(8)
+        prof_lay.setContentsMargins(6, 4, 8, 4)
+        prof_lay.setSpacing(6)
 
-        self.ui.toolButton_profile.setFixedSize(50, 50)
-        self.ui.toolButton_profile.setIconSize(QtCore.QSize(48, 48))
+        # Telegram-style Menu button (☰)
+        self.btn_left_menu = QtWidgets.QToolButton()
+        self.btn_left_menu.setText("☰")
+        self.btn_left_menu.setFixedSize(32, 32)
+        self.btn_left_menu.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_left_menu.setToolTip("Menu (New Group, Add Friend, Notifications, Night Mode, Settings)")
+        self.btn_left_menu.setStyleSheet(
+            "QToolButton { background-color: #f1f5f9; color: #00557f; border: none; border-radius: 8px; font-size: 15px; font-weight: 800; }"
+            "QToolButton:hover { background-color: #bae6fd; }"
+        )
+        self.btn_left_menu.clicked.connect(self.show_left_drawer_menu)
+        prof_lay.addWidget(self.btn_left_menu, 0, QtCore.Qt.AlignmentFlag.AlignVCenter)
+
+        self.ui.toolButton_profile.setFixedSize(48, 48)
+        self.ui.toolButton_profile.setIconSize(QtCore.QSize(46, 46))
+        self.ui.toolButton_profile.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
         self.ui.toolButton_profile.setStyleSheet(
-            "QToolButton { border: none; background: transparent; border-radius: 25px; }"
+            "QToolButton { border: none; background: transparent; border-radius: 24px; }"
             "QToolButton:hover { background-color: #e0f2fe; }"
         )
         prof_lay.addWidget(self.ui.toolButton_profile)
@@ -1854,16 +2100,54 @@ class ChatPanelController(QtCore.QObject):
         id_name_lay.addStretch()
         prof_lay.addLayout(id_name_lay, 1)
 
+        # Hide legacy tiny buttons in prof_box; replaced by sleek 3-button action bar below (like web_chat)
         for btn_attr in ("toolButton_add_group", "toolButton_fri"):
             b = getattr(self.ui, btn_attr, None)
             if b is not None:
-                b.setFixedSize(28, 28)
-                b.setStyleSheet(
-                    "QToolButton { background-color: #f1f5f9; border: none; border-radius: 7px; }"
-                    "QToolButton:hover { background-color: #bae6fd; }"
-                )
-        prof_lay.addWidget(self.ui.toolButton_add_group, 0, QtCore.Qt.AlignmentFlag.AlignVCenter)
-        prof_lay.addWidget(self.ui.toolButton_fri, 0, QtCore.Qt.AlignmentFlag.AlignVCenter)
+                b.hide()
+
+        # 1B. Quick Action Bar (+ Friend | + Group | Notification)
+        quick_bar = QtWidgets.QHBoxLayout()
+        quick_bar.setContentsMargins(0, 0, 0, 0)
+        quick_bar.setSpacing(4)
+        _qbtn_ss = (
+            "QPushButton { background-color: #008dce; color: #ffffff; border: none; border-radius: 7px; "
+            "padding: 5px 4px; font-size: 8pt; font-weight: 800; }"
+            "QPushButton:hover { background-color: #0284c7; }"
+        )
+        self.btn_quick_friend = QtWidgets.QPushButton("👤+ Friend")
+        self.btn_quick_friend.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_quick_friend.setToolTip("Add Friend by ID or Phone Number")
+        self.btn_quick_friend.setStyleSheet(_qbtn_ss)
+        self.btn_quick_friend.clicked.connect(self.add_friend_dialog)
+
+        self.btn_quick_group = QtWidgets.QPushButton("👥+ Group")
+        self.btn_quick_group.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_quick_group.setToolTip("Create New Group Chat")
+        self.btn_quick_group.setStyleSheet(_qbtn_ss)
+        self.btn_quick_group.clicked.connect(self.create_group_dialog)
+
+        self.btn_quick_notif = QtWidgets.QPushButton("🔔Notification")
+        self.btn_quick_notif.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_quick_notif.setToolTip("Friend Requests & Notifications")
+        self.btn_quick_notif.setStyleSheet(_qbtn_ss)
+        self.btn_quick_notif.clicked.connect(self.open_notifications_dialog)
+
+        quick_bar.addWidget(self.btn_quick_friend, 1)
+        quick_bar.addWidget(self.btn_quick_group, 1)
+        quick_bar.addWidget(self.btn_quick_notif, 1)
+
+        # 1C. Global Search ID / Name / Phone Bar
+        self.search_input = QtWidgets.QLineEdit()
+        self.search_input.setPlaceholderText("🔍 Search ID, Name, Phone...")
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setMinimumHeight(30)
+        self.search_input.setStyleSheet(
+            "QLineEdit { background-color: rgba(255,255,255,0.14); color: #ffffff; border: 1px solid rgba(186,230,253,0.45); "
+            "border-radius: 14px; padding: 4px 12px; font-size: 9pt; }"
+            "QLineEdit:focus { border-color: #38bdf8; background-color: rgba(255,255,255,0.22); }"
+        )
+        self.search_input.textChanged.connect(self._on_search_text_changed)
 
         # 2. Left Contacts Panel (groupBox_left)
         if hasattr(self.ui, "groupBox_fri_chat"):
@@ -1900,8 +2184,10 @@ class ChatPanelController(QtCore.QObject):
 
         left_lay = QtWidgets.QVBoxLayout(self.ui.groupBox_left)
         left_lay.setContentsMargins(5, 5, 5, 5)
-        left_lay.setSpacing(6)
+        left_lay.setSpacing(5)
         left_lay.addWidget(prof_box)
+        left_lay.addLayout(quick_bar)
+        left_lay.addWidget(self.search_input)
         left_lay.addWidget(self.contact_list, 1)
 
         # 3. Chat Header Bar (groupBox_name) — Modern Avatar + Name + Online Status Style
@@ -1914,12 +2200,15 @@ class ChatPanelController(QtCore.QObject):
         hdr_lay.setContentsMargins(12, 6, 10, 6)
         hdr_lay.setSpacing(10)
 
-        self.hdr_avatar_lbl = QtWidgets.QLabel()
+        self.hdr_avatar_lbl = _ClickableLabel()
         self.hdr_avatar_lbl.setFixedSize(42, 42)
+        self.hdr_avatar_lbl.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.hdr_avatar_lbl.setToolTip("Click to view Profile / Group Info")
         self.hdr_avatar_lbl.setStyleSheet("background: transparent;")
         self.hdr_avatar_lbl.setPixmap(
             _make_status_avatar_pixmap("", "?", size=42, show_dot=False, ring_hex="#7dd3fc")
         )
+        self.hdr_avatar_lbl.clicked.connect(self.open_active_info_dialog)
         hdr_lay.addWidget(self.hdr_avatar_lbl, 0, QtCore.Qt.AlignmentFlag.AlignVCenter)
 
         hdr_info_lay = QtWidgets.QVBoxLayout()
@@ -1968,6 +2257,19 @@ class ChatPanelController(QtCore.QObject):
                     f"QToolButton:hover {{ background-color: {hov}; }}"
                 )
                 hdr_lay.addWidget(b)
+
+        # Group Info / Contact Profile Button (matches web_chat right sidebar trigger!)
+        self.btn_chat_info = QtWidgets.QToolButton()
+        self.btn_chat_info.setText("👥")
+        self.btn_chat_info.setFixedSize(34, 34)
+        self.btn_chat_info.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_chat_info.setToolTip("Group Info & Management / Contact Profile")
+        self.btn_chat_info.setStyleSheet(
+            "QToolButton { background-color: #e0f2fe; color: #00557f; border: none; border-radius: 9px; font-size: 14px; font-weight: 800; }"
+            "QToolButton:hover { background-color: #bae6fd; }"
+        )
+        self.btn_chat_info.clicked.connect(self.open_active_info_dialog)
+        hdr_lay.addWidget(self.btn_chat_info)
 
         # Far-right 3-dot Menu button (⋮) in Chat Header (matches Web & Phone!)
         self.btn_chat_menu = QtWidgets.QToolButton()
@@ -2093,6 +2395,35 @@ class ChatPanelController(QtCore.QObject):
         foot_lay.addWidget(self.ui.toolButton_voice)
         foot_lay.addWidget(self.ui.toolButton_send_message)
 
+        # 4B. Inbox Friend Request Confirm Bar (visible when viewing someone who sent you a request)
+        self.fr_confirm_bar = QtWidgets.QFrame()
+        self.fr_confirm_bar.setVisible(False)
+        self.fr_confirm_bar.setStyleSheet(
+            "QFrame { background-color: #eff6ff; border-bottom: 1px solid #bfdbfe; }"
+        )
+        frb_lay = QtWidgets.QHBoxLayout(self.fr_confirm_bar)
+        frb_lay.setContentsMargins(12, 6, 12, 6)
+        frb_lay.setSpacing(8)
+        self.lbl_fr_confirm = QtWidgets.QLabel("👋 Sent you a friend request")
+        self.lbl_fr_confirm.setStyleSheet("color: #1e3a8a; font-size: 9pt; font-weight: 700; background: transparent;")
+        self.btn_fr_confirm = QtWidgets.QPushButton("✅ Confirm")
+        self.btn_fr_confirm.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_fr_confirm.setStyleSheet(
+            "QPushButton { background-color: #16a34a; color: #ffffff; border: none; border-radius: 6px; padding: 4px 12px; font-size: 8.5pt; font-weight: 700; }"
+            "QPushButton:hover { background-color: #15803d; }"
+        )
+        self.btn_fr_confirm.clicked.connect(self._confirm_active_fr_bar)
+        self.btn_fr_decline = QtWidgets.QPushButton("✕ Decline")
+        self.btn_fr_decline.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_fr_decline.setStyleSheet(
+            "QPushButton { background-color: #dc2626; color: #ffffff; border: none; border-radius: 6px; padding: 4px 12px; font-size: 8.5pt; font-weight: 700; }"
+            "QPushButton:hover { background-color: #b91c1c; }"
+        )
+        self.btn_fr_decline.clicked.connect(self._decline_active_fr_bar)
+        frb_lay.addWidget(self.lbl_fr_confirm, 1)
+        frb_lay.addWidget(self.btn_fr_confirm)
+        frb_lay.addWidget(self.btn_fr_decline)
+
         # Assemble right chat panel widget for host window (admin_app / agent_app)
         self.chat_panel_widget = QtWidgets.QWidget()
         self.chat_panel_widget.setStyleSheet("background-color: rgb(232, 232, 232);")
@@ -2100,6 +2431,7 @@ class ChatPanelController(QtCore.QObject):
         cp_lay.setContentsMargins(0, 0, 0, 0)
         cp_lay.setSpacing(2)
         cp_lay.addWidget(hdr_box)
+        cp_lay.addWidget(self.fr_confirm_bar)
         cp_lay.addWidget(self.chat_scroll, 1)
         cp_lay.addWidget(self.reply_banner)
         cp_lay.addWidget(self.attach_banner)
@@ -2110,8 +2442,11 @@ class ChatPanelController(QtCore.QObject):
 
     def _apply_chat_background(self):
         self._ui_prefs = load_ui_prefs()
+        bg_col = self._ui_prefs.get("chat_bg_color", "#f8fafc")
+        if getattr(self, "_night_mode", False) and bg_col.lower() in ("#f8fafc", "#ffffff", ""):
+            bg_col = "#0d1b2a"
         self.chat_scroll.set_theme(
-            self._ui_prefs.get("chat_bg_color", "#f8fafc"),
+            bg_col,
             self._ui_prefs.get("chat_wallpaper", ""),
         )
 
@@ -2197,6 +2532,7 @@ class ChatPanelController(QtCore.QObject):
     # --------------------------------------------------------------------------
     def _on_ws_connected(self):
         self.refresh_contacts()
+        self.refresh_friend_requests()
         if self.on_extra_ws_event:
             self.on_extra_ws_event({"event": "ws_connected"})
 
@@ -2284,10 +2620,19 @@ class ChatPanelController(QtCore.QObject):
                 dlg.on_remote_ended()
         elif ev in ("presence", "contacts_updated", "users_updated"):
             self.refresh_contacts()
+            self.refresh_friend_requests()
             if self.active_target and self.active_target.get("type") == "user" and ev == "presence":
                 if data.get("user_id") == self.active_target.get("id"):
                     self.active_target["online"] = bool(data.get("online"))
                     self._update_active_header()
+        elif ev == "friend_request_received":
+            self.refresh_friend_requests()
+            self._play_msg_sound(is_outgoing=False)
+            self._update_fr_confirm_bar()
+        elif ev == "error_alert":
+            QtWidgets.QMessageBox.warning(
+                self.win, "Restricted", str(data.get("detail") or "Action not permitted.")
+            )
 
         if self.on_extra_ws_event:
             self.on_extra_ws_event(data)
@@ -2304,14 +2649,71 @@ class ChatPanelController(QtCore.QObject):
         except Exception:
             return
 
+        aliases = load_ui_prefs().get("contact_aliases", {})
+        for c in self.contacts:
+            if c.get("type") == "user":
+                alias = aliases.get(str(c.get("id", "")).upper(), "").strip()
+                if alias:
+                    c["orig_name"] = c.get("name", c.get("id", ""))
+                    c["name"] = alias
+
+        self._render_contact_list()
+
+        if not self.active_target and self.contacts:
+            first = self.contacts[0]
+            if self.contact_list.count() > 0:
+                self.contact_list.setCurrentRow(0)
+            self._sync_contact_selection_styles(first["type"], first["id"])
+            self.open_chat_with(first)
+
+    def _on_search_text_changed(self, text: str):
+        q = (text or "").strip()
+        if len(q) < 2:
+            self._global_search_results = []
+            self._search_timer.stop()
+        else:
+            self._search_timer.start(260)
+        self._render_contact_list()
+
+    def _run_global_search(self):
+        q = self.search_input.text().strip() if hasattr(self, "search_input") else ""
+        if len(q) < 2:
+            self._global_search_results = []
+            self._render_contact_list()
+            return
+        try:
+            r = requests.get(
+                f"{self.server_url}/api/users/search",
+                params={"q": q, "user_id": self.user_id},
+                timeout=3,
+            )
+            if r.status_code == 200:
+                self._global_search_results = r.json().get("users", [])
+            else:
+                self._global_search_results = []
+        except Exception:
+            self._global_search_results = []
+        self._render_contact_list()
+
+    def _render_contact_list(self):
         selected_key = (
             (self.active_target["type"], self.active_target["id"])
             if self.active_target
             else None
         )
+        q = self.search_input.text().strip().lower() if hasattr(self, "search_input") else ""
+        existing_user_ids = {
+            str(c.get("id", "")).upper()
+            for c in self.contacts
+            if c.get("type") == "user"
+        }
 
         self.contact_list.clear()
         for c in self.contacts:
+            if q:
+                hay = f"{c.get('name', '')} {c.get('id', '')} {c.get('orig_name', '')}".lower()
+                if q not in hay:
+                    continue
             ctype = c["type"]
             cid = c["id"]
             is_selected = (selected_key == (ctype, cid))
@@ -2330,11 +2732,44 @@ class ChatPanelController(QtCore.QObject):
                 self.active_target = c
                 self._update_active_header()
 
-        if not self.active_target and self.contacts:
-            first = self.contacts[0]
-            self.contact_list.setCurrentRow(0)
-            self._sync_contact_selection_styles(first["type"], first["id"])
-            self.open_chat_with(first)
+        # Global search results (users not already in contact list)
+        if q and self._global_search_results:
+            extra = [
+                u for u in self._global_search_results
+                if str(u.get("user_id", "")).upper() not in existing_user_ids
+            ]
+            if extra:
+                hdr_item = QtWidgets.QListWidgetItem("  🌐 GLOBAL SEARCH (Click to Add)")
+                hdr_item.setFlags(QtCore.Qt.ItemFlag.NoItemFlags)
+                hdr_item.setForeground(QtGui.QBrush(QtGui.QColor("#7dd3fc")))
+                f = hdr_item.font()
+                f.setBold(True)
+                f.setPointSize(8)
+                hdr_item.setFont(f)
+                hdr_item.setSizeHint(QtCore.QSize(200, 24))
+                self.contact_list.addItem(hdr_item)
+
+                for u in extra:
+                    uid = u["user_id"]
+                    uname = u.get("username", uid)
+                    phone_txt = f" | {u['phone']}" if u.get("phone") else ""
+                    fake_c = {
+                        "type": "global_user",
+                        "id": uid,
+                        "name": uname,
+                        "avatar_url": u.get("avatar_url", ""),
+                        "online": bool(u.get("online", False)),
+                        "last_msg": f"+ Add Friend • ID: {uid}{phone_txt}",
+                        "last_time": "Search",
+                        "unread_count": 0,
+                    }
+                    av_local = self._download_to_cache(fake_c["avatar_url"]) if fake_c["avatar_url"] else ""
+                    it = QtWidgets.QListWidgetItem()
+                    it.setData(QtCore.Qt.ItemDataRole.UserRole, fake_c)
+                    it.setSizeHint(QtCore.QSize(210, 62))
+                    w = ContactItemWidget(fake_c, avatar_path=av_local, selected=False, my_user_id=self.user_id)
+                    self.contact_list.addItem(it)
+                    self.contact_list.setItemWidget(it, w)
 
     def _sync_contact_selection_styles(self, sel_type: str, sel_id: str):
         for i in range(self.contact_list.count()):
@@ -2342,12 +2777,24 @@ class ChatPanelController(QtCore.QObject):
             c = it.data(QtCore.Qt.ItemDataRole.UserRole)
             w = self.contact_list.itemWidget(it)
             if w is not None and isinstance(w, ContactItemWidget):
-                w.set_selected(bool(c and c["type"] == sel_type and c["id"] == sel_id))
+                w.set_selected(bool(c and c.get("type") == sel_type and c.get("id") == sel_id))
 
     def _on_contact_item_clicked(self, item: QtWidgets.QListWidgetItem):
         c = item.data(QtCore.Qt.ItemDataRole.UserRole)
-        if c:
-            self.open_chat_with(c)
+        if not c:
+            return
+        if c.get("type") == "global_user":
+            uid = c["id"]
+            uname = c.get("name", uid)
+            ans = QtWidgets.QMessageBox.question(
+                self.win,
+                "Add Friend",
+                f"Send a friend request to '{uname}' (ID: {uid})?",
+            )
+            if ans == QtWidgets.QMessageBox.StandardButton.Yes:
+                self._send_add_friend_request(uid)
+            return
+        self.open_chat_with(c)
 
     def _show_contact_context_menu(self, pos):
         item = self.contact_list.itemAt(pos)
@@ -2460,6 +2907,7 @@ class ChatPanelController(QtCore.QObject):
         self._sync_contact_selection_styles(target["type"], target["id"])
         self._clear_reply()
         self._update_active_header()
+        self._update_fr_confirm_bar()
         self.load_messages()
 
     def open_chat_by_id(self, target_type: str, target_id: str, name: str = ""):
@@ -2479,12 +2927,19 @@ class ChatPanelController(QtCore.QObject):
             self.hdr_avatar_lbl.setPixmap(
                 _make_status_avatar_pixmap("", "?", size=42, show_dot=False, ring_hex="#7dd3fc")
             )
+            if hasattr(self, "btn_chat_info"):
+                self.btn_chat_info.setVisible(False)
             return
         t = self.active_target
         is_grp = (t["type"] == "group")
         is_online = bool(t.get("online", False))
         av_url = t.get("avatar_url", "")
-        av_local = self._download_to_cache(av_url) if (av_url and not is_grp) else ""
+        av_local = self._download_to_cache(av_url) if av_url else ""
+
+        if hasattr(self, "btn_chat_info"):
+            self.btn_chat_info.setVisible(True)
+            self.btn_chat_info.setText("👥" if is_grp else "👤")
+            self.btn_chat_info.setToolTip("Group Info & Management" if is_grp else "Contact Profile")
 
         self.hdr_avatar_lbl.setPixmap(
             _make_status_avatar_pixmap(
@@ -2501,7 +2956,7 @@ class ChatPanelController(QtCore.QObject):
         if is_grp:
             self.ui.label_name.setText(t["name"])
             cnt = t.get("member_count", "")
-            self.hdr_status_lbl.setText(f"👥 {cnt} members" if cnt else "👥 Group Chat")
+            self.hdr_status_lbl.setText(f"👥 {cnt} members • Click 👥 to manage" if cnt else "👥 Group Chat")
             self.hdr_status_lbl.setStyleSheet(
                 "color: #0284c7; font-family: 'Segoe UI Emoji', 'Segoe UI', sans-serif; "
                 "font-size: 8.5pt; font-weight: 600; background: transparent;"
@@ -2809,14 +3264,16 @@ class ChatPanelController(QtCore.QObject):
 
         act_theme = menu.addAction("🎨 Chat Background / Wallpaper")
         act_ring = menu.addAction("🔔 Custom Ringtone & Profile")
+        act_night = menu.addAction("☀️ Switch to Light Mode" if self._night_mode else "🌙 Switch to Night Mode")
 
-        act_pin = act_mute = act_unread = act_search = act_export = act_clear = act_delete = None
+        act_info = act_pin = act_mute = act_unread = act_search = act_export = act_clear = act_delete = None
         t = self.active_target
         if t:
             menu.addSeparator()
             is_pinned = bool(t.get("pinned", False))
             is_muted = bool(t.get("muted", False))
             has_unread = int(t.get("unread_count", 0) or 0) > 0 or bool(t.get("manual_unread", False))
+            act_info = menu.addAction("👥 Group Info & Management" if t["type"] == "group" else "👤 Contact Profile")
             act_search = menu.addAction("🔍 Search in Chat")
             act_pin = menu.addAction("📌 Unpin Chat" if is_pinned else "📌 Pin Chat")
             act_mute = menu.addAction("🔊 Unmute Notifications" if is_muted else "🔇 Mute Notifications")
@@ -2832,6 +3289,10 @@ class ChatPanelController(QtCore.QObject):
             return
         if chosen in (act_theme, act_ring):
             self.edit_profile_dialog()
+        elif chosen == act_night:
+            self.toggle_night_mode()
+        elif t and chosen == act_info:
+            self.open_active_info_dialog()
         elif t and chosen == act_search:
             self.search_in_chat()
         elif t and chosen == act_pin:
@@ -3757,32 +4218,269 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
             )
 
     # --------------------------------------------------------------------------
-    # ADD FRIEND / CREATE GROUP / EDIT PROFILE
+    # TELEGRAM-STYLE LEFT MENU, FRIEND REQUESTS & NOTIFICATIONS
     # --------------------------------------------------------------------------
-    def add_friend_dialog(self):
-        fid, ok = QtWidgets.QInputDialog.getText(
-            self.win, "Add Friend by ID", "បញ្ចូល ID មិត្តភក្តិ / Agent (ឧ. 421421 ឬ ADMIN):"
-        )
-        if not ok or not fid.strip():
+    def show_left_drawer_menu(self):
+        menu = QtWidgets.QMenu(self.win)
+        menu.setStyleSheet("""
+            QMenu { background-color: #0f172a; color: #f8fafc; border: 1px solid #008dce; padding: 6px; font: 700 9.5pt "Segoe UI"; }
+            QMenu::item { padding: 7px 18px; border-radius: 5px; }
+            QMenu::item:selected { background-color: #008dce; color: #ffffff; }
+            QMenu::separator { height: 1px; background: #334155; margin: 5px 8px; }
+        """)
+        req_cnt = len(self._pending_requests)
+        act_grp = menu.addAction("👥 New Group")
+        act_fri = menu.addAction("👤 Add Friend (ID / Phone)")
+        act_notif = menu.addAction(f"🔔 Notifications ({req_cnt})" if req_cnt > 0 else "🔔 Notifications")
+        menu.addSeparator()
+        act_night = menu.addAction("🌙 Night Mode")
+        act_night.setCheckable(True)
+        act_night.setChecked(bool(self._night_mode))
+        act_prof = menu.addAction("⚙️ Settings & Profile")
+        menu.addSeparator()
+        act_web = menu.addAction("🌐 Open Web Chat in Browser")
+
+        pos = self.btn_left_menu.mapToGlobal(QtCore.QPoint(0, self.btn_left_menu.height() + 4))
+        chosen = menu.exec(pos)
+        if chosen is None:
             return
+        if chosen == act_grp:
+            self.create_group_dialog()
+        elif chosen == act_fri:
+            self.add_friend_dialog()
+        elif chosen == act_notif:
+            self.open_notifications_dialog()
+        elif chosen == act_night:
+            self.toggle_night_mode(act_night.isChecked())
+        elif chosen == act_prof:
+            self.edit_profile_dialog()
+        elif chosen == act_web:
+            webbrowser.open(self.server_url)
+
+    def refresh_friend_requests(self):
+        try:
+            r = requests.get(f"{self.server_url}/api/friends/requests/{self.user_id}", timeout=3)
+            if r.status_code == 200:
+                self._pending_requests = r.json().get("requests", [])
+        except Exception:
+            pass
+        self._update_notif_button()
+        self._update_fr_confirm_bar()
+
+    def _update_notif_button(self):
+        if not hasattr(self, "btn_quick_notif"):
+            return
+        cnt = len(self._pending_requests)
+        if cnt > 0:
+            self.btn_quick_notif.setText(f"🔔Notif ({cnt})")
+            self.btn_quick_notif.setStyleSheet(
+                "QPushButton { background-color: #ef4444; color: #ffffff; border: none; border-radius: 7px; "
+                "padding: 5px 4px; font-size: 8pt; font-weight: 800; }"
+                "QPushButton:hover { background-color: #dc2626; }"
+            )
+        else:
+            self.btn_quick_notif.setText("🔔Notification")
+            self.btn_quick_notif.setStyleSheet(
+                "QPushButton { background-color: #008dce; color: #ffffff; border: none; border-radius: 7px; "
+                "padding: 5px 4px; font-size: 8pt; font-weight: 800; }"
+                "QPushButton:hover { background-color: #0284c7; }"
+            )
+
+    def _update_fr_confirm_bar(self):
+        if not hasattr(self, "fr_confirm_bar"):
+            return
+        if not self.active_target or self.active_target.get("type") != "user":
+            self.fr_confirm_bar.setVisible(False)
+            return
+        tid = str(self.active_target.get("id", "")).upper()
+        match = next((req for req in self._pending_requests if str(req.get("user_id", "")).upper() == tid), None)
+        if match:
+            uname = match.get("username") or tid
+            self.lbl_fr_confirm.setText(f"👋 {uname} ({tid}) sent you a friend request")
+            self.fr_confirm_bar.setVisible(True)
+        else:
+            self.fr_confirm_bar.setVisible(False)
+
+    def _confirm_active_fr_bar(self):
+        if not self.active_target or self.active_target.get("type") != "user":
+            return
+        self._confirm_friend_request(self.active_target["id"])
+
+    def _decline_active_fr_bar(self):
+        if not self.active_target or self.active_target.get("type") != "user":
+            return
+        self._reject_friend_request(self.active_target["id"])
+
+    def _confirm_friend_request(self, friend_id: str) -> bool:
+        try:
+            r = requests.post(
+                f"{self.server_url}/api/friends/confirm",
+                json={"user_id": self.user_id, "friend_id": str(friend_id).strip().upper()},
+                timeout=4,
+            )
+            if r.status_code == 200:
+                self.refresh_friend_requests()
+                self.refresh_contacts()
+                self.open_chat_by_id("user", str(friend_id).strip().upper())
+                return True
+            QtWidgets.QMessageBox.warning(self.win, "Confirm Failed", str(r.json().get("detail", r.text)))
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self.win, "Error", str(e))
+        return False
+
+    def _reject_friend_request(self, friend_id: str) -> bool:
+        try:
+            r = requests.post(
+                f"{self.server_url}/api/friends/reject",
+                json={"user_id": self.user_id, "friend_id": str(friend_id).strip().upper()},
+                timeout=4,
+            )
+            if r.status_code == 200:
+                self.refresh_friend_requests()
+                self.refresh_contacts()
+                return True
+            QtWidgets.QMessageBox.warning(self.win, "Decline Failed", str(r.json().get("detail", r.text)))
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self.win, "Error", str(e))
+        return False
+
+    def open_notifications_dialog(self):
+        self.refresh_friend_requests()
+        dlg = QtWidgets.QDialog(self.win)
+        dlg.setWindowTitle("🔔 Notifications & Friend Requests")
+        dlg.resize(420, 440)
+        lay = QtWidgets.QVBoxLayout(dlg)
+        lay.setSpacing(8)
+
+        hdr = QtWidgets.QLabel(f"<b>Friend Requests ({len(self._pending_requests)})</b>")
+        lay.addWidget(hdr)
+
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        inner = QtWidgets.QWidget()
+        inner_lay = QtWidgets.QVBoxLayout(inner)
+        inner_lay.setContentsMargins(2, 2, 2, 2)
+        inner_lay.setSpacing(6)
+
+        def _populate():
+            while inner_lay.count():
+                it = inner_lay.takeAt(0)
+                if it.widget():
+                    it.widget().deleteLater()
+            hdr.setText(f"<b>Friend Requests ({len(self._pending_requests)})</b>")
+            if not self._pending_requests:
+                lbl_empty = QtWidgets.QLabel("No pending friend requests.")
+                lbl_empty.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+                lbl_empty.setStyleSheet("color: #64748b; padding: 30px;")
+                inner_lay.addWidget(lbl_empty)
+                inner_lay.addStretch(1)
+                return
+            for req in list(self._pending_requests):
+                uid = req["user_id"]
+                uname = req.get("username", uid)
+                av_local = self._download_to_cache(req.get("avatar_url", "")) if req.get("avatar_url") else ""
+
+                card = QtWidgets.QFrame()
+                card.setStyleSheet(
+                    "QFrame { background-color: rgba(0, 141, 206, 0.10); border: 1px solid rgba(0, 141, 206, 0.28); border-radius: 10px; }"
+                )
+                row = QtWidgets.QHBoxLayout(card)
+                row.setContentsMargins(10, 8, 10, 8)
+                row.setSpacing(10)
+
+                av_lbl = QtWidgets.QLabel()
+                av_lbl.setFixedSize(40, 40)
+                av_lbl.setStyleSheet("background: transparent; border: none;")
+                av_lbl.setPixmap(
+                    _make_status_avatar_pixmap(av_local, uname, size=40, show_dot=True, online=bool(req.get("online")))
+                )
+                row.addWidget(av_lbl)
+
+                info_col = QtWidgets.QVBoxLayout()
+                info_col.setSpacing(2)
+                lbl_n = QtWidgets.QLabel(f"<b>{html_lib.escape(uname)}</b>")
+                lbl_n.setStyleSheet("border: none;")
+                lbl_i = QtWidgets.QLabel(f"ID: {uid}  •  {req.get('created_at', '')}")
+                lbl_i.setStyleSheet("color: #64748b; font-size: 8pt; border: none;")
+                info_col.addWidget(lbl_n)
+                info_col.addWidget(lbl_i)
+                row.addLayout(info_col, 1)
+
+                btn_ok = QtWidgets.QPushButton("Confirm")
+                btn_ok.setStyleSheet("background-color: #16a34a; color: #fff; padding: 5px 10px; min-width: 64px;")
+                btn_no = QtWidgets.QPushButton("Decline")
+                btn_no.setStyleSheet("background-color: #dc2626; color: #fff; padding: 5px 10px; min-width: 64px;")
+
+                def _do_ok(_checked=False, target_uid=uid):
+                    if self._confirm_friend_request(target_uid):
+                        _populate()
+
+                def _do_no(_checked=False, target_uid=uid):
+                    if self._reject_friend_request(target_uid):
+                        _populate()
+
+                btn_ok.clicked.connect(_do_ok)
+                btn_no.clicked.connect(_do_no)
+                row.addWidget(btn_ok)
+                row.addWidget(btn_no)
+                inner_lay.addWidget(card)
+            inner_lay.addStretch(1)
+
+        _populate()
+        scroll.setWidget(inner)
+        lay.addWidget(scroll, 1)
+
+        btn_close = QtWidgets.QPushButton("Close")
+        btn_close.clicked.connect(dlg.accept)
+        lay.addWidget(btn_close, 0, QtCore.Qt.AlignmentFlag.AlignRight)
+        dlg.exec()
+
+    # --------------------------------------------------------------------------
+    # ADD FRIEND / CREATE GROUP / GROUP & FRIEND MANAGEMENT / EDIT PROFILE
+    # --------------------------------------------------------------------------
+    def _send_add_friend_request(self, fid_or_phone: str):
         try:
             r = requests.post(
                 f"{self.server_url}/api/friends/add",
-                json={"user_id": self.user_id, "friend_id": fid.strip().upper()},
+                json={"user_id": self.user_id, "friend_id": fid_or_phone.strip()},
                 timeout=4,
             )
             if r.status_code == 200:
                 info = r.json()
+                st = info.get("status", "pending")
+                fname = info.get("username") or info.get("friend_id")
+                fid = info.get("friend_id", "")
                 self.refresh_contacts()
-                self.open_chat_by_id("user", info["friend_id"], info.get("username", ""))
-                QtWidgets.QMessageBox.information(
-                    self.win, "Friend Added", f"✅ បានបន្ថែម {info.get('username')} ({info['friend_id']})!"
-                )
+                self.refresh_friend_requests()
+                if st == "pending":
+                    QtWidgets.QMessageBox.information(
+                        self.win,
+                        "Request Sent",
+                        f"✅ Friend request sent to {fname} ({fid})!\nWaiting for confirmation.",
+                    )
+                elif st == "accepted":
+                    self.open_chat_by_id("user", fid, fname)
+                    QtWidgets.QMessageBox.information(
+                        self.win, "Friend Confirmed", f"✅ You are now friends with {fname} ({fid})!"
+                    )
+                else:
+                    self.open_chat_by_id("user", fid, fname)
             else:
                 detail = r.json().get("detail", r.text)
                 QtWidgets.QMessageBox.warning(self.win, "Add Friend Failed", str(detail))
         except Exception as e:
             QtWidgets.QMessageBox.warning(self.win, "Error", str(e))
+
+    def add_friend_dialog(self):
+        fid, ok = QtWidgets.QInputDialog.getText(
+            self.win,
+            "Add Friend",
+            "Enter Friend User ID or Phone Number (e.g. 421421 or 012345678):",
+        )
+        if not ok or not fid.strip():
+            return
+        self._send_add_friend_request(fid.strip())
 
     def create_group_dialog(self):
         users = []
@@ -3797,16 +4495,52 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
             pass
 
         dlg = QtWidgets.QDialog(self.win)
-        dlg.setWindowTitle("Create Group Chat")
-        dlg.resize(340, 360)
+        dlg.setWindowTitle("New Group")
+        dlg.resize(390, 460)
         lay = QtWidgets.QVBoxLayout(dlg)
+        lay.setSpacing(8)
 
-        lay.addWidget(QtWidgets.QLabel("ឈ្មោះ Group (Group Name):"))
+        # Group Photo + Group Name row (matches web_chat 2-step style)
+        top_row = QtWidgets.QHBoxLayout()
+        top_row.setSpacing(10)
+        chosen_photo = {"path": ""}
+
+        btn_photo = QtWidgets.QPushButton("📷")
+        btn_photo.setFixedSize(56, 56)
+        btn_photo.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        btn_photo.setToolTip("Upload Group Photo (Optional)")
+        btn_photo.setStyleSheet(
+            "QPushButton { background-color: #008dce; color: #ffffff; border-radius: 28px; font-size: 20px; min-width: 0; padding: 0; }"
+            "QPushButton:hover { background-color: #0284c7; }"
+        )
+
+        def _pick_group_photo():
+            p, _ = QtWidgets.QFileDialog.getOpenFileName(
+                dlg, "Select Group Photo", "", "Images (*.png *.jpg *.jpeg *.webp)"
+            )
+            if p:
+                chosen_photo["path"] = p
+                pix = _make_circular_avatar_pixmap(p, "G", size=54)
+                btn_photo.setText("")
+                btn_photo.setIcon(QtGui.QIcon(pix))
+                btn_photo.setIconSize(QtCore.QSize(54, 54))
+
+        btn_photo.clicked.connect(_pick_group_photo)
+        top_row.addWidget(btn_photo)
+
+        name_col = QtWidgets.QVBoxLayout()
+        name_col.addWidget(QtWidgets.QLabel("<b>Group Name</b>"))
         in_name = QtWidgets.QLineEdit()
-        in_name.setPlaceholderText("ឧ. Team Sales / Office Group")
-        lay.addWidget(in_name)
+        in_name.setPlaceholderText("Enter group name...")
+        name_col.addWidget(in_name)
+        top_row.addLayout(name_col, 1)
+        lay.addLayout(top_row)
 
-        lay.addWidget(QtWidgets.QLabel("ជ្រើសរើសសមាជិក (Select Members):"))
+        lay.addWidget(QtWidgets.QLabel("<b>Add Members</b>"))
+        in_filter = QtWidgets.QLineEdit()
+        in_filter.setPlaceholderText("🔍 Search members by Name or ID...")
+        lay.addWidget(in_filter)
+
         lst = QtWidgets.QListWidget()
         for u in users:
             it = QtWidgets.QListWidgetItem(f"{u['username']} ({u['user_id']})")
@@ -3814,12 +4548,21 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
             it.setFlags(it.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
             it.setCheckState(QtCore.Qt.CheckState.Unchecked)
             lst.addItem(it)
-        lay.addWidget(lst)
+        lay.addWidget(lst, 1)
+
+        def _filter_list(txt):
+            q = (txt or "").strip().lower()
+            for i in range(lst.count()):
+                it = lst.item(i)
+                it.setHidden(bool(q and q not in it.text().lower()))
+
+        in_filter.textChanged.connect(_filter_list)
 
         btns = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Ok
             | QtWidgets.QDialogButtonBox.StandardButton.Cancel
         )
+        btns.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText("Create Group")
         btns.accepted.connect(dlg.accept)
         btns.rejected.connect(dlg.reject)
         lay.addWidget(btns)
@@ -3829,7 +4572,7 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
 
         gname = in_name.text().strip()
         if not gname:
-            QtWidgets.QMessageBox.warning(self.win, "Group", "សូមបញ្ចូលឈ្មោះ Group!")
+            QtWidgets.QMessageBox.warning(self.win, "New Group", "Please enter a group name.")
             return
         members = [self.user_id]
         for i in range(lst.count()):
@@ -3837,10 +4580,29 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
             if it.checkState() == QtCore.Qt.CheckState.Checked:
                 members.append(it.data(QtCore.Qt.ItemDataRole.UserRole))
 
+        avatar_url = ""
+        if chosen_photo["path"]:
+            try:
+                with open(chosen_photo["path"], "rb") as f:
+                    ur = requests.post(
+                        f"{self.server_url}/api/upload",
+                        files={"file": (os.path.basename(chosen_photo["path"]), f)},
+                        timeout=15,
+                    )
+                if ur.status_code == 200:
+                    avatar_url = ur.json().get("file_url", "")
+            except Exception:
+                pass
+
         try:
             r = requests.post(
                 f"{self.server_url}/api/groups/create",
-                json={"name": gname, "created_by": self.user_id, "members": members},
+                json={
+                    "name": gname,
+                    "created_by": self.user_id,
+                    "members": members,
+                    "avatar_url": avatar_url,
+                },
                 timeout=4,
             )
             if r.status_code == 200:
@@ -3852,18 +4614,748 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
         except Exception as e:
             QtWidgets.QMessageBox.warning(self.win, "Error", str(e))
 
+    # --------------------------------------------------------------------------
+    # GROUP INFO & MANAGEMENT / FRIEND PROFILE DIALOGS (WEB_CHAT PARITY)
+    # --------------------------------------------------------------------------
+    def open_active_info_dialog(self):
+        if not self.active_target:
+            return
+        if self.active_target.get("type") == "group":
+            self._open_group_info_dialog(self.active_target["id"])
+        else:
+            self._open_friend_profile_dialog(self.active_target)
+
+    def _open_friend_profile_dialog(self, target: dict):
+        uid = str(target.get("id", "")).upper()
+        uname = target.get("name") or uid
+        av_local = self._download_to_cache(target.get("avatar_url", "")) if target.get("avatar_url") else ""
+
+        phone_str = ""
+        try:
+            r = requests.get(f"{self.server_url}/api/users/search", params={"q": uid, "user_id": self.user_id}, timeout=3)
+            if r.status_code == 200:
+                for u in r.json().get("users", []):
+                    if str(u.get("user_id", "")).upper() == uid:
+                        phone_str = u.get("phone", "") or ""
+                        break
+        except Exception:
+            pass
+
+        dlg = QtWidgets.QDialog(self.win)
+        dlg.setWindowTitle(f"Contact Profile — {uname}")
+        dlg.resize(360, 410)
+        lay = QtWidgets.QVBoxLayout(dlg)
+        lay.setSpacing(10)
+
+        av_lbl = QtWidgets.QLabel()
+        av_lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        av_lbl.setPixmap(
+            _make_status_avatar_pixmap(av_local, uname, size=80, show_dot=True, online=bool(target.get("online")))
+        )
+        lay.addWidget(av_lbl)
+
+        lbl_title = QtWidgets.QLabel(f"<center><b style='font-size:13pt'>{html_lib.escape(uname)}</b></center>")
+        lay.addWidget(lbl_title)
+        lbl_sub = QtWidgets.QLabel(
+            f"<center>ID: <b>{html_lib.escape(uid)}</b>"
+            + (f" &nbsp;|&nbsp; 📱 {html_lib.escape(phone_str)}" if phone_str else "")
+            + f"<br>{'🟢 Online' if target.get('online') else '⚪ Offline'}</center>"
+        )
+        lbl_sub.setStyleSheet("color: #64748b;")
+        lay.addWidget(lbl_sub)
+
+        # Action row: Call | Video | Mute | Pin
+        act_row = QtWidgets.QHBoxLayout()
+        btn_call = QtWidgets.QPushButton("📞 Call")
+        btn_vid = QtWidgets.QPushButton("📹 Video")
+        is_muted = bool(target.get("muted", False))
+        btn_mute = QtWidgets.QPushButton("🔊 Unmute" if is_muted else "🔇 Mute")
+        is_pinned = bool(target.get("pinned", False))
+        btn_pin = QtWidgets.QPushButton("📌 Unpin" if is_pinned else "📌 Pin")
+        for b in (btn_call, btn_vid, btn_mute, btn_pin):
+            b.setStyleSheet("padding: 6px 8px; min-width: 60px;")
+        btn_call.clicked.connect(lambda: (dlg.accept(), self.start_call("voice")))
+        btn_vid.clicked.connect(lambda: (dlg.accept(), self.start_call("video")))
+        btn_mute.clicked.connect(lambda: (self._update_chat_pref("user", uid, muted=not is_muted), dlg.accept()))
+        btn_pin.clicked.connect(lambda: (self._update_chat_pref("user", uid, pinned=not is_pinned), dlg.accept()))
+        act_row.addWidget(btn_call)
+        act_row.addWidget(btn_vid)
+        act_row.addWidget(btn_mute)
+        act_row.addWidget(btn_pin)
+        lay.addLayout(act_row)
+
+        # Edit Local Contact Alias
+        btn_alias = QtWidgets.QPushButton("✏️ Edit Contact Name (Local Alias)")
+        def _edit_alias():
+            prefs = load_ui_prefs()
+            aliases = dict(prefs.get("contact_aliases", {}))
+            cur_alias = aliases.get(uid, target.get("name", ""))
+            new_a, ok = QtWidgets.QInputDialog.getText(
+                dlg, "Edit Contact Name", f"Local display name for {uid} (leave blank to reset):", text=cur_alias
+            )
+            if ok:
+                if new_a.strip():
+                    aliases[uid] = new_a.strip()
+                else:
+                    aliases.pop(uid, None)
+                save_ui_prefs(contact_aliases=aliases)
+                self.refresh_contacts()
+                dlg.accept()
+        btn_alias.clicked.connect(_edit_alias)
+        lay.addWidget(btn_alias)
+
+        btn_share = QtWidgets.QPushButton("📋 Copy Contact ID")
+        btn_share.clicked.connect(lambda: (QtWidgets.QApplication.clipboard().setText(uid), QtWidgets.QMessageBox.information(dlg, "Copied", f"Copied ID: {uid}")))
+        lay.addWidget(btn_share)
+
+        btn_clear = QtWidgets.QPushButton("🧹 Clear Chat History")
+        btn_clear.setStyleSheet("background-color: #475569; color: #fff;")
+        btn_clear.clicked.connect(lambda: (dlg.accept(), self._clear_all_chat_history()))
+        lay.addWidget(btn_clear)
+
+        btn_del = QtWidgets.QPushButton("🗑️ Delete Contact Chat")
+        btn_del.setStyleSheet("background-color: #dc2626; color: #fff;")
+        def _del_chat():
+            ans = QtWidgets.QMessageBox.question(dlg, "Delete Chat", f"Delete chat with '{uname}' from your list?")
+            if ans == QtWidgets.QMessageBox.StandardButton.Yes:
+                try:
+                    requests.post(
+                        f"{self.server_url}/api/chat/delete",
+                        json={"user_id": self.user_id, "target_type": "user", "target_id": uid},
+                        timeout=4,
+                    )
+                    self.active_target = None
+                    self.current_messages = []
+                    self._clear_chat_widgets()
+                    self._update_active_header()
+                    self.refresh_contacts()
+                    dlg.accept()
+                except Exception as e:
+                    QtWidgets.QMessageBox.warning(dlg, "Error", str(e))
+        btn_del.clicked.connect(_del_chat)
+        lay.addWidget(btn_del)
+
+        lay.addStretch(1)
+        btn_close = QtWidgets.QPushButton("Close")
+        btn_close.clicked.connect(dlg.accept)
+        lay.addWidget(btn_close, 0, QtCore.Qt.AlignmentFlag.AlignRight)
+        dlg.exec()
+
+    def _open_group_info_dialog(self, group_id: str):
+        gid = str(group_id).strip().upper()
+        dlg = QtWidgets.QDialog(self.win)
+        dlg.setWindowTitle("Group Info")
+        dlg.resize(430, 560)
+        lay = QtWidgets.QVBoxLayout(dlg)
+        lay.setSpacing(8)
+
+        # Header area (avatar + name + description + member count)
+        av_lbl = QtWidgets.QLabel()
+        av_lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(av_lbl)
+
+        lbl_gname = QtWidgets.QLabel()
+        lbl_gname.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(lbl_gname)
+
+        lbl_gdesc = QtWidgets.QLabel()
+        lbl_gdesc.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        lbl_gdesc.setWordWrap(True)
+        lbl_gdesc.setStyleSheet("color: #64748b; font-size: 9pt;")
+        lay.addWidget(lbl_gdesc)
+
+        # Action buttons row
+        act_row = QtWidgets.QHBoxLayout()
+        btn_mute = QtWidgets.QPushButton("🔇 Mute")
+        btn_manage = QtWidgets.QPushButton("⚙️ Manage")
+        btn_add_mem = QtWidgets.QPushButton("➕ Add Member")
+        btn_leave = QtWidgets.QPushButton("🚪 Leave")
+        btn_leave.setStyleSheet("background-color: #dc2626; color: #fff;")
+        act_row.addWidget(btn_mute)
+        act_row.addWidget(btn_manage)
+        act_row.addWidget(btn_add_mem)
+        act_row.addWidget(btn_leave)
+        lay.addLayout(act_row)
+
+        lbl_mhdr = QtWidgets.QLabel("<b>MEMBERS</b>")
+        lay.addWidget(lbl_mhdr)
+
+        lst_members = QtWidgets.QListWidget()
+        lst_members.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        lay.addWidget(lst_members, 1)
+
+        state = {"info": {}, "members": [], "is_admin": False, "is_owner": False}
+
+        def _reload():
+            try:
+                ri = requests.get(f"{self.server_url}/api/groups/{gid}/info", params={"user_id": self.user_id}, timeout=4)
+                rm = requests.get(f"{self.server_url}/api/groups/{gid}/members", timeout=4)
+                if ri.status_code != 200 or rm.status_code != 200:
+                    return
+                ginfo = ri.json().get("group", {})
+                mems = rm.json().get("members", [])
+            except Exception:
+                return
+
+            state["info"] = ginfo
+            state["members"] = mems
+            is_owner = bool(ginfo.get("my_is_owner")) or (self.user_id == "ADMIN")
+            is_admin = bool(ginfo.get("my_is_admin")) or is_owner
+            state["is_owner"] = is_owner
+            state["is_admin"] = is_admin
+
+            perms = {}
+            if ginfo.get("permissions_json"):
+                try:
+                    perms = json.loads(ginfo["permissions_json"])
+                except Exception:
+                    perms = {}
+
+            dlg.setWindowTitle(f"Group Info — {ginfo.get('name', gid)}")
+            av_local = self._download_to_cache(ginfo.get("avatar_url", "")) if ginfo.get("avatar_url") else ""
+            av_lbl.setPixmap(
+                _make_status_avatar_pixmap(av_local, ginfo.get("name", gid), size=74, is_group=True, show_dot=False)
+            )
+            lbl_gname.setText(f"<b style='font-size:13pt'>{html_lib.escape(ginfo.get('name', gid))}</b>")
+            desc_parts = [f"{len(mems)} members", ginfo.get("group_type", "Private")]
+            if ginfo.get("description"):
+                desc_parts.append(ginfo["description"])
+            lbl_gdesc.setText(" • ".join(desc_parts))
+            lbl_mhdr.setText(f"<b>MEMBERS ({len(mems)})</b>  <span style='color:#64748b;font-size:8pt;'>(Right-click member for options)</span>")
+
+            is_muted = self._is_chat_muted("group", gid)
+            btn_mute.setText("🔊 Unmute" if is_muted else "🔇 Mute")
+            btn_manage.setVisible(is_admin)
+            btn_add_mem.setVisible(is_admin or (perms.get("add_members") is not False))
+            btn_leave.setVisible(not bool(ginfo.get("created_by") == self.user_id))
+
+            lst_members.clear()
+            for m in mems:
+                muid = m["user_id"]
+                muname = m.get("username", muid)
+                dot = "🟢" if m.get("is_online") else "⚪"
+                tags = []
+                if m.get("is_owner"):
+                    tags.append("[owner]")
+                elif m.get("is_admin"):
+                    tags.append("[admin]")
+                if m.get("is_restricted"):
+                    tags.append("[restricted]")
+                tag_str = ("  " + " ".join(tags)) if tags else ""
+                it = QtWidgets.QListWidgetItem(f"{dot}  {muname} ({muid}){tag_str}")
+                it.setData(QtCore.Qt.ItemDataRole.UserRole, m)
+                lst_members.addItem(it)
+
+        def _toggle_mute():
+            cur = self._is_chat_muted("group", gid)
+            self._update_chat_pref("group", gid, muted=not cur)
+            _reload()
+
+        def _do_manage():
+            deleted = self._open_edit_group_dialog(gid, state["info"], state["members"])
+            if deleted:
+                dlg.accept()
+            else:
+                self.refresh_contacts()
+                _reload()
+
+        def _do_add_members():
+            self._open_add_group_members_dialog(gid, state["members"], is_admin=state["is_admin"])
+            self.refresh_contacts()
+            _reload()
+
+        def _do_leave():
+            ans = QtWidgets.QMessageBox.question(
+                dlg, "Leave Group", f"Are you sure you want to leave '{state['info'].get('name', gid)}'?"
+            )
+            if ans != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+            try:
+                r = requests.post(
+                    f"{self.server_url}/api/groups/leave",
+                    json={"group_id": gid, "user_id": self.user_id},
+                    timeout=4,
+                )
+                if r.status_code == 200:
+                    self.active_target = None
+                    self.current_messages = []
+                    self._clear_chat_widgets()
+                    self._update_active_header()
+                    self.refresh_contacts()
+                    dlg.accept()
+                else:
+                    QtWidgets.QMessageBox.warning(dlg, "Leave Failed", str(r.json().get("detail", r.text)))
+            except Exception as e:
+                QtWidgets.QMessageBox.warning(dlg, "Error", str(e))
+
+        def _member_context_menu(pos):
+            it = lst_members.itemAt(pos)
+            if not it:
+                return
+            m = it.data(QtCore.Qt.ItemDataRole.UserRole)
+            if not m:
+                return
+            tuid = m["user_id"]
+            tname = m.get("username", tuid)
+            menu = QtWidgets.QMenu(dlg)
+            menu.setStyleSheet("""
+                QMenu { background-color: #0f172a; color: #f8fafc; border: 1px solid #008dce; padding: 5px; font: 700 9pt "Segoe UI"; }
+                QMenu::item { padding: 6px 16px; border-radius: 4px; }
+                QMenu::item:selected { background-color: #008dce; color: #ffffff; }
+            """)
+            act_view = menu.addAction(f"👤 Chat / View Profile ({tname})")
+            act_adm = act_res = act_rem = None
+            if state["is_admin"] and (not m.get("is_owner")) and (tuid != self.user_id):
+                menu.addSeparator()
+                act_adm = menu.addAction("🛡️ Dismiss Admin" if m.get("is_admin") else "🛡️ Promote to Admin")
+                act_res = menu.addAction("✅ Unrestrict User" if m.get("is_restricted") else "🚫 Restrict User")
+                act_rem = menu.addAction("🗑️ Remove from Group")
+
+            chosen = menu.exec(lst_members.viewport().mapToGlobal(pos))
+            if chosen is None:
+                return
+            if chosen == act_view:
+                dlg.accept()
+                if tuid != self.user_id:
+                    self.open_chat_by_id("user", tuid, tname)
+            elif act_adm is not None and chosen == act_adm:
+                try:
+                    r = requests.post(
+                        f"{self.server_url}/api/groups/set_admin",
+                        json={"group_id": gid, "target_user_id": tuid, "is_admin": not bool(m.get("is_admin")), "user_id": self.user_id},
+                        timeout=4,
+                    )
+                    if r.status_code != 200:
+                        QtWidgets.QMessageBox.warning(dlg, "Error", str(r.json().get("detail", r.text)))
+                    _reload()
+                except Exception as e:
+                    QtWidgets.QMessageBox.warning(dlg, "Error", str(e))
+            elif act_res is not None and chosen == act_res:
+                try:
+                    r = requests.post(
+                        f"{self.server_url}/api/groups/restrict_member",
+                        json={"group_id": gid, "target_user_id": tuid, "restricted": not bool(m.get("is_restricted")), "user_id": self.user_id},
+                        timeout=4,
+                    )
+                    if r.status_code != 200:
+                        QtWidgets.QMessageBox.warning(dlg, "Error", str(r.json().get("detail", r.text)))
+                    _reload()
+                except Exception as e:
+                    QtWidgets.QMessageBox.warning(dlg, "Error", str(e))
+            elif act_rem is not None and chosen == act_rem:
+                ans = QtWidgets.QMessageBox.question(dlg, "Remove Member", f"Remove '{tname}' ({tuid}) from this group?")
+                if ans == QtWidgets.QMessageBox.StandardButton.Yes:
+                    try:
+                        r = requests.post(
+                            f"{self.server_url}/api/groups/remove_member",
+                            json={"group_id": gid, "target_user_id": tuid, "user_id": self.user_id},
+                            timeout=4,
+                        )
+                        if r.status_code != 200:
+                            QtWidgets.QMessageBox.warning(dlg, "Error", str(r.json().get("detail", r.text)))
+                        self.refresh_contacts()
+                        _reload()
+                    except Exception as e:
+                        QtWidgets.QMessageBox.warning(dlg, "Error", str(e))
+
+        btn_mute.clicked.connect(_toggle_mute)
+        btn_manage.clicked.connect(_do_manage)
+        btn_add_mem.clicked.connect(_do_add_members)
+        btn_leave.clicked.connect(_do_leave)
+        lst_members.customContextMenuRequested.connect(_member_context_menu)
+
+        _reload()
+
+        btn_close = QtWidgets.QPushButton("Close")
+        btn_close.clicked.connect(dlg.accept)
+        lay.addWidget(btn_close, 0, QtCore.Qt.AlignmentFlag.AlignRight)
+        dlg.exec()
+
+    def _open_add_group_members_dialog(self, group_id: str, current_members: list, is_admin: bool = True):
+        gid = str(group_id).strip().upper()
+        cur_ids = {str(m.get("user_id", "")).upper() for m in (current_members or [])}
+        all_users = []
+        try:
+            r = requests.get(f"{self.server_url}/api/admin/users", timeout=4)
+            if r.status_code == 200:
+                all_users = [u for u in r.json().get("users", []) if u.get("status") == "active"]
+        except Exception:
+            pass
+
+        dlg = QtWidgets.QDialog(self.win)
+        dlg.setWindowTitle("Manage Group Members" if is_admin else "Add Group Members")
+        dlg.resize(380, 440)
+        lay = QtWidgets.QVBoxLayout(dlg)
+
+        in_q = QtWidgets.QLineEdit()
+        in_q.setPlaceholderText("🔍 Search users by Name or ID...")
+        lay.addWidget(in_q)
+
+        lst = QtWidgets.QListWidget()
+        for u in all_users:
+            uid = str(u["user_id"]).upper()
+            in_grp = uid in cur_ids
+            it = QtWidgets.QListWidgetItem(f"{u['username']} ({uid})" + ("  ✓ In group" if in_grp else ""))
+            it.setData(QtCore.Qt.ItemDataRole.UserRole, uid)
+            it.setFlags(it.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(QtCore.Qt.CheckState.Checked if in_grp else QtCore.Qt.CheckState.Unchecked)
+            if in_grp and not is_admin:
+                # Non-admin members can only add new members, not uncheck existing members
+                it.setFlags(it.flags() & ~QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+            lst.addItem(it)
+        lay.addWidget(lst, 1)
+
+        def _flt(txt):
+            q = (txt or "").strip().lower()
+            for i in range(lst.count()):
+                it = lst.item(i)
+                it.setHidden(bool(q and q not in it.text().lower()))
+        in_q.textChanged.connect(_flt)
+
+        btns = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel
+        )
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        lay.addWidget(btns)
+
+        if dlg.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return
+
+        selected = []
+        for i in range(lst.count()):
+            it = lst.item(i)
+            if it.checkState() == QtCore.Qt.CheckState.Checked:
+                selected.append(it.data(QtCore.Qt.ItemDataRole.UserRole))
+
+        try:
+            r = requests.post(
+                f"{self.server_url}/api/groups/add_member",
+                json={"group_id": gid, "members": selected, "sync": bool(is_admin), "user_id": self.user_id},
+                timeout=4,
+            )
+            if r.status_code != 200:
+                QtWidgets.QMessageBox.warning(self.win, "Error", str(r.json().get("detail", r.text)))
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self.win, "Error", str(e))
+
+    def _open_edit_group_dialog(self, group_id: str, ginfo: dict, members: list) -> bool:
+        """Full Telegram-style Manage Group dialog (General, Permissions, Invite Links, Administrators, Delete)."""
+        gid = str(group_id).strip().upper()
+        deleted_flag = {"deleted": False}
+
+        dlg = QtWidgets.QDialog(self.win)
+        dlg.setWindowTitle(f"Manage Group — {ginfo.get('name', gid)}")
+        dlg.resize(480, 560)
+        lay = QtWidgets.QVBoxLayout(dlg)
+
+        tabs = QtWidgets.QTabWidget()
+        lay.addWidget(tabs, 1)
+
+        # ---- TAB 1: GENERAL ----
+        tab_gen = QtWidgets.QWidget()
+        glay = QtWidgets.QVBoxLayout(tab_gen)
+        glay.setSpacing(8)
+
+        chosen_photo = {"path": "", "url": ginfo.get("avatar_url", "")}
+        p_row = QtWidgets.QHBoxLayout()
+        btn_gphoto = QtWidgets.QPushButton("📷 Change Group Photo")
+        def _pick_gp():
+            p, _ = QtWidgets.QFileDialog.getOpenFileName(
+                dlg, "Select Group Photo", "", "Images (*.png *.jpg *.jpeg *.webp)"
+            )
+            if p:
+                chosen_photo["path"] = p
+                btn_gphoto.setText(f"✅ {os.path.basename(p)}")
+        btn_gphoto.clicked.connect(_pick_gp)
+        p_row.addWidget(btn_gphoto)
+        glay.addLayout(p_row)
+
+        form = QtWidgets.QFormLayout()
+        in_gname = QtWidgets.QLineEdit(ginfo.get("name", ""))
+        in_gdesc = QtWidgets.QLineEdit(ginfo.get("description", ""))
+        in_gdesc.setPlaceholderText("Optional group description...")
+        cmb_type = QtWidgets.QComboBox()
+        cmb_type.addItems(["Private", "Public"])
+        cmb_type.setCurrentText(ginfo.get("group_type", "Private"))
+
+        cmb_hist = QtWidgets.QComboBox()
+        cmb_hist.addItems(["Hidden", "Visible"])
+        cmb_hist.setCurrentIndex(1 if ginfo.get("history_visible") else 0)
+
+        cmb_react = QtWidgets.QComboBox()
+        cmb_react.addItems(["All", "Off"])
+        cmb_react.setCurrentText(ginfo.get("reactions", "All"))
+
+        in_welcome = QtWidgets.QLineEdit(ginfo.get("welcome_msg", ""))
+        in_welcome.setPlaceholderText("Optional welcome message for new members...")
+
+        form.addRow("Group Name:", in_gname)
+        form.addRow("Description:", in_gdesc)
+        form.addRow("Group Type:", cmb_type)
+        form.addRow("Chat History:", cmb_hist)
+        form.addRow("Reactions:", cmb_react)
+        form.addRow("Welcome Msg:", in_welcome)
+        glay.addLayout(form)
+        glay.addStretch(1)
+
+        if bool(ginfo.get("my_is_owner")) or self.user_id == "ADMIN":
+            btn_del_grp = QtWidgets.QPushButton("🗑️ Delete Group Permanently")
+            btn_del_grp.setStyleSheet("background-color: #dc2626; color: #fff; padding: 8px;")
+            def _do_del_grp():
+                ans = QtWidgets.QMessageBox.question(
+                    dlg,
+                    "Delete Group",
+                    f"Permanently delete group '{ginfo.get('name', gid)}' and ALL its messages?",
+                )
+                if ans != QtWidgets.QMessageBox.StandardButton.Yes:
+                    return
+                try:
+                    r = requests.post(
+                        f"{self.server_url}/api/groups/delete",
+                        json={"group_id": gid, "user_id": self.user_id},
+                        timeout=5,
+                    )
+                    if r.status_code == 200:
+                        deleted_flag["deleted"] = True
+                        self.active_target = None
+                        self.current_messages = []
+                        self._clear_chat_widgets()
+                        self._update_active_header()
+                        self.refresh_contacts()
+                        dlg.accept()
+                    else:
+                        QtWidgets.QMessageBox.warning(dlg, "Delete Failed", str(r.json().get("detail", r.text)))
+                except Exception as e:
+                    QtWidgets.QMessageBox.warning(dlg, "Error", str(e))
+            btn_del_grp.clicked.connect(_do_del_grp)
+            glay.addWidget(btn_del_grp)
+
+        tabs.addTab(tab_gen, "General")
+
+        # ---- TAB 2: PERMISSIONS (15 toggles + Slow Mode) ----
+        tab_perm = QtWidgets.QWidget()
+        play = QtWidgets.QVBoxLayout(tab_perm)
+        cur_perms = {}
+        if ginfo.get("permissions_json"):
+            try:
+                cur_perms = json.loads(ginfo["permissions_json"])
+            except Exception:
+                cur_perms = {}
+
+        perm_specs = [
+            ("send_text", "Send text messages"),
+            ("send_photos", "Send photos"),
+            ("send_videos", "Send videos"),
+            ("send_stickers", "Send stickers & GIFs"),
+            ("send_music", "Send music"),
+            ("send_files", "Send files"),
+            ("send_voice", "Send voice messages"),
+            ("send_video_msg", "Send video messages"),
+            ("embed_links", "Embed links"),
+            ("send_polls", "Send polls"),
+            ("add_members", "Add members"),
+            ("pin_messages", "Pin messages"),
+            ("manage_topics", "Manage topics"),
+            ("change_info", "Change group info"),
+            ("create_polls", "Create polls"),
+        ]
+        perm_scroll = QtWidgets.QScrollArea()
+        perm_scroll.setWidgetResizable(True)
+        perm_w = QtWidgets.QWidget()
+        perm_vl = QtWidgets.QVBoxLayout(perm_w)
+        perm_cbs = {}
+        for key, label in perm_specs:
+            cb = QtWidgets.QCheckBox(label)
+            cb.setChecked(cur_perms.get(key, True) is not False)
+            perm_cbs[key] = cb
+            perm_vl.addWidget(cb)
+        perm_vl.addStretch(1)
+        perm_scroll.setWidget(perm_w)
+        play.addWidget(perm_scroll, 1)
+
+        sm_row = QtWidgets.QHBoxLayout()
+        sm_row.addWidget(QtWidgets.QLabel("<b>Slow Mode:</b>"))
+        cmb_slow = QtWidgets.QComboBox()
+        slow_opts = [("Off", 0), ("10s", 10), ("30s", 30), ("1m", 60), ("5m", 300), ("15m", 900), ("1h", 3600)]
+        cur_sm = int(cur_perms.get("slow_mode", 0) or 0)
+        for lbl_s, sec_v in slow_opts:
+            cmb_slow.addItem(lbl_s, sec_v)
+        for idx_s, (_, sec_v) in enumerate(slow_opts):
+            if sec_v == cur_sm:
+                cmb_slow.setCurrentIndex(idx_s)
+                break
+        sm_row.addWidget(cmb_slow, 1)
+        play.addLayout(sm_row)
+        tabs.addTab(tab_perm, "Permissions")
+
+        # ---- TAB 3: INVITE LINKS ----
+        tab_inv = QtWidgets.QWidget()
+        ilay = QtWidgets.QVBoxLayout(tab_inv)
+        lst_inv = QtWidgets.QListWidget()
+        ilay.addWidget(QtWidgets.QLabel("Active Invite Links (Double-click to Copy):"))
+        ilay.addWidget(lst_inv, 1)
+
+        def _load_invites():
+            lst_inv.clear()
+            try:
+                r = requests.get(f"{self.server_url}/api/groups/{gid}/invites", timeout=4)
+                if r.status_code == 200:
+                    for lk in r.json().get("links", []):
+                        code = lk["code"]
+                        full_u = f"{self.server_url}/?join={code}"
+                        tag = "⭐ Primary" if lk.get("is_primary") else "🔗 Extra"
+                        it = QtWidgets.QListWidgetItem(f"{tag}:  {full_u}")
+                        it.setData(QtCore.Qt.ItemDataRole.UserRole, full_u)
+                        lst_inv.addItem(it)
+            except Exception:
+                pass
+
+        def _copy_sel_inv():
+            it = lst_inv.currentItem() or (lst_inv.item(0) if lst_inv.count() > 0 else None)
+            if it:
+                u = it.data(QtCore.Qt.ItemDataRole.UserRole)
+                QtWidgets.QApplication.clipboard().setText(u)
+                QtWidgets.QMessageBox.information(dlg, "Copied", f"Invite link copied:\n{u}")
+
+        lst_inv.itemDoubleClicked.connect(lambda _it: _copy_sel_inv())
+
+        inv_btns = QtWidgets.QHBoxLayout()
+        btn_cp_inv = QtWidgets.QPushButton("📋 Copy Link")
+        btn_new_inv = QtWidgets.QPushButton("➕ New Link")
+        btn_rev_inv = QtWidgets.QPushButton("🔄 Reset Primary")
+        btn_cp_inv.clicked.connect(_copy_sel_inv)
+        btn_new_inv.clicked.connect(lambda: (
+            requests.post(f"{self.server_url}/api/groups/{gid}/invites", json={"user_id": self.user_id, "revoke_primary": False}, timeout=4),
+            _load_invites(),
+        ))
+        btn_rev_inv.clicked.connect(lambda: (
+            requests.post(f"{self.server_url}/api/groups/{gid}/invites", json={"user_id": self.user_id, "revoke_primary": True}, timeout=4),
+            _load_invites(),
+        ))
+        inv_btns.addWidget(btn_cp_inv)
+        inv_btns.addWidget(btn_new_inv)
+        inv_btns.addWidget(btn_rev_inv)
+        ilay.addLayout(inv_btns)
+        _load_invites()
+        tabs.addTab(tab_inv, "Invite Links")
+
+        # ---- TAB 4: ADMINISTRATORS ----
+        tab_adm = QtWidgets.QWidget()
+        alay = QtWidgets.QVBoxLayout(tab_adm)
+        alay.addWidget(QtWidgets.QLabel("Group Administrators (Select & toggle role):"))
+        lst_adm = QtWidgets.QListWidget()
+        alay.addWidget(lst_adm, 1)
+
+        def _load_admins():
+            lst_adm.clear()
+            try:
+                r = requests.get(f"{self.server_url}/api/groups/{gid}/members", timeout=4)
+                if r.status_code == 200:
+                    for m in r.json().get("members", []):
+                        role_lbl = "👑 Owner" if m.get("is_owner") else ("🛡️ Admin" if m.get("is_admin") else "👤 Member")
+                        it = QtWidgets.QListWidgetItem(f"{role_lbl}  —  {m['username']} ({m['user_id']})")
+                        it.setData(QtCore.Qt.ItemDataRole.UserRole, m)
+                        lst_adm.addItem(it)
+            except Exception:
+                pass
+
+        btn_toggle_adm = QtWidgets.QPushButton("🛡️ Promote / Dismiss Selected Admin")
+        def _do_toggle_adm():
+            it = lst_adm.currentItem()
+            if not it:
+                return
+            m = it.data(QtCore.Qt.ItemDataRole.UserRole)
+            if not m or m.get("is_owner"):
+                QtWidgets.QMessageBox.information(dlg, "Owner", "Cannot change the Group Owner's role.")
+                return
+            try:
+                r = requests.post(
+                    f"{self.server_url}/api/groups/set_admin",
+                    json={"group_id": gid, "target_user_id": m["user_id"], "is_admin": not bool(m.get("is_admin")), "user_id": self.user_id},
+                    timeout=4,
+                )
+                if r.status_code != 200:
+                    QtWidgets.QMessageBox.warning(dlg, "Error", str(r.json().get("detail", r.text)))
+                _load_admins()
+            except Exception as e:
+                QtWidgets.QMessageBox.warning(dlg, "Error", str(e))
+        btn_toggle_adm.clicked.connect(_do_toggle_adm)
+        alay.addWidget(btn_toggle_adm)
+        _load_admins()
+        tabs.addTab(tab_adm, "Admins")
+
+        # Bottom Save / Cancel buttons
+        btns = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel
+        )
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        lay.addWidget(btns)
+
+        if dlg.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return deleted_flag["deleted"]
+        if deleted_flag["deleted"]:
+            return True
+
+        # Upload new group photo if selected
+        new_av_url = None
+        if chosen_photo["path"]:
+            try:
+                with open(chosen_photo["path"], "rb") as f:
+                    ur = requests.post(
+                        f"{self.server_url}/api/upload",
+                        files={"file": (os.path.basename(chosen_photo["path"]), f)},
+                        timeout=15,
+                    )
+                if ur.status_code == 200:
+                    new_av_url = ur.json().get("file_url", "")
+            except Exception:
+                pass
+
+        new_perms = {k: cb.isChecked() for k, cb in perm_cbs.items()}
+        new_perms["slow_mode"] = int(cmb_slow.currentData() or 0)
+
+        payload = {
+            "group_id": gid,
+            "user_id": self.user_id,
+            "name": in_gname.text().strip() or ginfo.get("name", gid),
+            "description": in_gdesc.text().strip(),
+            "group_type": cmb_type.currentText(),
+            "history_visible": (cmb_hist.currentIndex() == 1),
+            "reactions": cmb_react.currentText(),
+            "welcome_msg": in_welcome.text().strip(),
+            "permissions_json": json.dumps(new_perms),
+        }
+        if new_av_url is not None:
+            payload["avatar_url"] = new_av_url
+
+        try:
+            r = requests.post(f"{self.server_url}/api/groups/update", json=payload, timeout=5)
+            if r.status_code != 200:
+                QtWidgets.QMessageBox.warning(self.win, "Save Failed", str(r.json().get("detail", r.text)))
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self.win, "Error", str(e))
+        return False
+
     def edit_profile_dialog(self):
         prefs = load_ui_prefs()
         dlg = QtWidgets.QDialog(self.win)
-        dlg.setWindowTitle("Profile, Theme, Ringtone & Security")
-        dlg.resize(410, 480)
+        dlg.setWindowTitle("Settings, Profile, Theme, Ringtone & Security")
+        dlg.resize(430, 550)
         lay = QtWidgets.QVBoxLayout(dlg)
         lay.setSpacing(8)
 
         lay.addWidget(QtWidgets.QLabel(f"<b>Your ID:</b> {self.user_id}"))
+
+        pf_form = QtWidgets.QFormLayout()
         in_name = QtWidgets.QLineEdit(self.username)
         in_name.setPlaceholderText("Username")
-        lay.addWidget(in_name)
+        in_phone = QtWidgets.QLineEdit(getattr(self, "phone", ""))
+        in_phone.setPlaceholderText("Phone Number (e.g. 012345678)")
+        pf_form.addRow("Name:", in_name)
+        pf_form.addRow("Phone:", in_phone)
+        lay.addLayout(pf_form)
 
         btn_avatar = QtWidgets.QPushButton("📷 Choose New Avatar Photo")
         chosen_avatar = {"path": ""}
@@ -3879,8 +5371,8 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
         btn_avatar.clicked.connect(_pick)
         lay.addWidget(btn_avatar)
 
-        # Chat Background Color & Wallpaper section
-        theme_box = QtWidgets.QGroupBox("🎨 Chat Background Color & Wallpaper")
+        # Chat Background Color, Wallpaper & Night Mode section
+        theme_box = QtWidgets.QGroupBox("🎨 Appearance & Chat Background")
         theme_lay = QtWidgets.QVBoxLayout(theme_box)
         state_theme = {
             "color": prefs.get("chat_bg_color", "#f8fafc"),
@@ -3888,6 +5380,10 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
             "ringtone": prefs.get("ringtone_path", ""),
             "msg_sound": prefs.get("msg_sound_path", ""),
         }
+
+        cb_night = QtWidgets.QCheckBox("🌙 Enable Night Mode")
+        cb_night.setChecked(bool(self._night_mode))
+        theme_lay.addWidget(cb_night)
 
         t_row1 = QtWidgets.QHBoxLayout()
         btn_color = QtWidgets.QPushButton(f"🎨 Pick Color ({state_theme['color']})")
@@ -3936,9 +5432,8 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
         ring_vlay = QtWidgets.QVBoxLayout(ring_box)
         ring_vlay.setSpacing(6)
 
-        # Row 1: Message Sound (<= 0:00:02)
-        lbl_ms = QtWidgets.QLabel("💬 Message Sound (≤ 0:00:02 — សំឡេងផ្ញើ/ទទួលសារ):")
-        lbl_ms.setStyleSheet("color: #00557f; font-size: 8.5pt; font-weight: bold;")
+        lbl_ms = QtWidgets.QLabel("💬 Message Sound (≤ 0:00:02):")
+        lbl_ms.setStyleSheet("font-size: 8.5pt; font-weight: bold;")
         ring_vlay.addWidget(lbl_ms)
         ms_row = QtWidgets.QHBoxLayout()
         cmb_msg = QtWidgets.QComboBox()
@@ -3963,9 +5458,8 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
         btn_up_ms.setToolTip("Upload Custom Message Sound")
         btn_up_ms.setStyleSheet("background-color: #0284c7; color: #fff;")
 
-        # Row 2: Call & Video Call Ringtone (>= 0:00:02)
-        lbl_cr = QtWidgets.QLabel("📞 Call & Video Call Ringtone (≥ 0:00:02 — សំឡេងរោទិ៍ Call):")
-        lbl_cr.setStyleSheet("color: #00557f; font-size: 8.5pt; font-weight: bold;")
+        lbl_cr = QtWidgets.QLabel("📞 Call & Video Call Ringtone (≥ 0:00:02):")
+        lbl_cr.setStyleSheet("font-size: 8.5pt; font-weight: bold;")
         cr_row = QtWidgets.QHBoxLayout()
         cmb_call = QtWidgets.QComboBox()
         cmb_call.addItem("🔔 Default (iPhone Reflection — 0:00:29)", "")
@@ -4103,16 +5597,18 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
         if res != QtWidgets.QDialog.DialogCode.Accepted:
             return
 
-        # Persist Chat Theme (Background Color / Wallpaper), Message Sound & Call Ringtone
+        # Persist Chat Theme (Background Color / Wallpaper), Night Mode, Message Sound & Call Ringtone
         save_ui_prefs(
             chat_bg_color=state_theme["color"],
             chat_wallpaper=state_theme["wallpaper"],
             ringtone_path=state_theme["ringtone"],
             msg_sound_path=state_theme["msg_sound"],
+            night_mode=cb_night.isChecked(),
         )
-        self._apply_chat_background()
+        self.toggle_night_mode(cb_night.isChecked())
 
         new_name = in_name.text().strip() or self.username
+        new_phone = in_phone.text().strip()
         new_avatar_url = None
         if chosen_avatar["path"]:
             try:
@@ -4128,12 +5624,13 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
                 pass
 
         try:
-            payload = {"user_id": self.user_id, "username": new_name}
+            payload = {"user_id": self.user_id, "username": new_name, "phone": new_phone}
             if new_avatar_url is not None:
                 payload["avatar_url"] = new_avatar_url
             r = requests.post(f"{self.server_url}/api/profile/update", json=payload, timeout=4)
             if r.status_code == 200:
                 self.username = new_name
+                self.phone = new_phone
                 if new_avatar_url:
                     self.avatar_url = new_avatar_url
                 self._update_profile_header()
@@ -4151,7 +5648,7 @@ body{{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;c
                 )
                 if pr.status_code == 200:
                     QtWidgets.QMessageBox.information(
-                        self.win, "Security Updated", "✅ បានប្តូរ Password / Recovery PIN ជោគជ័យ!"
+                        self.win, "Security Updated", "✅ Password / Recovery PIN updated successfully!"
                     )
                 else:
                     QtWidgets.QMessageBox.warning(
