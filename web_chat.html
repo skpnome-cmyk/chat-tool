@@ -756,8 +756,8 @@
     body.light-mode #admin-user-ctx button { color: #0f172a !important; }
     body.light-mode #admin-user-ctx button:hover { background: #008dce !important; color: #ffffff !important; }
     body.light-mode #admin-user-ctx .ctx-sep { background: #e2e8f0 !important; }
-    body.light-mode #admin-gen-modal > div, body.light-mode #admin-loc-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
-    body.light-mode #admin-gen-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-gen-modal > div, body.light-mode #admin-loc-modal > div, body.light-mode #admin-domain-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-gen-modal input, body.light-mode #admin-domain-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
 
     /* MOBILE RESPONSIVE */
     @media (max-width: 768px) {
@@ -1228,6 +1228,9 @@
           <div style="display:flex;align-items:center;gap:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Admin Panel</span></div>
           <span id="admin-panel-status" style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.22);color:#7dd3fc;">ON</span>
         </button>
+        <button type="button" id="menu-web-admin-btn" onclick="closeSideMenu();openWebAdminInBrowser();" style="display:none;width:100%;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#34d399;font-size:14px;font-weight:700;cursor:pointer;text-align:left;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Web Admin</span>
+        </button>
         <button type="button" onclick="closeSideMenu();createGroup();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="20" y1="11" x2="20" y2="17"/><line x1="17" y1="14" x2="23" y2="14"/></svg><span>New Group</span>
         </button>
@@ -1318,6 +1321,31 @@
           <button type="button" id="alm-copy-btn" style="padding:7px 12px;border:none;border-radius:8px;background:#475569;color:#fff;font-weight:700;cursor:pointer;">📋 Copy Link</button>
           <button type="button" id="alm-open-btn" style="padding:7px 14px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">🗺️ Open Google Map</button>
           <button type="button" onclick="document.getElementById('admin-loc-modal').style.display='none'" style="padding:7px 14px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:700;cursor:pointer;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN CONFIGURE FIXED DOMAIN MODAL -->
+    <div id="admin-domain-modal" onclick="if(event.target===this)closeAdminDomainModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:11500;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:440px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div style="font-size:16px;font-weight:800;margin-bottom:6px;color:#38bdf8;">🔑 Configure Fixed Domain</div>
+        <div style="font-size:12px;opacity:0.78;margin-bottom:14px;">Set your permanent HTTPS domain and optional Cloudflare Tunnel Token (leave blank for Free Quick Tunnel).</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Custom Domain URL</div>
+            <input id="adm-dom-url" type="text" placeholder="https://chat.bongpechchat.site" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Cloudflare Tunnel Token (Optional on Render)</div>
+            <input id="adm-dom-tok" type="text" placeholder="eyJhIjoi... (for local PC Cloudflare Tunnel)" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap;">
+          <button type="button" onclick="clearAdminFixedDomain()" style="padding:8px 12px;border:none;border-radius:8px;background:rgba(239,68,68,0.18);color:#f87171;font-weight:700;cursor:pointer;">Clear</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="closeAdminDomainModal()" style="padding:8px 14px;border:none;border-radius:8px;background:rgba(255,255,255,0.12);color:inherit;font-weight:700;cursor:pointer;">Cancel</button>
+            <button type="button" onclick="submitAdminFixedDomain()" style="padding:8px 16px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">Save &amp; Connect</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1975,6 +2003,8 @@ async function doLogout() {
   document.body.classList.remove("is-admin", "admin-panel-open");
   const mapBtn = document.getElementById("menu-admin-panel-btn");
   if (mapBtn) mapBtn.style.display = "none";
+  const mwaBtn = document.getElementById("menu-web-admin-btn");
+  if (mwaBtn) mwaBtn.style.display = "none";
   document.getElementById("app-screen").style.display = "none";
   document.getElementById("login-screen").style.display = "flex";
 }
@@ -1987,6 +2017,8 @@ function enterApp() {
   document.body.classList.toggle("is-admin", isAdm);
   const mapBtn = document.getElementById("menu-admin-panel-btn");
   if (mapBtn) mapBtn.style.display = isAdm ? "flex" : "none";
+  const mwaBtn = document.getElementById("menu-web-admin-btn");
+  if (mwaBtn) mwaBtn.style.display = isAdm ? "flex" : "none";
   if (isAdm) {
     initAdminPanel();
   } else {
@@ -5776,7 +5808,8 @@ async function syncAdminTunnelStatus() {
     try {
       const info = await window.pywebview.api.get_tunnel_status();
       _adminTunnelInfo = { ...info, has_bridge: true };
-      if (info.public_url) {
+      const bestUrl = info.public_url || info.custom_url || "";
+      if (bestUrl) {
         btn.textContent = "🌐 HTTPS";
         btn.classList.remove("idle");
       } else if (info.starting) {
@@ -5790,6 +5823,25 @@ async function syncAdminTunnelStatus() {
     } catch (_) {}
   }
   _adminTunnelInfo.has_bridge = false;
+  try {
+    const res = await fetch("/api/admin/tunnel/status");
+    if (res.ok) {
+      const info = await res.json();
+      _adminTunnelInfo = { ...info, has_bridge: false };
+      const bestUrl = info.public_url || info.custom_url || (location.protocol === "https:" ? location.origin : "");
+      if (bestUrl) {
+        btn.textContent = "🌐 HTTPS";
+        btn.classList.remove("idle");
+      } else if (info.starting) {
+        btn.textContent = "⏳ Starting HTTPS...";
+        btn.classList.add("idle");
+      } else {
+        btn.textContent = "🌐 Start HTTPS";
+        btn.classList.add("idle");
+      }
+      return;
+    }
+  } catch (_) {}
   if (location.protocol === "https:") {
     _adminTunnelInfo.public_url = location.origin;
     btn.textContent = "🌐 HTTPS";
@@ -5801,10 +5853,24 @@ async function syncAdminTunnelStatus() {
   }
 }
 
+function getBestPublicAdminUrl() {
+  return _adminTunnelInfo.public_url || _adminTunnelInfo.custom_url || location.origin;
+}
+
+function openWebAdminInBrowser() {
+  const url = getBestPublicAdminUrl();
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.open_web_admin) {
+    window.pywebview.api.open_web_admin(url);
+    return;
+  }
+  window.open(url, "_blank");
+}
+
 async function onAdminHttpsClick() {
+  const bestUrl = _adminTunnelInfo.public_url || _adminTunnelInfo.custom_url || "";
   if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
-    if (_adminTunnelInfo.public_url) {
-      await adminCopyText(_adminTunnelInfo.public_url, "Public HTTPS Link Copied");
+    if (bestUrl) {
+      await adminCopyText(bestUrl, "Public HTTPS Link Copied");
     } else {
       const btn = document.getElementById("admin-https-btn");
       if (btn) btn.textContent = "⏳ Starting HTTPS...";
@@ -5813,42 +5879,111 @@ async function onAdminHttpsClick() {
     }
     return;
   }
-  const url = _adminTunnelInfo.public_url || location.origin;
+  const url = bestUrl || location.origin;
   await adminCopyText(url, "Public HTTPS Link Copied");
+}
+
+async function adminStartTunnelAction() {
+  const btn = document.getElementById("admin-https-btn");
+  if (btn) btn.textContent = "⏳ Starting HTTPS...";
+  if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
+    await window.pywebview.api.start_tunnel();
+  } else {
+    try {
+      const r = await fetch("/api/admin/tunnel/start", { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (d.cloud_mode) {
+        appAlert("🌐 Cloud server already runs on HTTPS:\n" + (d.public_url || location.origin));
+      }
+    } catch (_) {}
+  }
+  setTimeout(syncAdminTunnelStatus, 1200);
+}
+
+async function adminStopTunnelAction() {
+  if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
+    await window.pywebview.api.stop_tunnel();
+  } else {
+    try { await fetch("/api/admin/tunnel/stop", { method: "POST" }); } catch (_) {}
+  }
+  syncAdminTunnelStatus();
 }
 
 function openAdminHttpsMenu(evt) {
   let html = "";
-  const curUrl = _adminTunnelInfo.public_url || location.origin;
+  const curUrl = getBestPublicAdminUrl();
   html += `<button type="button" onclick="closeAdminUserCtx();adminCopyText('${esc(curUrl)}','Public Link Copied')">📋 Copy Link (${esc(curUrl)})</button>`;
   if (_adminTunnelInfo.lan_url) {
     html += `<button type="button" onclick="closeAdminUserCtx();adminCopyText('${esc(_adminTunnelInfo.lan_url)}','LAN Server Copied')">🌐 Copy LAN (${esc(_adminTunnelInfo.lan_url)})</button>`;
   }
-  if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
-    html += `<div class="ctx-sep"></div>`;
-    if (_adminTunnelInfo.running || _adminTunnelInfo.public_url) {
-      html += `<button type="button" onclick="closeAdminUserCtx();window.pywebview.api.stop_tunnel().then(syncAdminTunnelStatus)">⏹️ Stop Public Tunnel</button>`;
+  html += `<button type="button" onclick="closeAdminUserCtx();openWebAdminInBrowser()">🌍 Open Web Admin</button>`;
+  html += `<div class="ctx-sep"></div>`;
+  if (_adminTunnelInfo.has_bridge || _adminTunnelInfo.can_run_local_tunnel) {
+    if (_adminTunnelInfo.running || _adminTunnelInfo.starting) {
+      html += `<button type="button" onclick="closeAdminUserCtx();adminStopTunnelAction()">⏹️ Stop Public Tunnel</button>`;
     } else {
-      html += `<button type="button" onclick="closeAdminUserCtx();onAdminHttpsClick()">🌐 Start Public HTTPS Tunnel</button>`;
+      html += `<button type="button" onclick="closeAdminUserCtx();adminStartTunnelAction()">🌐 Start Public HTTPS Tunnel</button>`;
     }
-    html += `<button type="button" onclick="closeAdminUserCtx();adminConfigFixedDomain()">🔑 Configure Fixed Domain</button>`;
+  }
+  html += `<button type="button" onclick="closeAdminUserCtx();openAdminDomainModal()">🔑 Configure Fixed Domain</button>`;
+  if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
     const autoOn = !!_adminTunnelInfo.autostart;
     html += `<button type="button" onclick="closeAdminUserCtx();window.pywebview.api.toggle_autostart(${autoOn ? "false" : "true"}).then(syncAdminTunnelStatus)">${autoOn ? "✅" : "⬜"} Auto-Start with Windows</button>`;
   }
   _showAdminCtxMenu(evt, html);
 }
 
-async function adminConfigFixedDomain() {
-  if (!window.pywebview || !window.pywebview.api) return;
-  const cfg = await window.pywebview.api.get_tunnel_config();
-  const customUrl = await appPrompt("Custom Domain URL (e.g. https://chat.bongpechchat.site):", cfg.custom_url || "", "https://...");
-  if (customUrl === null) return;
-  const token = await appPrompt("Cloudflare Tunnel Token (eyJh...):", cfg.token || "", "Tunnel Token");
-  if (token === null) return;
-  await window.pywebview.api.save_tunnel_config(token.trim(), customUrl.trim());
-  appAlert("✅ Fixed Domain configuration saved!");
-  syncAdminTunnelStatus();
+async function openAdminDomainModal() {
+  let cfg = { custom_url: "", token: "" };
+  try {
+    if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
+      cfg = await window.pywebview.api.get_tunnel_config();
+    } else {
+      const r = await fetch("/api/admin/tunnel/config");
+      if (r.ok) cfg = await r.json();
+    }
+  } catch (_) {}
+  const uEl = document.getElementById("adm-dom-url");
+  const tEl = document.getElementById("adm-dom-tok");
+  if (uEl) uEl.value = cfg.custom_url || _adminTunnelInfo.custom_url || (location.protocol === "https:" ? location.origin : "");
+  if (tEl) tEl.value = cfg.token || "";
+  const m = document.getElementById("admin-domain-modal");
+  if (m) m.style.display = "flex";
+  setTimeout(() => { try { uEl && uEl.focus(); } catch(_){} }, 50);
 }
+function closeAdminDomainModal() {
+  const m = document.getElementById("admin-domain-modal");
+  if (m) m.style.display = "none";
+}
+function clearAdminFixedDomain() {
+  const uEl = document.getElementById("adm-dom-url");
+  const tEl = document.getElementById("adm-dom-tok");
+  if (uEl) uEl.value = "";
+  if (tEl) tEl.value = "";
+}
+async function submitAdminFixedDomain() {
+  const customUrl = (document.getElementById("adm-dom-url")?.value || "").trim();
+  const token = (document.getElementById("adm-dom-tok")?.value || "").trim();
+  try {
+    if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
+      await window.pywebview.api.save_tunnel_config(token, customUrl);
+    }
+    await fetch("/api/admin/tunnel/config", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ custom_url: customUrl, token: token, restart: !_adminTunnelInfo.has_bridge })
+    }).catch(() => {});
+    closeAdminDomainModal();
+    await syncAdminTunnelStatus();
+    if (customUrl) {
+      appAlert(`✅ Fixed Domain Saved!\n\n🌍 Domain: ${customUrl}\n` + (token ? "🔑 Tunnel Token configured & reconnecting..." : "ℹ️ Ready to use with your domain."));
+    } else {
+      appAlert("✅ Cleared Fixed Domain (switched to Free Quick Tunnel mode).");
+    }
+  } catch (e) {
+    appAlert("⚠️ Error saving Fixed Domain: " + e.message);
+  }
+}
+async function adminConfigFixedDomain() { openAdminDomainModal(); }
 function applyChatBackground() {
   const panel = document.querySelector(".chat-panel");
   if (!panel) return;
