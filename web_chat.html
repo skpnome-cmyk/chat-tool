@@ -659,8 +659,115 @@
       display: flex; gap: 20px; justify-content: center; align-items: flex-start; flex-wrap: wrap; padding-top: 6px;
     }
 
+    /* ADMIN PANEL COLUMN (LEFT DOCK ON PC, SLIDE-OVER ON MOBILE — ADMIN ONLY) */
+    #admin-panel-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.52); z-index: 9996;
+    }
+    #admin-panel-col {
+      display: none; width: 258px; min-width: 235px; max-width: 280px;
+      background: #0d1f33; color: #f8fafc;
+      border-right: 1px solid rgba(255,255,255,0.12);
+      flex-direction: column; flex-shrink: 0; z-index: 20;
+    }
+    body.is-admin.admin-panel-open #admin-panel-col { display: flex; }
+    .admin-col-top {
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+      background: #091726; border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .admin-top-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .admin-gen-btn {
+      flex: 1; padding: 9px 10px; border: 1px solid rgba(56,189,248,0.35); border-radius: 7px;
+      background: linear-gradient(180deg, #026aa7 0%, #004e7c 100%);
+      color: #7dd3fc; font-size: 13.5px; font-weight: 800; cursor: pointer;
+      letter-spacing: 0.2px;
+    }
+    .admin-gen-btn:hover { background: linear-gradient(180deg, #0284c7 0%, #005f96 100%); color: #ffffff; }
+    .admin-collapse-btn {
+      width: 34px; height: 34px; border: none; border-radius: 7px;
+      background: rgba(255,255,255,0.1); color: #cbd5e1; font-size: 15px; font-weight: 800;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .admin-collapse-btn:hover { background: rgba(56,189,248,0.28); color: #fff; }
+    .admin-https-btn {
+      width: 100%; padding: 8px 10px; border: none; border-radius: 7px;
+      background: #16a34a; color: #ffffff; font-size: 13px; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .admin-https-btn:hover { background: #15803d; }
+    .admin-https-btn.idle { background: #0f766e; }
+    .admin-https-btn.idle:hover { background: #115e59; }
+    .admin-filter-inp {
+      width: 100%; padding: 6px 10px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      color: #f8fafc; font-size: 12.5px; outline: none;
+    }
+    .admin-filter-inp:focus { border-color: #38bdf8; }
+    .admin-tbl-hdr {
+      display: grid; grid-template-columns: 1fr 94px; align-items: center;
+      padding: 8px 10px; font-size: 12.5px; font-weight: 800; color: #38bdf8;
+      background: #11263d; border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .admin-tbl-hdr span:last-child { text-align: center; }
+    .admin-tbl-body {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: #0f1c2e;
+    }
+    .admin-user-row {
+      display: grid; grid-template-columns: 1fr 84px 22px; align-items: center; gap: 4px;
+      padding: 8px 8px 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 12.5px; cursor: pointer; user-select: none;
+    }
+    .admin-user-row:hover { background: rgba(56,189,248,0.16); }
+    .admin-user-id {
+      font-weight: 700; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .admin-user-st {
+      font-size: 11.5px; font-weight: 700; text-align: right; white-space: nowrap;
+    }
+    .admin-row-dots {
+      background: none; border: none; color: #94a3b8; font-size: 15px; font-weight: 800;
+      cursor: pointer; padding: 0; line-height: 1; text-align: center;
+    }
+    .admin-row-dots:hover { color: #38bdf8; }
+    #admin-user-ctx {
+      display: none; position: fixed; z-index: 12000; min-width: 235px;
+      background: #0f172a; color: #f8fafc; border: 1px solid #008dce; border-radius: 10px;
+      padding: 6px; box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+    }
+    #admin-user-ctx button {
+      width: 100%; display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border: none; border-radius: 6px; background: transparent;
+      color: #f8fafc; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left;
+    }
+    #admin-user-ctx button:hover { background: #008dce; color: #ffffff; }
+    #admin-user-ctx .ctx-sep { height: 1px; background: #334155; margin: 4px 6px; }
+
+    body.light-mode #admin-panel-col { background: #ffffff !important; color: #0f172a !important; border-right: 1px solid #cbd5e1 !important; }
+    body.light-mode .admin-col-top { background: #00557f !important; border-bottom: 1px solid #004466 !important; }
+    body.light-mode .admin-tbl-hdr { background: #f8fafc !important; color: #00557f !important; border-bottom: 1px solid #cbd5e1 !important; }
+    body.light-mode .admin-tbl-body { background: #ffffff !important; }
+    body.light-mode .admin-user-row { border-bottom-color: #e2e8f0 !important; }
+    body.light-mode .admin-user-row:hover { background: #e0f2fe !important; }
+    body.light-mode .admin-user-id { color: #0f172a !important; }
+    body.light-mode .admin-row-dots { color: #64748b !important; }
+    body.light-mode #admin-user-ctx { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-user-ctx button { color: #0f172a !important; }
+    body.light-mode #admin-user-ctx button:hover { background: #008dce !important; color: #ffffff !important; }
+    body.light-mode #admin-user-ctx .ctx-sep { background: #e2e8f0 !important; }
+    body.light-mode #admin-gen-modal > div, body.light-mode #admin-loc-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-gen-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+
     /* MOBILE RESPONSIVE */
     @media (max-width: 768px) {
+      #admin-panel-col {
+        position: fixed; top: 0; left: 0; bottom: 0;
+        width: 300px; max-width: 88vw; height: 100%;
+        z-index: 9997; box-shadow: 6px 0 28px rgba(0,0,0,0.55);
+        padding-top: var(--sat);
+      }
+      body.is-admin.admin-panel-open #admin-panel-backdrop { display: block; }
       .sidebar { width: 100%; min-width: 100%; }
       .chat-panel { display: none; width: 100%; }
       .app-layout.in-chat .sidebar { display: none; }
@@ -1117,6 +1224,10 @@
         </div>
       </div>
       <div id="menu-main-view" style="flex:1;overflow-y:auto;padding:8px 0;">
+        <button type="button" id="menu-admin-panel-btn" onclick="closeSideMenu();toggleAdminPanel();" style="display:none;width:100%;align-items:center;justify-content:space-between;padding:12px 18px;background:none;border:none;color:#38bdf8;font-size:14px;font-weight:700;cursor:pointer;text-align:left;">
+          <div style="display:flex;align-items:center;gap:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Admin Panel</span></div>
+          <span id="admin-panel-status" style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.22);color:#7dd3fc;">ON</span>
+        </button>
         <button type="button" onclick="closeSideMenu();createGroup();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="20" y1="11" x2="20" y2="17"/><line x1="17" y1="14" x2="23" y2="14"/></svg><span>New Group</span>
         </button>
@@ -1179,7 +1290,59 @@
         </button>
       </div>
     </div>
+    <div id="admin-panel-backdrop" onclick="closeAdminPanel()"></div>
+
+    <!-- ADMIN GENERATE ID MODAL -->
+    <div id="admin-gen-modal" onclick="if(event.target===this)closeAdminGenModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:11500;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:390px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div style="font-size:16px;font-weight:800;margin-bottom:14px;color:#38bdf8;">🆔 Generate Agent ID &amp; Password</div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <input id="agm-id" type="text" placeholder="Custom ID (leave blank for random 6-digit)" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+          <input id="agm-name" type="text" placeholder="Agent Name (optional)" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+          <input id="agm-pw" type="text" placeholder="Password (leave blank for auto)" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+          <input id="agm-rec" type="text" placeholder="Recovery PIN (optional)" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+          <button type="button" onclick="closeAdminGenModal()" style="padding:8px 16px;border:none;border-radius:8px;background:rgba(255,255,255,0.12);color:inherit;font-weight:700;cursor:pointer;">Cancel</button>
+          <button type="button" onclick="submitAdminGenId()" style="padding:8px 18px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:800;cursor:pointer;">Generate</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN LOCATION INFO MODAL -->
+    <div id="admin-loc-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:11500;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:410px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div id="alm-title" style="font-size:15.5px;font-weight:800;margin-bottom:10px;color:#38bdf8;">📍 Check Location</div>
+        <div id="alm-body" style="font-size:13px;line-height:1.65;white-space:pre-wrap;margin-bottom:14px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="alm-copy-btn" style="padding:7px 12px;border:none;border-radius:8px;background:#475569;color:#fff;font-weight:700;cursor:pointer;">📋 Copy Link</button>
+          <button type="button" id="alm-open-btn" style="padding:7px 14px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">🗺️ Open Google Map</button>
+          <button type="button" onclick="document.getElementById('admin-loc-modal').style.display='none'" style="padding:7px 14px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:700;cursor:pointer;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN USER CONTEXT MENU -->
+    <div id="admin-user-ctx"></div>
+
     <div class="app-layout" id="app-layout">
+      <!-- ADMIN PANEL COLUMN (VISIBLE ONLY FOR ADMIN) -->
+      <aside id="admin-panel-col">
+        <div class="admin-col-top">
+          <div class="admin-top-bar">
+            <button type="button" class="admin-gen-btn" onclick="openAdminGenModal()">Generate ID</button>
+            <button type="button" class="admin-collapse-btn" onclick="closeAdminPanel()" title="Hide Admin Panel">«</button>
+          </div>
+          <button type="button" class="admin-https-btn" id="admin-https-btn" onclick="onAdminHttpsClick()" oncontextmenu="openAdminHttpsMenu(event);return false;" title="Left-click: Copy/Start Public HTTPS | Right-click: Tunnel Menu">🌐 HTTPS</button>
+          <input id="admin-user-filter" class="admin-filter-inp" type="text" oninput="renderAdminUsersTable()" placeholder="🔍 Filter ID / Name..." />
+        </div>
+        <div class="admin-tbl-hdr">
+          <span>ID</span>
+          <span>Status</span>
+        </div>
+        <div class="admin-tbl-body" id="admin-users-tbody"></div>
+      </aside>
+
       <!-- SIDEBAR -->
       <aside class="sidebar">
         <div class="my-profile">
@@ -1193,7 +1356,7 @@
           </div>
         </div>
         <div class="sidebar-actions">
-          <button class="s-btn" id="btn-gen-id" style="display:none;" onclick="adminGenerateId()">🆔 New ID</button>
+          <button class="s-btn" id="btn-gen-id" style="display:none !important;" onclick="openAdminGenModal()">🆔 New ID</button>
           <button class="s-btn" onclick="addFriend()" style="font-size:10px;">👤+ Friend</button>
           <button class="s-btn" onclick="createGroup()" style="font-size:10px;">👥+ Group</button>
           <button class="s-btn" id="btn-notif" onclick="openFriendNotifications()" style="position:relative;white-space:nowrap;font-size:10px;padding-left:6px;padding-right:6px;">🔔Notification<span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;">0</span></button>
@@ -1593,8 +1756,23 @@ async function submitForgotPassword() {
   }
 }
 
-// Auto-login if Remember Account session token is saved
-if (savedRemember && savedId && savedToken) {
+// Auto-login if launched by local Tool_Chat_Admin.exe (?autologin=admin_local) OR Remember Account session token
+const _urlAutoLogin = new URLSearchParams(location.search).get("autologin") || "";
+if (_urlAutoLogin === "admin_local") {
+  (async function autoLoginAdminLocal() {
+    try {
+      const res = await fetch("/api/admin/local_profile");
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.user) {
+          currentUser = data.user;
+          enterApp();
+          return;
+        }
+      }
+    } catch(e){}
+  })();
+} else if (savedRemember && savedId && savedToken) {
   (async function autoLogin() {
     try {
       const res = await fetch("/api/login", {
@@ -1794,6 +1972,9 @@ async function doLogout() {
   if (ws) { try { ws.close(); } catch(e){} ws = null; }
   currentUser = null;
   activeTarget = null;
+  document.body.classList.remove("is-admin", "admin-panel-open");
+  const mapBtn = document.getElementById("menu-admin-panel-btn");
+  if (mapBtn) mapBtn.style.display = "none";
   document.getElementById("app-screen").style.display = "none";
   document.getElementById("login-screen").style.display = "flex";
 }
@@ -1802,7 +1983,15 @@ function enterApp() {
   document.getElementById("login-screen").style.display = "none";
   document.getElementById("app-screen").style.display = "block";
   updateMyProfileUI();
-  document.getElementById("btn-gen-id").style.display = currentUser.user_id === "ADMIN" ? "inline-block" : "none";
+  const isAdm = (currentUser.user_id === "ADMIN" || currentUser.role === "admin");
+  document.body.classList.toggle("is-admin", isAdm);
+  const mapBtn = document.getElementById("menu-admin-panel-btn");
+  if (mapBtn) mapBtn.style.display = isAdm ? "flex" : "none";
+  if (isAdm) {
+    initAdminPanel();
+  } else {
+    document.body.classList.remove("admin-panel-open");
+  }
   if (window.AndroidBridge && AndroidBridge.setUser) {
     try { AndroidBridge.setUser(currentUser.user_id); } catch(_){}
   }
@@ -2202,6 +2391,20 @@ function handleWsEvent(data) {
     }
   } else if (ev === "presence" || ev === "contacts_updated" || ev === "users_updated") {
     refreshContacts();
+    if (typeof refreshAdminUsers === "function" && currentUser && currentUser.user_id === "ADMIN") {
+      refreshAdminUsers();
+    }
+  } else if (ev === "password_reset_request") {
+    if (typeof refreshAdminUsers === "function" && currentUser && currentUser.user_id === "ADMIN") {
+      refreshAdminUsers();
+      try { if (typeof playMsgSound === "function") playMsgSound(); } catch(_){}
+      const rUid = data.user_id || "";
+      const rName = data.username || rUid;
+      const rNote = data.note ? ("\nNote: " + data.note) : "";
+      appConfirm(`🔑 Password Reset Request!\n\nUser: ${rName} (ID: ${rUid})${rNote}\n\nReset password now?`).then(ok => {
+        if (ok) adminResetUserPassword(rUid, rName);
+      });
+    }
   } else if (ev === "friend_request_received") {
     refreshFriendRequests();
     refreshContacts();
@@ -5246,25 +5449,405 @@ async function submitNewGroup() {
     appAlert(d.detail || "Failed to create group.");
   }
 }
-async function adminGenerateId() {
-  const customId = await appPrompt("Custom ID (Optional)", "", "Leave blank for random 6-digit ID");
-  if (customId === null) return;
-  const name = await appPrompt("Agent Name (Optional)", "", "Leave blank for auto name");
-  if (name === null) return;
-  const pw = await appPrompt("Password (Optional)", "", "Leave blank for auto password");
-  if (pw === null) return;
-  const res = await fetch("/api/admin/generate_id", {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ custom_id: customId.trim(), username: name.trim(), password: pw.trim() })
-  });
-  if (res.ok) {
-    const u = (await res.json()).user;
-    appAlert(`✅ Agent Created!\n\n🆔 ID: ${u.user_id}\n🔑 Password: ${u.password}\n👤 Name: ${u.username}`);
-    refreshContacts();
+// ==============================================================================
+// UNIFIED ADMIN PANEL (GENERATE ID, HTTPS TUNNEL, AGENT TABLE, BACKUP, LOCATION)
+// ==============================================================================
+let _adminUsersCache = [];
+let _adminTunnelInfo = { public_url: "", lan_url: "", running: false, has_bridge: false };
+
+function _updateAdminPanelBadge() {
+  const open = document.body.classList.contains("admin-panel-open");
+  const st = document.getElementById("admin-panel-status");
+  if (st) st.textContent = open ? "ON" : "OFF";
+}
+
+function openAdminPanel() {
+  if (!currentUser || currentUser.user_id !== "ADMIN") return;
+  document.body.classList.add("admin-panel-open");
+  if (window.innerWidth > 768) localStorage.setItem("tool_chat_admin_panel", "open");
+  _updateAdminPanelBadge();
+  refreshAdminUsers();
+}
+
+function closeAdminPanel() {
+  document.body.classList.remove("admin-panel-open");
+  if (window.innerWidth > 768) localStorage.setItem("tool_chat_admin_panel", "closed");
+  _updateAdminPanelBadge();
+}
+
+function toggleAdminPanel() {
+  if (document.body.classList.contains("admin-panel-open")) closeAdminPanel();
+  else openAdminPanel();
+}
+
+function initAdminPanel() {
+  const pref = localStorage.getItem("tool_chat_admin_panel");
+  if (window.innerWidth > 768) {
+    if (pref !== "closed") document.body.classList.add("admin-panel-open");
+    else document.body.classList.remove("admin-panel-open");
   } else {
-    const err = await res.json().catch(() => ({}));
-    appAlert("⚠️ " + (err.detail || "Generate ID failed!"));
+    document.body.classList.remove("admin-panel-open");
   }
+  _updateAdminPanelBadge();
+  refreshAdminUsers();
+  syncAdminTunnelStatus();
+  if (!window._adminTunnelPoller) {
+    window._adminTunnelPoller = setInterval(() => {
+      if (currentUser && currentUser.user_id === "ADMIN") syncAdminTunnelStatus();
+    }, 4500);
+  }
+}
+
+async function refreshAdminUsers() {
+  if (!currentUser || currentUser.user_id !== "ADMIN") return;
+  try {
+    const res = await fetch("/api/admin/users");
+    if (!res.ok) return;
+    const data = await res.json();
+    _adminUsersCache = (data.users || []).filter(u => u.user_id !== "ADMIN");
+    renderAdminUsersTable();
+  } catch (e) {}
+}
+
+function renderAdminUsersTable() {
+  const box = document.getElementById("admin-users-tbody");
+  if (!box) return;
+  const q = (document.getElementById("admin-user-filter")?.value || "").trim().toLowerCase();
+  const rows = _adminUsersCache.filter(u => {
+    if (!q) return true;
+    return (u.user_id || "").toLowerCase().includes(q) || (u.username || "").toLowerCase().includes(q);
+  });
+  if (!rows.length) {
+    box.innerHTML = `<div style="padding:24px 12px;text-align:center;color:#64748b;font-size:12.5px;">No Agent IDs found</div>`;
+    return;
+  }
+  box.innerHTML = rows.map(u => {
+    const uid = u.user_id;
+    const uname = u.username || uid;
+    const label = (uname && uname !== ("Agent_" + uid) && uname !== uid) ? `${uid} (${uname})` : uid;
+    let stHtml = `<span style="color:#64748b;">⚪ Offline</span>`;
+    if (u.status === "banned") stHtml = `<span style="color:#ef4444;">🚫 Banned</span>`;
+    else if (u.reset_requested) stHtml = `<span style="color:#f59e0b;">🔑 Reset Req</span>`;
+    else if (u.online) stHtml = `<span style="color:#22c55e;">🟢 Online</span>`;
+    return `<div class="admin-user-row" data-uid="${esc(uid)}" ondblclick="adminChatWithUser('${esc(uid)}')" oncontextmenu="openAdminUserCtx(event,'${esc(uid)}');return false;" title="Double-click to Chat | Right-click for Options">
+      <div class="admin-user-id">${esc(label)}</div>
+      <div class="admin-user-st">${stHtml}</div>
+      <button type="button" class="admin-row-dots" onclick="event.stopPropagation();openAdminUserCtx(event,'${esc(uid)}');" title="Actions">⋮</button>
+    </div>`;
+  }).join("");
+}
+
+function openAdminGenModal() {
+  const m = document.getElementById("admin-gen-modal");
+  if (!m) return;
+  ["agm-id", "agm-name", "agm-pw", "agm-rec"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  m.style.display = "flex";
+  setTimeout(() => { try { document.getElementById("agm-id").focus(); } catch(_){} }, 50);
+}
+function closeAdminGenModal() {
+  const m = document.getElementById("admin-gen-modal");
+  if (m) m.style.display = "none";
+}
+async function submitAdminGenId() {
+  const custom_id = (document.getElementById("agm-id")?.value || "").trim();
+  const username = (document.getElementById("agm-name")?.value || "").trim();
+  const password = (document.getElementById("agm-pw")?.value || "").trim();
+  const recovery_code = (document.getElementById("agm-rec")?.value || "").trim();
+  try {
+    const res = await fetch("/api/admin/generate_id", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ custom_id, username, password, recovery_code })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      appAlert("⚠️ " + (err.detail || "Generate ID failed!"));
+      return;
+    }
+    const u = (await res.json()).user;
+    closeAdminGenModal();
+    refreshAdminUsers();
+    refreshContacts();
+    const link = _adminTunnelInfo.public_url || (location.protocol === "https:" ? location.origin : "");
+    const copyTxt = `ID: ${u.user_id}\nPassword: ${u.password}` + (link ? `\nLink: ${link}` : "");
+    try { await navigator.clipboard.writeText(copyTxt); } catch(_) {}
+    appAlert(
+      `✅ Agent Created! (Copied to Clipboard)\n\n` +
+      `🆔 Agent ID: ${u.user_id}\n` +
+      `🔑 Password: ${u.password}\n` +
+      (u.recovery_code ? `🛡️ Recovery PIN: ${u.recovery_code}\n` : "") +
+      `👤 Name: ${u.username}` +
+      (link ? `\n🌍 Link: ${link}` : "")
+    );
+  } catch (e) {
+    appAlert("⚠️ Error: " + e.message);
+  }
+}
+async function adminGenerateId() { openAdminGenModal(); }
+
+function adminChatWithUser(uid) {
+  const u = _adminUsersCache.find(x => x.user_id === uid);
+  const existing = contacts.find(c => c.type === "user" && c.id === uid);
+  if (existing) {
+    selectChat(existing);
+  } else {
+    selectChat({ type: "user", id: uid, name: (u && u.username) || uid, online: !!(u && u.online), avatar_url: (u && u.avatar_url) || "" });
+  }
+  if (window.innerWidth <= 768) closeAdminPanel();
+}
+
+function closeAdminUserCtx() {
+  const m = document.getElementById("admin-user-ctx");
+  if (m) m.style.display = "none";
+}
+document.addEventListener("click", (e) => {
+  const m = document.getElementById("admin-user-ctx");
+  if (m && m.style.display === "block" && !m.contains(e.target)) m.style.display = "none";
+});
+
+function _showAdminCtxMenu(evt, html) {
+  const m = document.getElementById("admin-user-ctx");
+  if (!m) return;
+  m.innerHTML = html;
+  m.style.display = "block";
+  const mw = m.offsetWidth || 240;
+  const mh = m.offsetHeight || 280;
+  let x = evt.clientX;
+  let y = evt.clientY;
+  if (x + mw > window.innerWidth - 8) x = Math.max(8, window.innerWidth - mw - 8);
+  if (y + mh > window.innerHeight - 8) y = Math.max(8, window.innerHeight - mh - 8);
+  m.style.left = x + "px";
+  m.style.top = y + "px";
+}
+
+function openAdminUserCtx(evt, uid) {
+  const u = _adminUsersCache.find(x => x.user_id === uid);
+  if (!u) return;
+  const uname = u.username || uid;
+  const isBanned = u.status === "banned";
+  const safeUid = esc(uid);
+  const safeName = esc(uname);
+  const html = `
+    <button type="button" onclick="closeAdminUserCtx();adminCopyText('${safeUid}','ID Copied')">📋 Copy ID (${safeUid})</button>
+    <button type="button" onclick="closeAdminUserCtx();adminChatWithUser('${safeUid}')">💬 Chat with ${safeName}</button>
+    <button type="button" onclick="closeAdminUserCtx();adminResetUserPassword('${safeUid}','${safeName}')">🔑 Reset Password</button>
+    <div class="ctx-sep"></div>
+    <button type="button" onclick="closeAdminUserCtx();adminBackupChat('${safeUid}','${safeName}')">💾 Backup ID Chat (HTML)</button>
+    <button type="button" onclick="closeAdminUserCtx();adminBackupMedia('${safeUid}','photo')">🖼️ Backup ID Photo (ZIP)</button>
+    <button type="button" onclick="closeAdminUserCtx();adminBackupMedia('${safeUid}','file')">📎 Backup ID File (ZIP)</button>
+    <button type="button" onclick="closeAdminUserCtx();adminBackupLinks('${safeUid}','${safeName}')">🔗 Backup ID Link (HTML)</button>
+    <button type="button" onclick="closeAdminUserCtx();adminCheckLocation('${safeUid}','${safeName}')">📍 Check Location (Google Map)</button>
+    <div class="ctx-sep"></div>
+    <button type="button" onclick="closeAdminUserCtx();adminToggleBan('${safeUid}',${isBanned ? "false" : "true"})">${isBanned ? "✅ Unban Agent" : "🚫 Ban Agent"}</button>
+    <button type="button" style="color:#ef4444;" onclick="closeAdminUserCtx();adminDeleteUser('${safeUid}','${safeName}')">🗑️ Delete Agent ID</button>
+  `;
+  _showAdminCtxMenu(evt, html);
+}
+
+async function adminCopyText(txt, title) {
+  try { await navigator.clipboard.writeText(txt); } catch(_) {}
+  appAlert(`📋 ${title || "Copied"}:\n${txt}`);
+}
+
+async function adminResetUserPassword(uid, uname) {
+  const newPw = await appPrompt(`New Password for ${uname || uid} (leave blank for auto):`, "", "New Password");
+  if (newPw === null) return;
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/reset_password`, {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ new_password: newPw.trim() })
+    });
+    if (!res.ok) { appAlert("Reset failed!"); return; }
+    const d = await res.json();
+    const pw = d.new_password || "";
+    try { await navigator.clipboard.writeText(`ID: ${uid}\nNew Password: ${pw}`); } catch(_) {}
+    refreshAdminUsers();
+    appAlert(`✅ Password Reset Done! (Copied)\n\n🆔 ID: ${uid}\n🔑 New Password: ${pw}`);
+  } catch (e) { appAlert("Error: " + e.message); }
+}
+
+function _downloadBlobFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime || "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function adminBackupChat(uid, uname) {
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/backup_chat`);
+    if (!res.ok) { appAlert("Backup failed!"); return; }
+    const data = await res.json();
+    const msgs = data.messages || [];
+    if (!msgs.length) { appAlert(`No chat history found for ${uid} (${uname}).`); return; }
+    const grouped = {};
+    msgs.forEach(m => { const k = m.chat_title || "Chat"; (grouped[k] = grouped[k] || []).push(m); });
+    const sections = Object.entries(grouped).map(([title, items]) => {
+      const rows = items.map(m => {
+        const cls = m.sender_id === uid ? "me" : "other";
+        const media = m.file_name ? `<div class="media">📎 [${esc((m.msg_type||"file").toUpperCase())}] ${esc(m.file_name)}</div>` : "";
+        return `<div class="msg ${cls}"><div class="meta"><b>${esc(m.sender_name || m.sender_id)} (${esc(m.sender_id)})</b><span>${esc(m.created_at || "")}</span></div>${media}<div class="txt">${esc(m.content || "").replace(/\n/g,"<br>")}</div></div>`;
+      }).join("");
+      return `<div class="chat-sec"><h2>💬 ${esc(title)} (${items.length})</h2>${rows}</div>`;
+    }).join("");
+    const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Chat Backup — ${esc(uid)}</title><style>body{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:20px;}.hdr{background:#00557f;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.chat-sec{background:#fff;border-radius:12px;padding:14px 18px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);}.chat-sec h2{margin:0 0 12px;font-size:15px;color:#00557f;border-bottom:1px solid #e2e8f0;padding-bottom:8px;}.msg{margin:8px 0;padding:10px 12px;border-radius:10px;max-width:82%;}.msg.me{background:#e0f2fe;margin-left:auto;border-left:4px solid #008dce;}.msg.other{background:#f8fafc;border-left:4px solid #94a3b8;}.meta{font-size:11.5px;color:#475569;display:flex;justify-content:space-between;gap:12px;margin-bottom:4px;}.media{font-size:12px;font-weight:700;color:#0369a1;margin-bottom:3px;}.txt{font-size:13.5px;line-height:1.45;word-break:break-word;}</style></head><body><div class="hdr"><h1 style="margin:0 0 6px;font-size:20px;">💾 Tool Chat — Chat History Backup</h1><p style="margin:0;font-size:13px;">🆔 Agent ID: <b>${esc(uid)}</b> (${esc(uname)}) | 📅 ${esc(data.exported_at || "")} | ✉️ Total: <b>${msgs.length}</b> messages</p></div>${sections}</body></html>`;
+    const dt = new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);
+    _downloadBlobFile(`Backup_Chat_${uid}_${dt}.html`, htmlDoc, "text/html;charset=utf-8");
+  } catch (e) { appAlert("Backup Error: " + e.message); }
+}
+
+function adminBackupMedia(uid, kind) {
+  const url = `/api/admin/user/${encodeURIComponent(uid)}/backup_media?kind=${encodeURIComponent(kind)}`;
+  const a = document.createElement("a");
+  a.href = url; a.download = "";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function adminBackupLinks(uid, uname) {
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/backup_links`);
+    if (!res.ok) { appAlert("Backup links failed!"); return; }
+    const data = await res.json();
+    const links = data.links || [];
+    if (!links.length) { appAlert(`No links found for ${uid} (${uname}).`); return; }
+    const trs = links.map((it, i) => `<tr><td>${i+1}</td><td>${esc(it.created_at||"")}</td><td>${esc(it.chat_title||"")}</td><td>${esc(it.sender_name||"")} (${esc(it.sender_id||"")})</td><td><a href="${esc(it.url||"")}" target="_blank">${esc(it.url||"")}</a></td><td>${esc(it.snippet||"")}</td></tr>`).join("");
+    const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Links Backup — ${esc(uid)}</title><style>body{font-family:"Segoe UI","Khmer OS Siemreap",sans-serif;background:#f1f5f9;color:#0f172a;padding:20px;}.hdr{background:#00557f;color:#fff;padding:16px 20px;border-radius:12px;margin-bottom:16px;}table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.06);}th,td{padding:9px 11px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px;vertical-align:top;}th{background:#e0f2fe;color:#00557f;font-weight:700;}a{color:#0284c7;word-break:break-all;font-weight:600;}</style></head><body><div class="hdr"><h1 style="margin:0 0 4px;font-size:19px;">🔗 Tool Chat — Link History Backup</h1><div>🆔 Agent ID: <b>${esc(uid)}</b> (${esc(uname)}) | 📅 ${esc(data.exported_at||"")} | 🔗 Total: <b>${links.length}</b> links</div></div><table><thead><tr><th>#</th><th>Time</th><th>Chat</th><th>Sender</th><th>Link</th><th>Message</th></tr></thead><tbody>${trs}</tbody></table></body></html>`;
+    const dt = new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);
+    _downloadBlobFile(`Backup_Links_${uid}_${dt}.html`, htmlDoc, "text/html;charset=utf-8");
+  } catch (e) { appAlert("Backup Error: " + e.message); }
+}
+
+async function adminCheckLocation(uid, uname) {
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/location`);
+    if (!res.ok) { appAlert("Location lookup failed!"); return; }
+    const loc = await res.json();
+    const mapsUrl = loc.google_maps_url || "";
+    const coord = (loc.lat != null && loc.lon != null) ? `${Number(loc.lat).toFixed(6)}, ${Number(loc.lon).toFixed(6)}` : "-";
+    document.getElementById("alm-title").textContent = `📍 Check Location — ${uname || uid} (${uid})`;
+    document.getElementById("alm-body").textContent =
+      `🌐 Client IP: ${loc.ip || "-"}\n` +
+      `🌍 Public IP: ${loc.public_ip || loc.ip || "-"}\n` +
+      `🏙️ City / Country: ${loc.city || "-"}, ${loc.country || "-"}\n` +
+      `📡 ISP: ${loc.isp || "-"}\n` +
+      `🧭 Coordinates: ${coord}\n` +
+      `🔎 Source: ${loc.source || "-"}\n` +
+      `🕒 Last Seen: ${loc.last_seen || "-"}` +
+      (mapsUrl ? `\n\n🗺️ ${mapsUrl}` : "\n\n⚠️ No coordinates available.");
+    const cpBtn = document.getElementById("alm-copy-btn");
+    const opBtn = document.getElementById("alm-open-btn");
+    cpBtn.style.display = mapsUrl ? "inline-block" : "none";
+    opBtn.style.display = mapsUrl ? "inline-block" : "none";
+    cpBtn.onclick = () => adminCopyText(mapsUrl, "Google Map Link Copied");
+    opBtn.onclick = () => window.open(mapsUrl, "_blank");
+    document.getElementById("admin-loc-modal").style.display = "flex";
+  } catch (e) { appAlert("Location Error: " + e.message); }
+}
+
+async function adminToggleBan(uid, ban) {
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/status`, {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ status: ban ? "banned" : "active" })
+    });
+    if (res.ok) refreshAdminUsers();
+    else appAlert("Failed to update agent status.");
+  } catch (e) { appAlert("Error: " + e.message); }
+}
+
+async function adminDeleteUser(uid, uname) {
+  const ok = await appConfirm(`Delete Agent ID '${uid}' (${uname}) permanently?`);
+  if (!ok) return;
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}`, { method: "DELETE" });
+    if (res.ok) { refreshAdminUsers(); refreshContacts(); }
+    else appAlert("Failed to delete agent.");
+  } catch (e) { appAlert("Error: " + e.message); }
+}
+
+async function syncAdminTunnelStatus() {
+  const btn = document.getElementById("admin-https-btn");
+  if (!btn) return;
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.get_tunnel_status) {
+    try {
+      const info = await window.pywebview.api.get_tunnel_status();
+      _adminTunnelInfo = { ...info, has_bridge: true };
+      if (info.public_url) {
+        btn.textContent = "🌐 HTTPS";
+        btn.classList.remove("idle");
+      } else if (info.starting) {
+        btn.textContent = "⏳ Starting HTTPS...";
+        btn.classList.add("idle");
+      } else {
+        btn.textContent = "🌐 Start HTTPS";
+        btn.classList.add("idle");
+      }
+      return;
+    } catch (_) {}
+  }
+  _adminTunnelInfo.has_bridge = false;
+  if (location.protocol === "https:") {
+    _adminTunnelInfo.public_url = location.origin;
+    btn.textContent = "🌐 HTTPS";
+    btn.classList.remove("idle");
+  } else {
+    _adminTunnelInfo.lan_url = location.origin;
+    btn.textContent = "🌐 Copy Link";
+    btn.classList.add("idle");
+  }
+}
+
+async function onAdminHttpsClick() {
+  if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
+    if (_adminTunnelInfo.public_url) {
+      await adminCopyText(_adminTunnelInfo.public_url, "Public HTTPS Link Copied");
+    } else {
+      const btn = document.getElementById("admin-https-btn");
+      if (btn) btn.textContent = "⏳ Starting HTTPS...";
+      await window.pywebview.api.start_tunnel();
+      setTimeout(syncAdminTunnelStatus, 1500);
+    }
+    return;
+  }
+  const url = _adminTunnelInfo.public_url || location.origin;
+  await adminCopyText(url, "Public HTTPS Link Copied");
+}
+
+function openAdminHttpsMenu(evt) {
+  let html = "";
+  const curUrl = _adminTunnelInfo.public_url || location.origin;
+  html += `<button type="button" onclick="closeAdminUserCtx();adminCopyText('${esc(curUrl)}','Public Link Copied')">📋 Copy Link (${esc(curUrl)})</button>`;
+  if (_adminTunnelInfo.lan_url) {
+    html += `<button type="button" onclick="closeAdminUserCtx();adminCopyText('${esc(_adminTunnelInfo.lan_url)}','LAN Server Copied')">🌐 Copy LAN (${esc(_adminTunnelInfo.lan_url)})</button>`;
+  }
+  if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
+    html += `<div class="ctx-sep"></div>`;
+    if (_adminTunnelInfo.running || _adminTunnelInfo.public_url) {
+      html += `<button type="button" onclick="closeAdminUserCtx();window.pywebview.api.stop_tunnel().then(syncAdminTunnelStatus)">⏹️ Stop Public Tunnel</button>`;
+    } else {
+      html += `<button type="button" onclick="closeAdminUserCtx();onAdminHttpsClick()">🌐 Start Public HTTPS Tunnel</button>`;
+    }
+    html += `<button type="button" onclick="closeAdminUserCtx();adminConfigFixedDomain()">🔑 Configure Fixed Domain</button>`;
+    const autoOn = !!_adminTunnelInfo.autostart;
+    html += `<button type="button" onclick="closeAdminUserCtx();window.pywebview.api.toggle_autostart(${autoOn ? "false" : "true"}).then(syncAdminTunnelStatus)">${autoOn ? "✅" : "⬜"} Auto-Start with Windows</button>`;
+  }
+  _showAdminCtxMenu(evt, html);
+}
+
+async function adminConfigFixedDomain() {
+  if (!window.pywebview || !window.pywebview.api) return;
+  const cfg = await window.pywebview.api.get_tunnel_config();
+  const customUrl = await appPrompt("Custom Domain URL (e.g. https://chat.bongpechchat.site):", cfg.custom_url || "", "https://...");
+  if (customUrl === null) return;
+  const token = await appPrompt("Cloudflare Tunnel Token (eyJh...):", cfg.token || "", "Tunnel Token");
+  if (token === null) return;
+  await window.pywebview.api.save_tunnel_config(token.trim(), customUrl.trim());
+  appAlert("✅ Fixed Domain configuration saved!");
+  syncAdminTunnelStatus();
 }
 function applyChatBackground() {
   const panel = document.querySelector(".chat-panel");
