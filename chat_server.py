@@ -144,6 +144,7 @@ def init_db():
                 reset_note TEXT DEFAULT '',
                 session_token TEXT DEFAULT '',
                 phone TEXT DEFAULT '',
+                email TEXT DEFAULT '',
                 created_at TEXT NOT NULL
             );
 
@@ -238,6 +239,7 @@ def init_db():
             ("reset_note", "TEXT DEFAULT ''"),
             ("session_token", "TEXT DEFAULT ''"),
             ("phone", "TEXT DEFAULT ''"),
+            ("email", "TEXT DEFAULT ''"),
             ("last_ip", "TEXT DEFAULT ''"),
             ("last_lat", "REAL DEFAULT NULL"),
             ("last_lon", "REAL DEFAULT NULL"),
@@ -406,6 +408,7 @@ class UpdateProfileReq(BaseModel):
     username: Optional[str] = None
     avatar_url: Optional[str] = None
     phone: Optional[str] = None
+    email: Optional[str] = None
 
 
 class AddFriendReq(BaseModel):
@@ -1583,7 +1586,7 @@ async def get_admin_local_profile(request: Request):
     with _db_lock:
         conn = _get_conn()
         row = conn.execute(
-            "SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone FROM users WHERE user_id = 'ADMIN'"
+            "SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email FROM users WHERE user_id = 'ADMIN'"
         ).fetchone()
         conn.close()
     if not row:
@@ -1597,6 +1600,7 @@ async def get_admin_local_profile(request: Request):
             "status": row["status"],
             "avatar_url": row["avatar_url"] or "",
             "phone": row["phone"] or "",
+            "email": row["email"] or "",
         },
     }
 
@@ -1791,7 +1795,7 @@ async def login_by_id(req: LoginReq, request: Request):
     with _db_lock:
         conn = _get_conn()
         row = conn.execute(
-            "SELECT user_id, username, role, status, avatar_url, password_hash, session_token FROM users WHERE user_id = ?",
+            "SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email, password_hash, session_token FROM users WHERE user_id = ?",
             (uid,),
         ).fetchone()
 
@@ -1858,6 +1862,8 @@ async def login_by_id(req: LoginReq, request: Request):
             "role": row["role"],
             "status": row["status"],
             "avatar_url": row["avatar_url"] or "",
+            "phone": row["phone"] or "",
+            "email": row["email"] or "",
         },
     }
 
@@ -2236,6 +2242,11 @@ async def update_profile(req: UpdateProfileReq):
                 "UPDATE users SET phone = ? WHERE user_id = ?",
                 (req.phone.strip(), uid),
             )
+        if req.email is not None:
+            cur.execute(
+                "UPDATE users SET email = ? WHERE user_id = ?",
+                (req.email.strip(), uid),
+            )
         conn.commit()
         conn.close()
 
@@ -2254,13 +2265,13 @@ async def search_users_api(q: str = "", user_id: str = ""):
         conn = _get_conn()
         rows = conn.execute(
             """
-            SELECT user_id, username, avatar_url, COALESCE(phone, '') AS phone
+            SELECT user_id, username, avatar_url, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email
             FROM users
             WHERE user_id != ?
-              AND (UPPER(user_id) LIKE UPPER(?) OR LOWER(username) LIKE LOWER(?) OR REPLACE(COALESCE(phone,''), ' ', '') LIKE ?)
+              AND (UPPER(user_id) LIKE UPPER(?) OR LOWER(username) LIKE LOWER(?) OR REPLACE(COALESCE(phone,''), ' ', '') LIKE ? OR LOWER(COALESCE(email,'')) LIKE LOWER(?))
             LIMIT 15
             """,
-            (uid, like, like, f"%{q_clean.replace(' ', '')}%"),
+            (uid, like, like, f"%{q_clean.replace(' ', '')}%", like),
         ).fetchall()
         conn.close()
     return {
@@ -2270,6 +2281,7 @@ async def search_users_api(q: str = "", user_id: str = ""):
                 "username": r["username"],
                 "avatar_url": r["avatar_url"] or "",
                 "phone": r["phone"] or "",
+                "email": r["email"] or "",
                 "online": bool(getattr(manager, "is_online", lambda _: False)(r["user_id"])),
             }
             for r in rows

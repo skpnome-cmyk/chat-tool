@@ -551,6 +551,7 @@
     body.light-mode #side-menu-drawer { background: #ffffff !important; color: #0f172a !important; }
     body.light-mode #side-menu-drawer > div:first-child { background: #f1f5f9 !important; border-bottom-color: #e2e8f0 !important; }
     body.light-mode #side-menu-drawer button, body.light-mode #side-menu-drawer > div > div { color: #0f172a !important; }
+    body.light-mode #menu-phone, body.light-mode #menu-email { color: #0f172a !important; }
     body.light-mode #settings-submenu { background: #f8fafc !important; }
     body.light-mode #profile-modal > div,
     body.light-mode #friend-profile-modal > div,
@@ -742,13 +743,21 @@
     }
     .admin-collapse-btn:hover { background: rgba(56,189,248,0.28); color: #fff; }
     .admin-https-btn {
-      width: 100%; padding: 8px 10px; border: none; border-radius: 7px;
+      flex: 1; padding: 8px 10px; border: none; border-radius: 7px;
       background: #16a34a; color: #ffffff; font-size: 13px; font-weight: 800;
       cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
     }
     .admin-https-btn:hover { background: #15803d; }
     .admin-https-btn.idle { background: #0f766e; }
     .admin-https-btn.idle:hover { background: #115e59; }
+    .admin-https-dots {
+      width: 34px; height: 34px; border: none; border-radius: 7px;
+      background: rgba(255,255,255,0.12); color: #f8fafc;
+      font-size: 18px; font-weight: 900; line-height: 1;
+      cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .admin-https-dots:hover { background: rgba(56,189,248,0.32); color: #ffffff; }
     .admin-filter-inp {
       width: 100%; padding: 6px 10px; border-radius: 7px;
       border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
@@ -807,8 +816,8 @@
     body.light-mode #admin-user-ctx button { color: #0f172a !important; }
     body.light-mode #admin-user-ctx button:hover { background: #008dce !important; color: #ffffff !important; }
     body.light-mode #admin-user-ctx .ctx-sep { background: #e2e8f0 !important; }
-    body.light-mode #admin-gen-modal > div, body.light-mode #admin-loc-modal > div, body.light-mode #admin-domain-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
-    body.light-mode #admin-gen-modal input, body.light-mode #admin-domain-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-gen-modal > div, body.light-mode #admin-loc-modal > div, body.light-mode #admin-domain-modal > div, body.light-mode #edit-my-contact-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-gen-modal input, body.light-mode #admin-domain-modal input, body.light-mode #edit-my-contact-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
 
     /* MOBILE RESPONSIVE */
     @media (max-width: 768px) {
@@ -1267,11 +1276,17 @@
           </div>
         </div>
         <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;">
-          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-            <span style="opacity:0.75;">Phone Number:</span>
-            <b id="menu-phone" style="margin-left:4px;color:#38bdf8;">Not set</b>
+          <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span style="opacity:0.8;min-width:44px;font-weight:700;">Mobile</span>
+              <b id="menu-phone" style="color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Not set</b>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span style="opacity:0.8;min-width:44px;font-weight:700;">Email</span>
+              <b id="menu-email" style="color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Not set</b>
+            </div>
           </div>
-          <button type="button" onclick="editPhoneNumber()" title="Edit Phone Number" style="padding:3px 8px;border:none;border-radius:6px;background:rgba(56,189,248,0.2);color:#7dd3fc;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✏️</button>
+          <button type="button" onclick="openEditMyContactModal()" title="Edit Mobile & Email" style="padding:5px 10px;border:none;border-radius:7px;background:rgba(56,189,248,0.22);color:#7dd3fc;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;">✏️</button>
         </div>
       </div>
       <div id="menu-main-view" style="flex:1;overflow-y:auto;padding:8px 0;">
@@ -1401,6 +1416,27 @@
       </div>
     </div>
 
+    <!-- EDIT MOBILE & EMAIL MODAL -->
+    <div id="edit-my-contact-modal" onclick="if(event.target===this)closeEditMyContactModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:11500;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:380px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div style="font-size:16px;font-weight:800;margin-bottom:12px;color:#38bdf8;">✏️ Edit Contact Info</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Mobile</div>
+            <input id="emc-phone" type="tel" placeholder="+855 99 322 967" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Email</div>
+            <input id="emc-email" type="email" placeholder="abcde@gmail.com" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+          <button type="button" onclick="closeEditMyContactModal()" style="padding:8px 14px;border:none;border-radius:8px;background:rgba(255,255,255,0.12);color:inherit;font-weight:700;cursor:pointer;">Cancel</button>
+          <button type="button" onclick="saveMyContactInfo()" style="padding:8px 18px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:800;cursor:pointer;">Save</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ADMIN USER CONTEXT MENU -->
     <div id="admin-user-ctx"></div>
 
@@ -1412,7 +1448,10 @@
             <button type="button" class="admin-gen-btn" onclick="openAdminGenModal()">Generate ID</button>
             <button type="button" class="admin-collapse-btn" onclick="closeAdminPanel()" title="Hide Admin Panel">«</button>
           </div>
-          <button type="button" class="admin-https-btn" id="admin-https-btn" onclick="onAdminHttpsClick()" oncontextmenu="openAdminHttpsMenu(event);return false;" title="Left-click: Copy/Start Public HTTPS | Right-click: Tunnel Menu">🌐 HTTPS</button>
+          <div class="admin-top-bar">
+            <button type="button" class="admin-https-btn" id="admin-https-btn" onclick="onAdminHttpsClick()" oncontextmenu="openAdminHttpsMenu(event);return false;" title="Left-click: Copy/Start Public HTTPS | Right-click: Menu">🌐 HTTPS</button>
+            <button type="button" class="admin-https-dots" id="admin-https-dots-btn" onclick="event.stopPropagation();openAdminHttpsMenu(event);" title="Admin HTTPS & Fixed Domain Menu">⋮</button>
+          </div>
           <input id="admin-user-filter" class="admin-filter-inp" type="text" oninput="renderAdminUsersTable()" placeholder="🔍 Filter ID / Name..." />
         </div>
         <div class="admin-tbl-hdr">
@@ -5137,10 +5176,12 @@ function openSideMenu() {
     const mn = document.getElementById("menu-name");
     const mi = document.getElementById("menu-id");
     const mp = document.getElementById("menu-phone");
+    const me = document.getElementById("menu-email");
     const ma = document.getElementById("menu-avatar");
     if (mn) mn.textContent = currentUser.username || "User";
     if (mi) mi.textContent = "ID: " + (currentUser.user_id || "-");
     if (mp) mp.textContent = currentUser.phone ? currentUser.phone : "Not set";
+    if (me) me.textContent = currentUser.email ? currentUser.email : "Not set";
     if (ma) {
       const av = document.getElementById("my-avatar");
       if (av) ma.innerHTML = av.innerHTML;
@@ -5185,21 +5226,46 @@ async function openSettingsSection(sec) {
     else title.textContent = "⚙️ Profile, Theme & Ringtone";
   }
 }
-async function editPhoneNumber() {
+function openEditMyContactModal() {
   if (!currentUser) return;
-  const phone = await appPrompt("Phone Number", currentUser.phone || "", "+855 99 322 967");
-  if (phone === null) return;
-  const res = await fetch("/api/profile/update", {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ user_id: currentUser.user_id, phone: phone.trim() })
-  });
-  if (res.ok) {
-    currentUser.phone = phone.trim();
-    const mp = document.getElementById("menu-phone");
-    if (mp) mp.textContent = currentUser.phone || "Not set";
-    appAlert("Phone number saved!");
+  const pEl = document.getElementById("emc-phone");
+  const eEl = document.getElementById("emc-email");
+  if (pEl) pEl.value = currentUser.phone || "";
+  if (eEl) eEl.value = currentUser.email || "";
+  const m = document.getElementById("edit-my-contact-modal");
+  if (m) m.style.display = "flex";
+  setTimeout(() => { try { pEl && pEl.focus(); } catch(_){} }, 50);
+}
+function closeEditMyContactModal() {
+  const m = document.getElementById("edit-my-contact-modal");
+  if (m) m.style.display = "none";
+}
+async function saveMyContactInfo() {
+  if (!currentUser) return;
+  const phone = (document.getElementById("emc-phone")?.value || "").trim();
+  const email = (document.getElementById("emc-email")?.value || "").trim();
+  try {
+    const res = await fetch("/api/profile/update", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: currentUser.user_id, phone, email })
+    });
+    if (res.ok) {
+      currentUser.phone = phone;
+      currentUser.email = email;
+      const mp = document.getElementById("menu-phone");
+      const me = document.getElementById("menu-email");
+      if (mp) mp.textContent = currentUser.phone || "Not set";
+      if (me) me.textContent = currentUser.email || "Not set";
+      closeEditMyContactModal();
+      appAlert("✅ Contact info saved!");
+    } else {
+      appAlert("Failed to save contact info.");
+    }
+  } catch (e) {
+    appAlert("Error: " + e.message);
   }
 }
+async function editPhoneNumber() { openEditMyContactModal(); }
 async function openPhoneContacts() {
   if (navigator.contacts && navigator.contacts.select) {
     try {
@@ -6205,9 +6271,14 @@ function _showAdminCtxMenu(evt, html) {
   m.innerHTML = html;
   m.style.display = "block";
   const mw = m.offsetWidth || 240;
-  const mh = m.offsetHeight || 280;
-  let x = evt.clientX;
-  let y = evt.clientY;
+  const mh = m.offsetHeight || 260;
+  let x = (evt && evt.clientX) ? evt.clientX : 0;
+  let y = (evt && evt.clientY) ? evt.clientY : 0;
+  if ((!x && !y) && evt && evt.currentTarget && evt.currentTarget.getBoundingClientRect) {
+    const r = evt.currentTarget.getBoundingClientRect();
+    x = r.left;
+    y = r.bottom + 4;
+  }
   if (x + mw > window.innerWidth - 8) x = Math.max(8, window.innerWidth - mw - 8);
   if (y + mh > window.innerHeight - 8) y = Math.max(8, window.innerHeight - mh - 8);
   m.style.left = x + "px";
