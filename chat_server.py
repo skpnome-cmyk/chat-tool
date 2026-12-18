@@ -16,6 +16,7 @@ import base64
 import datetime
 import hashlib
 import hmac
+import html as _html
 import io
 import ipaddress
 import json
@@ -29,6 +30,7 @@ import sqlite3
 import string
 import struct
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -41,6 +43,7 @@ from typing import Dict, List, Optional, Set
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
+from starlette.background import BackgroundTask
 import uvicorn
 import web_push
 
@@ -222,6 +225,24 @@ def init_db():
                 k TEXT PRIMARY KEY,
                 v TEXT DEFAULT ''
             );
+
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                session_token TEXT DEFAULT '',
+                ip TEXT DEFAULT '',
+                city TEXT DEFAULT '',
+                country TEXT DEFAULT '',
+                isp TEXT DEFAULT '',
+                user_agent TEXT DEFAULT '',
+                device_label TEXT DEFAULT '',
+                platform TEXT DEFAULT '',
+                source TEXT DEFAULT 'login',
+                status TEXT DEFAULT 'active',
+                created_at TEXT NOT NULL,
+                last_seen TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_user_sessions_uid ON user_sessions(user_id, last_seen);
             """
         )
         # Auto-migrate existing DBs to include seen_by, album_id & auth columns
@@ -307,15 +328,19 @@ if supabase_sync and supabase_sync.is_enabled():
 class ConnectionManager:
     def __init__(self):
         self.active: Dict[str, Set[WebSocket]] = {}
+        self.ws_meta: Dict[WebSocket, dict] = {}
 
-    async def connect(self, user_id: str, ws: WebSocket):
+    async def connect(self, user_id: str, ws: WebSocket, meta: Optional[dict] = None):
         await ws.accept()
         self.active.setdefault(user_id, set()).add(ws)
+        if meta:
+            self.ws_meta[ws] = meta
         await self.broadcast_all(
             {"event": "presence", "user_id": user_id, "online": True}
         )
 
     async def disconnect(self, user_id: str, ws: WebSocket):
+        self.ws_meta.pop(ws, None)
         sockets = self.active.get(user_id)
         if sockets and ws in sockets:
             sockets.discard(ws)
@@ -324,6 +349,17 @@ class ConnectionManager:
                 await self.broadcast_all(
                     {"event": "presence", "user_id": user_id, "online": False}
                 )
+
+    def get_user_ws_meta(self, user_id: str) -> List[dict]:
+        sockets = list(self.active.get(user_id, []))
+        out = []
+        for ws in sockets:
+            m = self.ws_meta.get(ws)
+            if m:
+                out.append(dict(m))
+            else:
+                out.append({"device_label": "Active Connection", "platform": "Web", "ip": "", "connected_at": ""})
+        return out
 
     def is_online(self, user_id: str) -> bool:
         return bool(self.active.get(user_id))
@@ -349,6 +385,7 @@ class ConnectionManager:
     async def kick_user(self, user_id: str, reason: str = "Account disabled by Admin"):
         sockets = list(self.active.get(user_id, []))
         for ws in sockets:
+            self.ws_meta.pop(ws, None)
             try:
                 await ws.send_json({"event": "kicked", "reason": reason})
                 await ws.close(code=4003)
@@ -523,6 +560,301 @@ def _record_user_ip(uid: str, ip_str: str):
             conn.close()
     except Exception:
         pass
+
+
+def _parse_user_agent(ua: str) -> tuple:
+    """Returns (device_label, platform) from a User-Agent string."""
+    s = (ua or "").strip()
+    sl = s.lower()
+    if not s:
+        return ("Unknown Device", "Unknown")
+
+    if "iphone" in sl:
+        platform = "iOS"
+        dev = "iPhone"
+    elif "ipad" in sl:
+        platform = "iPadOS"
+        dev = "iPad"
+    elif "android" in sl:
+        platform = "Android"
+        m = re.search(r"Android\s+([0-9.]+);\s*([^;)]+)", s, re.I)
+        model = m.group(2).strip() if m else "Android"
+        if model.lower() in ("k", "mobile", "wv"):
+            model = "Android"
+        dev = f"{model}" if "android" in model.lower() else f"Android ({model[:28]})"
+    elif "windows" in sl:
+        platform = "Windows"
+        dev = "Windows PC"
+    elif "macintosh" in sl or "mac os x" in sl:
+        platform = "macOS"
+        dev = "Mac"
+    elif "linux" in sl:
+        platform = "Linux"
+        dev = "Linux"
+    elif "python" in sl or "toolchat" in sl or "okhttp" in sl or "dalvik" in sl:
+        platform = "Desktop / App"
+        dev = "Tool Chat App"
+    else:
+        platform = "Other"
+        dev = s[:36]
+
+    if "wv)" in sl or "; wv" in sl:
+        browser = "App WebView"
+    elif "edg/" in sl or "edga/" in sl or "edgios/" in sl:
+        browser = "Edge"
+    elif "opr/" in sl or "opera" in sl:
+        browser = "Opera"
+    elif "crios/" in sl or ("chrome/" in sl and "edg/" not in sl):
+        browser = "Chrome"
+    elif "fxios/" in sl or "firefox/" in sl:
+        browser = "Firefox"
+    elif "safari/" in sl and "chrome/" not in sl:
+        browser = "Safari"
+    elif "python" in sl or "toolchat" in sl:
+        browser = "Native Client"
+    else:
+        browser = "Browser"
+
+    return (f"{dev} • {browser}", platform)
+
+
+def _record_user_session(
+    uid: str,
+    ip_str: str,
+    user_agent: str = "",
+    session_token: str = "",
+    source: str = "login",
+):
+    if not uid:
+        return
+    uid = uid.strip().upper()
+    ip_val = (ip_str or "").strip()
+    ua_val = (user_agent or "").strip()[:360]
+    device_label, platform = _parse_user_agent(ua_val)
+    now = _now_str()
+    tok_hint = (session_token[:12] + "...") if session_token and len(session_token) > 12 else (session_token or "")
+    try:
+        with _db_lock:
+            conn = _get_conn()
+            u = conn.execute(
+                "SELECT last_ip, last_city, last_country, last_isp FROM users WHERE user_id = ?",
+                (uid,),
+            ).fetchone()
+            city = (u["last_city"] or "") if (u and (u["last_ip"] or "") == ip_val) else ""
+            country = (u["last_country"] or "") if (u and (u["last_ip"] or "") == ip_val) else ""
+            isp = (u["last_isp"] or "") if (u and (u["last_ip"] or "") == ip_val) else ""
+
+            existing = conn.execute(
+                """
+                SELECT id FROM user_sessions
+                WHERE user_id = ? AND ip = ? AND device_label = ? AND status = 'active'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (uid, ip_val, device_label),
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    """
+                    UPDATE user_sessions
+                    SET last_seen = ?, user_agent = CASE WHEN ? != '' THEN ? ELSE user_agent END,
+                        session_token = CASE WHEN ? != '' THEN ? ELSE session_token END,
+                        city = CASE WHEN ? != '' THEN ? ELSE city END,
+                        country = CASE WHEN ? != '' THEN ? ELSE country END,
+                        isp = CASE WHEN ? != '' THEN ? ELSE isp END,
+                        source = ?
+                    WHERE id = ?
+                    """,
+                    (now, ua_val, ua_val, tok_hint, tok_hint, city, city, country, country, isp, isp, source, existing["id"]),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO user_sessions
+                    (user_id, session_token, ip, city, country, isp, user_agent, device_label, platform, source, status, created_at, last_seen)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+                    """,
+                    (uid, tok_hint, ip_val, city, country, isp, ua_val, device_label, platform, source, now, now),
+                )
+                # Trim old session rows beyond 100 per user
+                conn.execute(
+                    """
+                    DELETE FROM user_sessions
+                    WHERE user_id = ? AND id NOT IN (
+                        SELECT id FROM user_sessions WHERE user_id = ? ORDER BY id DESC LIMIT 100
+                    )
+                    """,
+                    (uid, uid),
+                )
+            conn.commit()
+            conn.close()
+    except Exception:
+        pass
+
+
+def _get_user_sessions_report(uid: str):
+    uid = uid.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        u_row = conn.execute(
+            """
+            SELECT user_id, username, role, status, avatar_url,
+                   COALESCE(phone, '') AS phone, COALESCE(email, '') AS email,
+                   last_ip, last_city, last_country, last_isp, last_loc_source, last_loc_at, created_at
+            FROM users WHERE user_id = ?
+            """,
+            (uid,),
+        ).fetchone()
+        if not u_row:
+            conn.close()
+            return None
+        sess_rows = conn.execute(
+            """
+            SELECT id, session_token, ip, city, country, isp, user_agent, device_label, platform, source, status, created_at, last_seen
+            FROM user_sessions WHERE user_id = ?
+            ORDER BY last_seen DESC, id DESC LIMIT 100
+            """,
+            (uid,),
+        ).fetchall()
+        push_rows = conn.execute(
+            """
+            SELECT endpoint, user_agent, created_at
+            FROM push_subscriptions WHERE user_id = ?
+            ORDER BY created_at DESC
+            """,
+            (uid,),
+        ).fetchall()
+        conn.close()
+
+    user_info = dict(u_row)
+    sessions = [dict(r) for r in sess_rows]
+    # Fallback legacy record if user logged in before user_sessions table existed
+    if not sessions and (user_info.get("last_ip") or user_info.get("last_loc_at")):
+        sessions.append(
+            {
+                "id": 0,
+                "session_token": "",
+                "ip": user_info.get("last_ip") or "",
+                "city": user_info.get("last_city") or "",
+                "country": user_info.get("last_country") or "",
+                "isp": user_info.get("last_isp") or "",
+                "user_agent": "",
+                "device_label": "Last Known Device",
+                "platform": "Unknown",
+                "source": user_info.get("last_loc_source") or "legacy",
+                "status": "active" if manager.is_online(uid) else "historical",
+                "created_at": user_info.get("created_at") or "",
+                "last_seen": user_info.get("last_loc_at") or user_info.get("created_at") or "",
+            }
+        )
+
+    push_devices = []
+    for pr in push_rows:
+        dev_label, plat = _parse_user_agent(pr["user_agent"] or "")
+        ep = pr["endpoint"] or ""
+        try:
+            ep_host = urllib.parse.urlparse(ep).netloc
+        except Exception:
+            ep_host = ""
+        push_devices.append(
+            {
+                "device_label": dev_label,
+                "platform": plat,
+                "user_agent": pr["user_agent"] or "",
+                "push_service": ep_host,
+                "created_at": pr["created_at"] or "",
+            }
+        )
+
+    live_conns = manager.get_user_ws_meta(uid)
+    return {
+        "ok": True,
+        "exported_at": _now_str(),
+        "user": user_info,
+        "online": manager.is_online(uid),
+        "live_connections": live_conns,
+        "sessions": sessions,
+        "push_devices": push_devices,
+        "total_sessions": len(sessions),
+        "total_live": len(live_conns),
+        "total_push_devices": len(push_devices),
+    }
+
+
+def _render_sessions_html(report: dict) -> str:
+    u = report["user"]
+    e = _html.escape
+    live_rows = ""
+    for i, c in enumerate(report.get("live_connections") or [], 1):
+        live_rows += (
+            f"<tr><td>{i}</td><td><span class='badge on'>LIVE</span></td>"
+            f"<td>{e(c.get('device_label') or '-')}</td><td>{e(c.get('platform') or '-')}</td>"
+            f"<td>{e(c.get('ip') or '-')}</td><td>{e(c.get('connected_at') or '-')}</td></tr>"
+        )
+    if not live_rows:
+        live_rows = "<tr><td colspan='6' style='text-align:center;color:#64748b;'>No live WebSocket connections right now.</td></tr>"
+
+    sess_rows = ""
+    for i, s in enumerate(report.get("sessions") or [], 1):
+        loc = ", ".join([x for x in (s.get("city"), s.get("country")) if x]) or "-"
+        st = (s.get("status") or "active").lower()
+        cls = "on" if st == "active" else "off"
+        sess_rows += (
+            f"<tr><td>{i}</td><td><span class='badge {cls}'>{e(st.upper())}</span></td>"
+            f"<td><b>{e(s.get('device_label') or '-')}</b><div class='sub'>{e((s.get('user_agent') or '')[:120])}</div></td>"
+            f"<td>{e(s.get('ip') or '-')}</td><td>{e(loc)}</td><td>{e(s.get('isp') or '-')}</td>"
+            f"<td>{e(s.get('created_at') or '-')}</td><td>{e(s.get('last_seen') or '-')}</td></tr>"
+        )
+    if not sess_rows:
+        sess_rows = "<tr><td colspan='8' style='text-align:center;color:#64748b;'>No recorded sessions yet.</td></tr>"
+
+    push_rows = ""
+    for i, p in enumerate(report.get("push_devices") or [], 1):
+        push_rows += (
+            f"<tr><td>{i}</td><td>{e(p.get('device_label') or '-')}</td>"
+            f"<td>{e(p.get('platform') or '-')}</td><td>{e(p.get('push_service') or '-')}</td>"
+            f"<td>{e(p.get('created_at') or '-')}</td></tr>"
+        )
+    if not push_rows:
+        push_rows = "<tr><td colspan='5' style='text-align:center;color:#64748b;'>No Push notification devices registered.</td></tr>"
+
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sessions Backup — {e(u['user_id'])}</title>
+<style>
+body{{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Khmer OS Siemreap",sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:24px;}}
+.wrap{{max-width:1100px;margin:0 auto;}}
+.hdr{{background:linear-gradient(135deg,#00557f,#008dce);color:#fff;padding:22px 26px;border-radius:14px;margin-bottom:20px;box-shadow:0 8px 24px rgba(0,85,127,0.18);}}
+.hdr h1{{margin:0 0 8px;font-size:21px;}}
+.hdr .meta{{font-size:13px;opacity:.92;line-height:1.6;}}
+.card{{background:#fff;border-radius:12px;padding:18px 20px;margin-bottom:18px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow-x:auto;}}
+.card h2{{margin:0 0 12px;font-size:15.5px;color:#00557f;}}
+table{{width:100%;border-collapse:collapse;font-size:13px;}}
+th,td{{padding:9px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;}}
+th{{background:#f0f9ff;color:#0369a1;font-weight:700;white-space:nowrap;}}
+.sub{{font-size:11px;color:#64748b;margin-top:2px;word-break:break-all;}}
+.badge{{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;}}
+.badge.on{{background:#dcfce7;color:#15803d;}}
+.badge.off{{background:#fee2e2;color:#b91c1c;}}
+</style></head><body><div class="wrap">
+<div class="hdr">
+  <h1>🖥️ Tool Chat — All Sessions Backup</h1>
+  <div class="meta">
+    <b>Agent:</b> {e(u.get('username') or u['user_id'])} (<code>{e(u['user_id'])}</code>) &nbsp;|&nbsp;
+    <b>Status:</b> {e((u.get('status') or 'active').upper())} ({'ONLINE' if report.get('online') else 'OFFLINE'}) &nbsp;|&nbsp;
+    <b>Mobile:</b> {e(u.get('phone') or '-')} &nbsp;|&nbsp; <b>Email:</b> {e(u.get('email') or '-')}<br>
+    <b>Exported At:</b> {e(report.get('exported_at') or '')} &nbsp;|&nbsp;
+    <b>Live Connections:</b> {report.get('total_live',0)} &nbsp;|&nbsp;
+    <b>Session History:</b> {report.get('total_sessions',0)} &nbsp;|&nbsp;
+    <b>Push Devices:</b> {report.get('total_push_devices',0)}
+  </div>
+</div>
+<div class="card"><h2>🟢 Live Active Connections ({report.get('total_live',0)})</h2>
+<table><thead><tr><th>#</th><th>State</th><th>Device / Browser</th><th>Platform</th><th>IP Address</th><th>Connected At</th></tr></thead><tbody>{live_rows}</tbody></table></div>
+<div class="card"><h2>📜 Session History ({report.get('total_sessions',0)})</h2>
+<table><thead><tr><th>#</th><th>Status</th><th>Device / Browser</th><th>IP Address</th><th>Location</th><th>ISP</th><th>First Seen</th><th>Last Seen</th></tr></thead><tbody>{sess_rows}</tbody></table></div>
+<div class="card"><h2>🔔 Registered Push Notification Devices ({report.get('total_push_devices',0)})</h2>
+<table><thead><tr><th>#</th><th>Device / Browser</th><th>Platform</th><th>Push Service</th><th>Registered At</th></tr></thead><tbody>{push_rows}</tbody></table></div>
+</div></body></html>"""
 
 
 def _geolocate_ip(ip_str: str) -> dict:
@@ -1852,6 +2184,13 @@ async def login_by_id(req: LoginReq, request: Request):
 
     if client_ip:
         _record_user_ip(uid, client_ip)
+    _record_user_session(
+        uid,
+        client_ip,
+        request.headers.get("user-agent", ""),
+        session_token=new_tok,
+        source="token_login" if tok else "password_login",
+    )
 
     return {
         "ok": True,
@@ -2098,6 +2437,1002 @@ async def admin_check_user_location(user_id: str):
         "last_seen": loc_at,
         "google_maps_url": maps_url,
     }
+
+
+def _safe_remove_file(path: str):
+    try:
+        if path and os.path.exists(path):
+            os.remove(path)
+    except Exception:
+        pass
+
+
+@app.get("/api/admin/user/{user_id}/sessions")
+async def admin_get_user_sessions(user_id: str):
+    report = _get_user_sessions_report(user_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="User ID not found")
+    return report
+
+
+@app.post("/api/admin/user/{user_id}/sessions/revoke")
+async def admin_revoke_user_sessions(user_id: str):
+    uid = user_id.strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User ID not found")
+        conn.execute("UPDATE users SET session_token = '' WHERE user_id = ?", (uid,))
+        conn.execute(
+            "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE user_id = ? AND status = 'active'",
+            (now, uid),
+        )
+        conn.commit()
+        conn.close()
+    await manager.kick_user(uid, "All sessions terminated by Admin. Please login again.")
+    return {"ok": True, "user_id": uid, "message": "All sessions terminated"}
+
+
+@app.get("/api/admin/user/{user_id}/backup_sessions")
+async def admin_backup_user_sessions(user_id: str, fmt: str = "html"):
+    report = _get_user_sessions_report(user_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="User ID not found")
+    uid = report["user"]["user_id"]
+    date_tag = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    if (fmt or "html").strip().lower() == "json":
+        payload = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
+        return Response(
+            content=payload,
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="Backup_Sessions_{uid}_{date_tag}.json"'},
+        )
+    html_doc = _render_sessions_html(report).encode("utf-8")
+    return Response(
+        content=html_doc,
+        media_type="text/html; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="Backup_Sessions_{uid}_{date_tag}.html"'},
+    )
+
+
+_VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".3gp", ".flv", ".wmv", ".mpeg", ".mpg"}
+_AUDIO_EXTS = {".wav", ".mp3", ".ogg", ".m4a", ".aac", ".opus", ".flac", ".amr"}
+
+
+def _classify_export_media(m: dict) -> str:
+    """Returns 'photo' | 'video' | 'voice' | 'file' | '' for a message."""
+    f_url = (m.get("file_url") or "").strip()
+    if not f_url:
+        return ""
+    mt = (m.get("msg_type") or "").strip().lower()
+    fname = (m.get("file_name") or os.path.basename(f_url) or "").strip()
+    fl = fname.lower()
+    ext = os.path.splitext(fl)[1]
+    if mt in ("voice", "audio") or fl.startswith("voice_") or ext in _AUDIO_EXTS:
+        return "voice"
+    if mt == "image" or ext in _IMAGE_EXTS:
+        return "photo"
+    if mt == "video" or ext in _VIDEO_EXTS or ext == ".webm":
+        return "video"
+    return "file"
+
+
+def _fmt_bytes(n: int) -> str:
+    try:
+        v = float(n)
+    except Exception:
+        return "0 B"
+    for unit in ("B", "KB", "MB", "GB"):
+        if v < 1024.0 or unit == "GB":
+            return f"{v:.1f} {unit}" if unit != "B" else f"{int(v)} B"
+        v /= 1024.0
+    return f"{int(n)} B"
+
+
+def _avatar_initials(name: str) -> str:
+    s = (name or "?").strip()
+    parts = [p for p in s.split() if p]
+    if len(parts) >= 2:
+        return (parts[0][0] + parts[1][0]).upper()
+    return s[:2].upper() if s else "?"
+
+
+def _avatar_color_idx(key: str) -> int:
+    h = 0
+    for ch in (key or "A"):
+        h = (h * 31 + ord(ch)) % 8
+    return (h % 8) + 1
+
+
+def _linkify_escaped(text: str) -> str:
+    """Escapes text and turns URLs into clickable anchor tags."""
+    if not text:
+        return ""
+    out = []
+    last = 0
+    for m in _URL_REGEX.finditer(text):
+        out.append(_html.escape(text[last:m.start()]))
+        raw = m.group(0)
+        clean = raw.rstrip(".,;:!?)]}\"'")
+        trail = raw[len(clean):]
+        href = clean if clean.lower().startswith(("http://", "https://")) else f"https://{clean}"
+        out.append(f'<a href="{_html.escape(href, quote=True)}" target="_blank" rel="noopener">{_html.escape(clean)}</a>')
+        if trail:
+            out.append(_html.escape(trail))
+        last = m.end()
+    out.append(_html.escape(text[last:]))
+    return "".join(out).replace("\n", "<br>")
+
+
+_EXPORT_CSS = """/* Tool Chat Full Data Export — Telegram Desktop Inspired */
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 0; background: #eef2f6; color: #1e293b;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Khmer OS Siemreap", "Noto Sans Khmer", sans-serif;
+  font-size: 14px; line-height: 1.5;
+}
+a { color: #0284c7; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.page_wrap { max-width: 760px; margin: 0 auto; min-height: 100vh; background: #ffffff; box-shadow: 0 0 28px rgba(15,23,42,0.08); }
+.page_wrap.wide { max-width: 1040px; }
+.page_header {
+  position: sticky; top: 0; z-index: 50;
+  background: #ffffff; border-bottom: 1px solid #e2e8f0;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 20px;
+}
+.page_header .back_link {
+  display: inline-flex; align-items: center; gap: 10px;
+  color: #0f172a; font-size: 17px; font-weight: 700; text-decoration: none;
+}
+.page_header .back_link:hover { color: #008dce; }
+.page_header .back_arrow {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 50%; background: #f1f5f9; font-size: 16px;
+}
+.page_header .sub_meta { font-size: 12px; color: #64748b; }
+.page_body { padding: 0; }
+.personal_info {
+  padding: 24px 24px 20px; display: flex; gap: 20px; justify-content: space-between; align-items: flex-start;
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+}
+.personal_rows { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; }
+.p_row .label { font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+.p_row .value { font-size: 14.5px; font-weight: 700; color: #0f172a; word-break: break-word; }
+.userpic {
+  border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 800; flex-shrink: 0; user-select: none; overflow: hidden;
+}
+.userpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.userpic1 { background: #e17076; } .userpic2 { background: #7bc862; }
+.userpic3 { background: #e5ca77; } .userpic4 { background: #65aadd; }
+.userpic5 { background: #a695e7; } .userpic6 { background: #ee7aae; }
+.userpic7 { background: #6ec9cb; } .userpic8 { background: #faa774; }
+.divider { height: 10px; background: #f1f5f9; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+.sections { padding: 6px 0; }
+.section_item {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 14px 24px; color: #0f172a; text-decoration: none; border-bottom: 1px solid #f1f5f9;
+  transition: background 0.14s;
+}
+.section_item:hover { background: #f0f9ff; text-decoration: none; }
+.section_left { display: flex; align-items: center; gap: 14px; }
+.section_ico {
+  width: 38px; height: 38px; border-radius: 10px; background: #e0f2fe; color: #0284c7;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0;
+}
+.section_title { font-size: 15px; font-weight: 700; color: #0f172a; }
+.section_sub { font-size: 12px; color: #64748b; }
+.section_count {
+  font-size: 13.5px; font-weight: 700; color: #0284c7; background: #e0f2fe;
+  padding: 3px 11px; border-radius: 999px; white-space: nowrap;
+}
+.page_about { padding: 18px 24px; color: #64748b; font-size: 12.5px; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+.search_bar { padding: 12px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+.search_bar input {
+  width: 100%; padding: 9px 14px; border: 1px solid #cbd5e1; border-radius: 999px;
+  font-size: 13.5px; outline: none; background: #fff;
+}
+.search_bar input:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2,132,199,0.12); }
+.entry_list { padding: 6px 0; }
+.entry_row {
+  display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+  border-bottom: 1px solid #f1f5f9; color: #0f172a; text-decoration: none;
+}
+.entry_row:hover { background: #f0f9ff; text-decoration: none; }
+.entry_body { flex: 1; min-width: 0; }
+.entry_top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.entry_name { font-weight: 700; font-size: 14.5px; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entry_tag { font-size: 11.5px; color: #64748b; white-space: nowrap; }
+.entry_details { font-size: 12.5px; color: #64748b; margin-top: 2px; }
+/* Chat messages */
+.history { padding: 12px 18px 28px; }
+.msg_service { text-align: center; margin: 16px 0 10px; }
+.msg_service span {
+  display: inline-block; padding: 3px 12px; border-radius: 999px;
+  background: #e2e8f0; color: #475569; font-size: 12px; font-weight: 700;
+}
+.msg_row { display: flex; gap: 12px; padding: 8px 10px; border-radius: 10px; margin-bottom: 4px; }
+.msg_row:hover { background: #f8fafc; }
+.msg_row.me { background: #f0f9ff; }
+.msg_row.me:hover { background: #e0f2fe; }
+.msg_body { flex: 1; min-width: 0; }
+.msg_head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+.msg_from { font-weight: 700; font-size: 13.5px; color: #0369a1; }
+.msg_date { font-size: 11.5px; color: #64748b; white-space: nowrap; }
+.msg_text { font-size: 14px; color: #0f172a; word-break: break-word; }
+.media_box { margin-top: 6px; }
+.media_photo_thumb {
+  max-width: 340px; max-height: 320px; border-radius: 10px; cursor: pointer;
+  border: 1px solid #e2e8f0; display: block; object-fit: cover;
+}
+.media_video { max-width: 420px; width: 100%; max-height: 320px; border-radius: 10px; background: #000; display: block; }
+.media_audio { width: 100%; max-width: 340px; height: 38px; display: block; }
+.file_card {
+  display: inline-flex; align-items: center; gap: 10px; padding: 9px 13px;
+  border-radius: 10px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #0f172a;
+  max-width: 100%;
+}
+.file_card:hover { background: #e0f2fe; border-color: #7dd3fc; text-decoration: none; }
+.file_ico { font-size: 22px; flex-shrink: 0; }
+.file_meta { min-width: 0; }
+.file_name { font-weight: 700; font-size: 13px; word-break: break-all; }
+.file_size { font-size: 11.5px; color: #64748b; }
+/* Galleries & Tables */
+.photo_grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; padding: 16px 20px; }
+.photo_card { border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #fff; }
+.photo_card img { width: 100%; height: 150px; object-fit: cover; display: block; cursor: pointer; }
+.photo_cap { padding: 7px 9px; font-size: 11.5px; color: #475569; }
+.media_list { padding: 14px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.media_item_card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; background: #fff; }
+.media_item_meta { font-size: 12px; color: #64748b; margin-top: 6px; }
+.tbl_wrap { padding: 12px 18px 24px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+th { background: #f0f9ff; color: #0369a1; font-weight: 700; white-space: nowrap; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.badge.on { background: #dcfce7; color: #15803d; }
+.badge.off { background: #fee2e2; color: #b91c1c; }
+.badge.info { background: #e0f2fe; color: #0369a1; }
+/* Lightbox */
+#lb { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88); z-index: 9999; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+#lb img { max-width: 95vw; max-height: 92vh; border-radius: 10px; box-shadow: 0 12px 48px rgba(0,0,0,0.5); }
+@media (max-width: 600px) {
+  .personal_info { flex-direction: column-reverse; padding: 18px 16px; }
+  .section_item { padding: 12px 16px; }
+  .history { padding: 10px 10px 20px; }
+}
+"""
+
+_EXPORT_JS = """function filterItems(q) {
+  q = (q || '').trim().toLowerCase();
+  var items = document.querySelectorAll('[data-search]');
+  for (var i = 0; i < items.length; i++) {
+    var hay = (items[i].getAttribute('data-search') || '').toLowerCase();
+    items[i].style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+  }
+}
+function openLightbox(src) {
+  var lb = document.getElementById('lb');
+  if (!lb) {
+    lb = document.createElement('div');
+    lb.id = 'lb';
+    lb.onclick = function() { lb.style.display = 'none'; };
+    lb.innerHTML = '<img id="lb-img" src=""/>';
+    document.body.appendChild(lb);
+  }
+  document.getElementById('lb-img').src = src;
+  lb.style.display = 'flex';
+}
+"""
+
+
+def _build_user_full_export_zip(uid: str) -> tuple:
+    """
+    Builds a Telegram Desktop–style complete offline DataExport ZIP on disk.
+    Returns (tmp_zip_path, download_filename, stats_dict).
+    """
+    uid = uid.strip().upper()
+    exported_at = _now_str()
+    date_ymd = datetime.datetime.now().strftime("%Y-%m-%d")
+    root = f"DataExport_{uid}_{date_ymd}"
+
+    # 1. Gather all DB records for this user in one fast lock acquisition
+    with _db_lock:
+        conn = _get_conn()
+        u_row = conn.execute(
+            """
+            SELECT user_id, username, role, status, avatar_url,
+                   COALESCE(phone, '') AS phone, COALESCE(email, '') AS email,
+                   last_ip, last_lat, last_lon, last_city, last_country, last_isp, last_loc_source, last_loc_at, created_at
+            FROM users WHERE user_id = ?
+            """,
+            (uid,),
+        ).fetchone()
+        if not u_row:
+            conn.close()
+            return (None, None, None)
+
+        all_users = {
+            r["user_id"]: dict(r)
+            for r in conn.execute(
+                "SELECT user_id, username, role, status, avatar_url, COALESCE(phone,'') AS phone, COALESCE(email,'') AS email, created_at FROM users"
+            ).fetchall()
+        }
+
+        friend_rows = conn.execute(
+            """
+            SELECT u.user_id, u.username, u.status, u.avatar_url,
+                   COALESCE(u.phone,'') AS phone, COALESCE(u.email,'') AS email, f.created_at AS added_at
+            FROM friends f
+            JOIN users u ON u.user_id = f.friend_id
+            WHERE f.user_id = ?
+            ORDER BY u.username ASC
+            """,
+            (uid,),
+        ).fetchall()
+
+        grp_rows = conn.execute(
+            """
+            SELECT g.group_id, g.name, COALESCE(g.description,'') AS description,
+                   COALESCE(g.group_type,'Private') AS group_type,
+                   COALESCE(g.avatar_url,'') AS avatar_url, g.created_by, g.created_at,
+                   COALESCE(gm.role,'member') AS my_role
+            FROM groups g
+            JOIN group_members gm ON gm.group_id = g.group_id
+            WHERE gm.user_id = ?
+            ORDER BY g.name ASC
+            """,
+            (uid,),
+        ).fetchall()
+
+        grp_members_map = {}
+        grp_ids = [r["group_id"] for r in grp_rows]
+        if grp_ids:
+            ph = ",".join("?" for _ in grp_ids)
+            for mr in conn.execute(
+                f"""
+                SELECT gm.group_id, gm.user_id, COALESCE(gm.role,'member') AS role,
+                       COALESCE(u.username, gm.user_id) AS username
+                FROM group_members gm
+                LEFT JOIN users u ON u.user_id = gm.user_id
+                WHERE gm.group_id IN ({ph})
+                ORDER BY gm.user_id ASC
+                """,
+                grp_ids,
+            ).fetchall():
+                grp_members_map.setdefault(mr["group_id"], []).append(dict(mr))
+
+            msg_rows = conn.execute(
+                f"""
+                SELECT id, sender_id, target_type, target_id, msg_type, content, file_url, file_name, created_at
+                FROM messages
+                WHERE (target_type = 'user' AND (sender_id = ? OR target_id = ?))
+                   OR (target_type = 'group' AND target_id IN ({ph}))
+                ORDER BY id ASC
+                """,
+                [uid, uid] + grp_ids,
+            ).fetchall()
+        else:
+            msg_rows = conn.execute(
+                """
+                SELECT id, sender_id, target_type, target_id, msg_type, content, file_url, file_name, created_at
+                FROM messages
+                WHERE target_type = 'user' AND (sender_id = ? OR target_id = ?)
+                ORDER BY id ASC
+                """,
+                (uid, uid),
+            ).fetchall()
+        conn.close()
+
+    user_info = dict(u_row)
+    contacts = [dict(r) for r in friend_rows]
+    groups = [dict(r) for r in grp_rows]
+    for g in groups:
+        g["members"] = grp_members_map.get(g["group_id"], [])
+    sessions_report = _get_user_sessions_report(uid) or {}
+
+    # 2. Group messages by chat (Personal Chats & Groups)
+    chats_map = {}  # key -> {chat_type, peer_id, title, subtitle, members, messages: []}
+    # Pre-seed groups even if empty so Admin sees every group user is in
+    for g in groups:
+        ckey = f"group:{g['group_id']}"
+        chats_map[ckey] = {
+            "chat_type": "group",
+            "peer_id": g["group_id"],
+            "title": g["name"] or g["group_id"],
+            "subtitle": f"Group • {len(g['members'])} members • ID: {g['group_id']}",
+            "members": g["members"],
+            "messages": [],
+        }
+
+    for r in msg_rows:
+        m = dict(r)
+        s_id = m["sender_id"]
+        s_info = all_users.get(s_id) or {}
+        m["sender_name"] = s_info.get("username") or s_id
+        if m["target_type"] == "group":
+            gid = m["target_id"]
+            ckey = f"group:{gid}"
+            if ckey not in chats_map:
+                chats_map[ckey] = {
+                    "chat_type": "group",
+                    "peer_id": gid,
+                    "title": f"Group {gid}",
+                    "subtitle": f"Group • ID: {gid}",
+                    "members": [],
+                    "messages": [],
+                }
+        else:
+            peer_id = m["target_id"] if s_id == uid else s_id
+            ckey = f"user:{peer_id}"
+            if ckey not in chats_map:
+                p_info = all_users.get(peer_id) or {}
+                p_name = p_info.get("username") or peer_id
+                is_saved = (peer_id == uid)
+                chats_map[ckey] = {
+                    "chat_type": "personal",
+                    "peer_id": peer_id,
+                    "title": "Saved Messages" if is_saved else p_name,
+                    "subtitle": f"Personal Chat • ID: {peer_id}" + (f" • {p_info.get('phone')}" if p_info.get("phone") else ""),
+                    "members": [],
+                    "messages": [],
+                }
+        chats_map[ckey]["messages"].append(m)
+
+    # Sort chats by last message time descending (non-empty first)
+    all_chats = list(chats_map.values())
+    all_chats.sort(
+        key=lambda c: (1 if c["messages"] else 0, c["messages"][-1]["created_at"] if c["messages"] else ""),
+        reverse=True,
+    )
+    for idx, c in enumerate(all_chats, 1):
+        c["folder"] = f"chat_{idx:03d}"
+
+    personal_chats = [c for c in all_chats if c["chat_type"] == "personal"]
+    group_chats = [c for c in all_chats if c["chat_type"] == "group"]
+    chat_folder_by_peer = {f"{c['chat_type']}:{c['peer_id']}": c["folder"] for c in all_chats}
+
+    e = _html.escape
+
+    def _page_shell(title: str, back_href: str, back_label: str, body_html: str, css_rel: str, js_rel: str, wide: bool = False, sub_meta: str = "") -> str:
+        back_part = (
+            f'<a class="back_link" href="{e(back_href, quote=True)}"><span class="back_arrow">&#8592;</span><span>{e(back_label)}</span></a>'
+            if back_href
+            else f'<div class="back_link"><span>{e(back_label)}</span></div>'
+        )
+        wrap_cls = "page_wrap wide" if wide else "page_wrap"
+        meta_html = f'<div class="sub_meta">{e(sub_meta)}</div>' if sub_meta else ""
+        return (
+            f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1.0"/>'
+            f'<title>{e(title)}</title>'
+            f'<link href="{e(css_rel, quote=True)}" rel="stylesheet"/>'
+            f'<script src="{e(js_rel, quote=True)}"></script></head><body>'
+            f'<div class="{wrap_cls}"><div class="page_header">{back_part}{meta_html}</div>'
+            f'<div class="page_body">{body_html}</div></div></body></html>'
+        )
+
+    def _avatar_div(name: str, key: str, size: int = 44, img_href: str = "") -> str:
+        if img_href:
+            return f'<div class="userpic" style="width:{size}px;height:{size}px;"><img src="{e(img_href, quote=True)}" alt=""/></div>'
+        cidx = _avatar_color_idx(key)
+        fs = max(13, int(size * 0.36))
+        return f'<div class="userpic userpic{cidx}" style="width:{size}px;height:{size}px;font-size:{fs}px;">{e(_avatar_initials(name))}</div>'
+
+    # 3. Write ZIP directly to temp file on disk (low RAM for 2GB VPS!)
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix=f"DataExport_{uid}_", suffix=".zip")
+    os.close(tmp_fd)
+
+    all_photos = []
+    all_videos = []
+    all_voices = []
+    all_files = []
+    all_links = []
+    all_calls_locs = []
+    total_messages = 0
+    total_media_bytes = 0
+    profile_pic_rel = ""
+
+    try:
+        with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+            zf.writestr(f"{root}/css/style.css", _EXPORT_CSS.encode("utf-8"))
+            zf.writestr(f"{root}/js/script.js", _EXPORT_JS.encode("utf-8"))
+
+            # Profile picture
+            av_url = (user_info.get("avatar_url") or "").strip()
+            if av_url:
+                av_disk = os.path.join(UPLOAD_DIR, os.path.basename(av_url))
+                if os.path.isfile(av_disk):
+                    av_safe = _safe_zip_segment(os.path.basename(av_url), "avatar.jpg")
+                    profile_pic_rel = f"profile_pictures/{av_safe}"
+                    zf.write(av_disk, arcname=f"{root}/{profile_pic_rel}", compress_type=zipfile.ZIP_STORED)
+
+            # Export each chat folder + embedded media
+            json_chats = []
+            for chat in all_chats:
+                folder = chat["folder"]
+                seen_files = set()
+                msg_html_parts = []
+                last_day = ""
+                chat_photo_cnt = 0
+                chat_video_cnt = 0
+                chat_voice_cnt = 0
+                chat_file_cnt = 0
+                json_msgs = []
+
+                for m in chat["messages"]:
+                    total_messages += 1
+                    created = m.get("created_at") or ""
+                    day = created[:10] if len(created) >= 10 else ""
+                    hm = created[11:16] if len(created) >= 16 else created
+                    if day and day != last_day:
+                        msg_html_parts.append(f'<div class="msg_service"><span>{e(day)}</span></div>')
+                        last_day = day
+
+                    mtype = (m.get("msg_type") or "text").lower()
+                    content = m.get("content") or ""
+                    media_kind = _classify_export_media(m)
+                    media_html = ""
+                    exported_rel_in_chat = ""
+                    file_size_str = ""
+
+                    if media_kind:
+                        f_url = m.get("file_url") or ""
+                        disk_name = os.path.basename(f_url)
+                        disk_path = os.path.join(UPLOAD_DIR, disk_name)
+                        orig_name = m.get("file_name") or disk_name
+                        safe_fname = _safe_zip_segment(orig_name, disk_name)
+                        subdir = {
+                            "photo": "photos",
+                            "video": "video_files",
+                            "voice": "voice_messages",
+                            "file": "files",
+                        }[media_kind]
+                        rel_name = f"{subdir}/msg{m['id']}_{safe_fname}"
+                        if rel_name in seen_files:
+                            rel_name = f"{subdir}/msg{m['id']}_{total_messages}_{safe_fname}"
+                        seen_files.add(rel_name)
+
+                        if os.path.isfile(disk_path):
+                            fsize = os.path.getsize(disk_path)
+                            total_media_bytes += fsize
+                            file_size_str = _fmt_bytes(fsize)
+                            zf.write(disk_path, arcname=f"{root}/chats/{folder}/{rel_name}", compress_type=zipfile.ZIP_STORED)
+                            exported_rel_in_chat = rel_name
+                            q_rel = urllib.parse.quote(rel_name, safe="/")
+                            list_rel = urllib.parse.quote(f"../chats/{folder}/{rel_name}", safe="/")
+                            chat_rel = urllib.parse.quote(f"../chats/{folder}/messages.html", safe="/")
+                            media_entry = {
+                                "msg_id": m["id"],
+                                "chat_title": chat["title"],
+                                "chat_href": chat_rel,
+                                "sender_name": m["sender_name"],
+                                "sender_id": m["sender_id"],
+                                "created_at": created,
+                                "file_name": orig_name,
+                                "size": file_size_str,
+                                "href": list_rel,
+                            }
+                            if media_kind == "photo":
+                                chat_photo_cnt += 1
+                                all_photos.append(media_entry)
+                                media_html = (
+                                    f'<div class="media_box">'
+                                    f'<img class="media_photo_thumb" src="{q_rel}" loading="lazy" onclick="openLightbox(this.src)" alt="{e(orig_name, quote=True)}"/>'
+                                    f'<div style="font-size:11.5px;color:#64748b;margin-top:3px;"><a href="{q_rel}" target="_blank">🖼️ {e(orig_name)} ({e(file_size_str)})</a></div></div>'
+                                )
+                            elif media_kind == "video":
+                                chat_video_cnt += 1
+                                all_videos.append(media_entry)
+                                media_html = (
+                                    f'<div class="media_box">'
+                                    f'<video class="media_video" controls preload="metadata" src="{q_rel}"></video>'
+                                    f'<div style="font-size:11.5px;color:#64748b;margin-top:3px;"><a href="{q_rel}" target="_blank">🎬 {e(orig_name)} ({e(file_size_str)})</a></div></div>'
+                                )
+                            elif media_kind == "voice":
+                                chat_voice_cnt += 1
+                                all_voices.append(media_entry)
+                                media_html = (
+                                    f'<div class="media_box">'
+                                    f'<audio class="media_audio" controls preload="metadata" src="{q_rel}"></audio>'
+                                    f'<div style="font-size:11.5px;color:#64748b;margin-top:3px;"><a href="{q_rel}" target="_blank">🎤 {e(orig_name)} ({e(file_size_str)})</a></div></div>'
+                                )
+                            else:
+                                chat_file_cnt += 1
+                                all_files.append(media_entry)
+                                media_html = (
+                                    f'<div class="media_box">'
+                                    f'<a class="file_card" href="{q_rel}" target="_blank">'
+                                    f'<span class="file_ico">📎</span>'
+                                    f'<span class="file_meta"><div class="file_name">{e(orig_name)}</div>'
+                                    f'<div class="file_size">{e(file_size_str)}</div></span></a></div>'
+                                )
+                        else:
+                            media_html = f'<div class="media_box"><span class="badge off">Missing file on server: {e(orig_name)}</span></div>'
+
+                    # Calls & Locations
+                    if mtype == "call":
+                        all_calls_locs.append({
+                            "kind": "Call",
+                            "chat_title": chat["title"],
+                            "chat_href": f"../chats/{folder}/messages.html",
+                            "sender_name": m["sender_name"],
+                            "sender_id": m["sender_id"],
+                            "created_at": created,
+                            "detail": content or "Call",
+                            "url": "",
+                        })
+                    elif mtype == "location":
+                        loc_url = ""
+                        m_coords = re.search(r"(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)", content)
+                        if m_coords:
+                            loc_url = f"https://www.google.com/maps?q={m_coords.group(1)},{m_coords.group(2)}"
+                        all_calls_locs.append({
+                            "kind": "Location",
+                            "chat_title": chat["title"],
+                            "chat_href": f"../chats/{folder}/messages.html",
+                            "sender_name": m["sender_name"],
+                            "sender_id": m["sender_id"],
+                            "created_at": created,
+                            "detail": content or "Shared Location",
+                            "url": loc_url,
+                        })
+
+                    # Extract links from message text
+                    if content:
+                        for raw_url in _URL_REGEX.findall(content):
+                            clean_u = raw_url.rstrip(".,;:!?)]}\"'")
+                            href_u = clean_u if clean_u.lower().startswith(("http://", "https://")) else f"https://{clean_u}"
+                            all_links.append({
+                                "chat_title": chat["title"],
+                                "chat_href": f"../chats/{folder}/messages.html",
+                                "sender_name": m["sender_name"],
+                                "sender_id": m["sender_id"],
+                                "created_at": created,
+                                "url": href_u,
+                                "snippet": content[:220],
+                            })
+
+                    is_me = (m["sender_id"] == uid)
+                    txt_html = f'<div class="msg_text">{_linkify_escaped(content)}</div>' if content else ""
+                    search_blob = f"{m['sender_name']} {m['sender_id']} {content} {m.get('file_name') or ''} {created}"
+                    msg_html_parts.append(
+                        f'<div class="msg_row {"me" if is_me else ""}" id="msg{m["id"]}" data-search="{e(search_blob, quote=True)}">'
+                        f'{_avatar_div(m["sender_name"], m["sender_id"], 38)}'
+                        f'<div class="msg_body">'
+                        f'<div class="msg_head"><span class="msg_from">{e(m["sender_name"])} <span style="font-weight:400;color:#64748b;font-size:11.5px;">({e(m["sender_id"])})</span></span>'
+                        f'<span class="msg_date" title="{e(created, quote=True)}">{e(hm)}</span></div>'
+                        f'{txt_html}{media_html}</div></div>'
+                    )
+                    json_msgs.append({
+                        "id": m["id"],
+                        "created_at": created,
+                        "sender_id": m["sender_id"],
+                        "sender_name": m["sender_name"],
+                        "msg_type": mtype,
+                        "content": content,
+                        "file_name": m.get("file_name") or "",
+                        "exported_file": f"chats/{folder}/{exported_rel_in_chat}" if exported_rel_in_chat else "",
+                    })
+
+                chat["stats"] = {
+                    "messages": len(chat["messages"]),
+                    "photos": chat_photo_cnt,
+                    "videos": chat_video_cnt,
+                    "voices": chat_voice_cnt,
+                    "files": chat_file_cnt,
+                }
+                back_list = "../../lists/groups.html" if chat["chat_type"] == "group" else "../../lists/chats.html"
+                members_bar = ""
+                if chat["chat_type"] == "group" and chat["members"]:
+                    mlist = ", ".join(f"{x['username']} ({x['user_id']})" for x in chat["members"][:40])
+                    members_bar = f'<div class="page_about"><b>Group Members ({len(chat["members"])}):</b> {e(mlist)}</div>'
+                chat_body = (
+                    f'{members_bar}'
+                    f'<div class="search_bar"><input type="text" placeholder="🔍 Search in this chat..." oninput="filterItems(this.value)"/></div>'
+                    f'<div class="history">{"".join(msg_html_parts) if msg_html_parts else "<div class=page_about>No messages in this chat yet.</div>"}</div>'
+                )
+                chat_doc = _page_shell(
+                    f"{chat['title']} — Exported Data",
+                    back_list,
+                    chat["title"],
+                    chat_body,
+                    "../../css/style.css",
+                    "../../js/script.js",
+                    sub_meta=f"{len(chat['messages'])} messages",
+                )
+                zf.writestr(f"{root}/chats/{folder}/messages.html", chat_doc.encode("utf-8"))
+                json_chats.append({
+                    "folder": f"chats/{folder}/messages.html",
+                    "chat_type": chat["chat_type"],
+                    "peer_id": chat["peer_id"],
+                    "title": chat["title"],
+                    "members": chat["members"],
+                    "stats": chat["stats"],
+                    "messages": json_msgs,
+                })
+
+            # 4. Build lists/chats.html & lists/groups.html
+            def _render_chat_list(items, page_title, about_txt):
+                rows = []
+                for c in items:
+                    st = c["stats"]
+                    parts = [f"{st['messages']} messages"]
+                    if st["photos"]: parts.append(f"🖼️ {st['photos']}")
+                    if st["videos"]: parts.append(f"🎬 {st['videos']}")
+                    if st["voices"]: parts.append(f"🎤 {st['voices']}")
+                    if st["files"]: parts.append(f"📎 {st['files']}")
+                    last_ts = c["messages"][-1]["created_at"] if c["messages"] else ""
+                    sblob = f"{c['title']} {c['peer_id']} {c['subtitle']}"
+                    rows.append(
+                        f'<a class="entry_row" href="../chats/{c["folder"]}/messages.html" data-search="{e(sblob, quote=True)}">'
+                        f'{_avatar_div(c["title"], c["peer_id"], 46)}'
+                        f'<div class="entry_body">'
+                        f'<div class="entry_top"><span class="entry_name">{e(c["title"])}</span><span class="entry_tag">{e(last_ts[:16])}</span></div>'
+                        f'<div class="entry_details">{e(c["subtitle"])}</div>'
+                        f'<div class="entry_details" style="color:#0284c7;font-weight:600;">{" • ".join(parts)}</div>'
+                        f'</div></a>'
+                    )
+                body = (
+                    f'<div class="page_about">{e(about_txt)}</div>'
+                    f'<div class="search_bar"><input type="text" placeholder="🔍 Filter {e(page_title.lower())}..." oninput="filterItems(this.value)"/></div>'
+                    f'<div class="entry_list">{"".join(rows) if rows else "<div class=page_about>No records found.</div>"}</div>'
+                )
+                return _page_shell(f"{page_title} — Exported Data", "../export_results.html", page_title, body, "../css/style.css", "../js/script.js", sub_meta=f"{len(items)} total")
+
+            zf.writestr(f"{root}/lists/chats.html", _render_chat_list(personal_chats, "Personal Chats", "All 1-on-1 conversations with Friends & Saved Messages.").encode("utf-8"))
+            zf.writestr(f"{root}/lists/groups.html", _render_chat_list(group_chats, "Groups", "All Group conversations and members.").encode("utf-8"))
+
+            # 5. lists/contacts.html
+            c_rows = []
+            for ct in contacts:
+                cfolder = chat_folder_by_peer.get(f"personal:{ct['user_id']}")
+                open_chat = f'<a href="../chats/{cfolder}/messages.html">💬 Open Chat</a>' if cfolder else "<span style='color:#94a3b8;'>No messages</span>"
+                sblob = f"{ct['user_id']} {ct['username']} {ct['phone']} {ct['email']}"
+                c_rows.append(
+                    f'<tr data-search="{e(sblob, quote=True)}"><td><b>{e(ct["username"] or ct["user_id"])}</b></td>'
+                    f'<td><code>{e(ct["user_id"])}</code></td><td>{e(ct["phone"] or "-")}</td><td>{e(ct["email"] or "-")}</td>'
+                    f'<td><span class="badge {"on" if ct["status"]=="active" else "off"}">{e((ct["status"] or "active").upper())}</span></td>'
+                    f'<td>{open_chat}</td></tr>'
+                )
+            contacts_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Search contacts by name, ID, phone, email..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="tbl_wrap"><table><thead><tr><th>Name</th><th>ID</th><th>Mobile</th><th>Email</th><th>Status</th><th>Chat</th></tr></thead>'
+                f'<tbody>{"".join(c_rows) if c_rows else "<tr><td colspan=6 style=text-align:center;color:#64748b>No contacts found.</td></tr>"}</tbody></table></div>'
+            )
+            zf.writestr(f"{root}/lists/contacts.html", _page_shell("Contacts — Exported Data", "../export_results.html", "Contacts", contacts_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(contacts)} contacts").encode("utf-8"))
+
+            # 6. lists/sessions.html
+            s_rows = []
+            for s in (sessions_report.get("sessions") or []):
+                loc = ", ".join([x for x in (s.get("city"), s.get("country")) if x]) or "-"
+                st = (s.get("status") or "active").lower()
+                sblob = f"{s.get('device_label')} {s.get('platform')} {s.get('ip')} {loc} {s.get('isp')}"
+                s_rows.append(
+                    f'<tr data-search="{e(sblob, quote=True)}"><td><span class="badge {"on" if st=="active" else "off"}">{e(st.upper())}</span></td>'
+                    f'<td><b>{e(s.get("device_label") or "-")}</b><div style="font-size:11px;color:#64748b;">{e((s.get("user_agent") or "")[:110])}</div></td>'
+                    f'<td>{e(s.get("ip") or "-")}</td><td>{e(loc)}</td><td>{e(s.get("isp") or "-")}</td>'
+                    f'<td>{e(s.get("created_at") or "-")}</td><td>{e(s.get("last_seen") or "-")}</td></tr>'
+                )
+            p_rows = []
+            for p in (sessions_report.get("push_devices") or []):
+                p_rows.append(
+                    f'<tr><td>{e(p.get("device_label") or "-")}</td><td>{e(p.get("platform") or "-")}</td>'
+                    f'<td>{e(p.get("push_service") or "-")}</td><td>{e(p.get("created_at") or "-")}</td></tr>'
+                )
+            sess_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Filter sessions by device, IP, city..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="tbl_wrap"><h3 style="margin:6px 0 10px;color:#0369a1;">Session History ({len(s_rows)})</h3>'
+                f'<table><thead><tr><th>Status</th><th>Device / Browser</th><th>IP</th><th>Location</th><th>ISP</th><th>First Seen</th><th>Last Seen</th></tr></thead>'
+                f'<tbody>{"".join(s_rows) if s_rows else "<tr><td colspan=7 style=text-align:center;color:#64748b>No session history recorded yet.</td></tr>"}</tbody></table>'
+                f'<h3 style="margin:22px 0 10px;color:#0369a1;">Registered Push Devices ({len(p_rows)})</h3>'
+                f'<table><thead><tr><th>Device</th><th>Platform</th><th>Push Service</th><th>Registered At</th></tr></thead>'
+                f'<tbody>{"".join(p_rows) if p_rows else "<tr><td colspan=4 style=text-align:center;color:#64748b>No Push devices registered.</td></tr>"}</tbody></table></div>'
+            )
+            zf.writestr(f"{root}/lists/sessions.html", _page_shell("Sessions — Exported Data", "../export_results.html", "All Sessions & Devices", sess_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(s_rows)} sessions").encode("utf-8"))
+
+            # 7. lists/photos.html
+            ph_cards = []
+            for it in all_photos:
+                sblob = f"{it['chat_title']} {it['sender_name']} {it['file_name']} {it['created_at']}"
+                ph_cards.append(
+                    f'<div class="photo_card" data-search="{e(sblob, quote=True)}">'
+                    f'<img src="{it["href"]}" loading="lazy" onclick="openLightbox(this.src)" alt=""/>'
+                    f'<div class="photo_cap"><b><a href="{it["chat_href"]}">{e(it["chat_title"])}</a></b><br>'
+                    f'{e(it["sender_name"])} • {e(it["created_at"][:16])}<br>'
+                    f'<a href="{it["href"]}" target="_blank">{e(it["file_name"][:28])} ({e(it["size"])})</a></div></div>'
+                )
+            photos_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Search photos by chat, sender, filename..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="photo_grid">{"".join(ph_cards) if ph_cards else "<div class=page_about>No photos exported.</div>"}</div>'
+            )
+            zf.writestr(f"{root}/lists/photos.html", _page_shell("Photos — Exported Data", "../export_results.html", "Photos", photos_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(all_photos)} photos").encode("utf-8"))
+
+            # 8. lists/videos.html
+            v_cards = []
+            for it in all_videos:
+                sblob = f"{it['chat_title']} {it['sender_name']} {it['file_name']} {it['created_at']}"
+                v_cards.append(
+                    f'<div class="media_item_card" data-search="{e(sblob, quote=True)}">'
+                    f'<video class="media_video" controls preload="metadata" src="{it["href"]}"></video>'
+                    f'<div class="media_item_meta"><b><a href="{it["chat_href"]}">{e(it["chat_title"])}</a></b> • {e(it["sender_name"])} • {e(it["created_at"][:16])}<br>'
+                    f'<a href="{it["href"]}" target="_blank">🎬 {e(it["file_name"])} ({e(it["size"])})</a></div></div>'
+                )
+            videos_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Search videos..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="media_list">{"".join(v_cards) if v_cards else "<div class=page_about>No videos exported.</div>"}</div>'
+            )
+            zf.writestr(f"{root}/lists/videos.html", _page_shell("Videos — Exported Data", "../export_results.html", "Videos", videos_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(all_videos)} videos").encode("utf-8"))
+
+            # 9. lists/voice_messages.html
+            vo_cards = []
+            for it in all_voices:
+                sblob = f"{it['chat_title']} {it['sender_name']} {it['file_name']} {it['created_at']}"
+                vo_cards.append(
+                    f'<div class="media_item_card" data-search="{e(sblob, quote=True)}">'
+                    f'<audio class="media_audio" controls preload="metadata" src="{it["href"]}"></audio>'
+                    f'<div class="media_item_meta"><b><a href="{it["chat_href"]}">{e(it["chat_title"])}</a></b> • {e(it["sender_name"])} • {e(it["created_at"][:16])}<br>'
+                    f'<a href="{it["href"]}" target="_blank">🎤 {e(it["file_name"])} ({e(it["size"])})</a></div></div>'
+                )
+            voices_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Search voice messages..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="media_list">{"".join(vo_cards) if vo_cards else "<div class=page_about>No voice messages exported.</div>"}</div>'
+            )
+            zf.writestr(f"{root}/lists/voice_messages.html", _page_shell("Voice Messages — Exported Data", "../export_results.html", "Voice Messages", voices_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(all_voices)} voices").encode("utf-8"))
+
+            # 10. lists/files.html
+            f_rows = []
+            for i, it in enumerate(all_files, 1):
+                sblob = f"{it['chat_title']} {it['sender_name']} {it['file_name']} {it['created_at']}"
+                f_rows.append(
+                    f'<tr data-search="{e(sblob, quote=True)}"><td>{i}</td><td>{e(it["created_at"][:16])}</td>'
+                    f'<td><a href="{it["chat_href"]}">{e(it["chat_title"])}</a></td><td>{e(it["sender_name"])}</td>'
+                    f'<td><a href="{it["href"]}" target="_blank">📎 {e(it["file_name"])}</a></td><td>{e(it["size"])}</td></tr>'
+                )
+            files_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Search files..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="tbl_wrap"><table><thead><tr><th>#</th><th>Date</th><th>Chat</th><th>Sender</th><th>File</th><th>Size</th></tr></thead>'
+                f'<tbody>{"".join(f_rows) if f_rows else "<tr><td colspan=6 style=text-align:center;color:#64748b>No other files exported.</td></tr>"}</tbody></table></div>'
+            )
+            zf.writestr(f"{root}/lists/files.html", _page_shell("Files & Other — Exported Data", "../export_results.html", "Files & Other", files_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(all_files)} files").encode("utf-8"))
+
+            # 11. lists/links.html
+            l_rows = []
+            for i, it in enumerate(all_links, 1):
+                sblob = f"{it['chat_title']} {it['sender_name']} {it['url']} {it['snippet']}"
+                l_rows.append(
+                    f'<tr data-search="{e(sblob, quote=True)}"><td>{i}</td><td>{e(it["created_at"][:16])}</td>'
+                    f'<td><a href="{it["chat_href"]}">{e(it["chat_title"])}</a></td><td>{e(it["sender_name"])}</td>'
+                    f'<td><a href="{e(it["url"], quote=True)}" target="_blank" style="word-break:break-all;">{e(it["url"])}</a></td>'
+                    f'<td>{e(it["snippet"])}</td></tr>'
+                )
+            links_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Search links..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="tbl_wrap"><table><thead><tr><th>#</th><th>Date</th><th>Chat</th><th>Sender</th><th>URL</th><th>Context</th></tr></thead>'
+                f'<tbody>{"".join(l_rows) if l_rows else "<tr><td colspan=6 style=text-align:center;color:#64748b>No links found.</td></tr>"}</tbody></table></div>'
+            )
+            zf.writestr(f"{root}/lists/links.html", _page_shell("Links — Exported Data", "../export_results.html", "Links", links_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(all_links)} links").encode("utf-8"))
+
+            # 12. lists/calls_locations.html
+            cl_rows = []
+            for i, it in enumerate(all_calls_locs, 1):
+                sblob = f"{it['kind']} {it['chat_title']} {it['sender_name']} {it['detail']}"
+                det = f'<a href="{e(it["url"], quote=True)}" target="_blank">🗺️ {e(it["detail"])}</a>' if it["url"] else e(it["detail"])
+                cl_rows.append(
+                    f'<tr data-search="{e(sblob, quote=True)}"><td>{i}</td><td><span class="badge info">{e(it["kind"])}</span></td>'
+                    f'<td>{e(it["created_at"][:16])}</td><td><a href="{it["chat_href"]}">{e(it["chat_title"])}</a></td>'
+                    f'<td>{e(it["sender_name"])}</td><td>{det}</td></tr>'
+                )
+            cl_body = (
+                f'<div class="search_bar"><input type="text" placeholder="🔍 Search calls & locations..." oninput="filterItems(this.value)"/></div>'
+                f'<div class="tbl_wrap"><table><thead><tr><th>#</th><th>Type</th><th>Date</th><th>Chat</th><th>Sender</th><th>Details</th></tr></thead>'
+                f'<tbody>{"".join(cl_rows) if cl_rows else "<tr><td colspan=6 style=text-align:center;color:#64748b>No calls or shared locations found.</td></tr>"}</tbody></table></div>'
+            )
+            zf.writestr(f"{root}/lists/calls_locations.html", _page_shell("Calls & Locations — Exported Data", "../export_results.html", "Calls & Locations", cl_body, "../css/style.css", "../js/script.js", wide=True, sub_meta=f"{len(all_calls_locs)} items").encode("utf-8"))
+
+            # 13. Root export_results.html (Telegram Desktop–style Exported Data dashboard!)
+            loc_str = ", ".join([x for x in (user_info.get("last_city"), user_info.get("last_country")) if x]) or "-"
+            pic_html = _avatar_div(user_info.get("username") or uid, uid, 88, urllib.parse.quote(profile_pic_rel, safe="/") if profile_pic_rel else "")
+            sections_spec = [
+                ("💬", "Personal Chats", "1-on-1 conversations with every Friend", "lists/chats.html", len(personal_chats)),
+                ("👥", "Groups", "All Group chats and member lists", "lists/groups.html", len(group_chats)),
+                ("📇", "Contacts", "Friends directory (ID, Mobile, Email)", "lists/contacts.html", len(contacts)),
+                ("🖥️", "All Sessions & Devices", "Login history, IPs, locations, push devices", "lists/sessions.html", len(sessions_report.get("sessions") or [])),
+                ("🖼️", "Photos", "All shared images across every chat", "lists/photos.html", len(all_photos)),
+                ("🎬", "Videos", "All shared videos with offline playback", "lists/videos.html", len(all_videos)),
+                ("🎤", "Voice Messages", "All voice notes & audio clips", "lists/voice_messages.html", len(all_voices)),
+                ("📎", "Files & Other", "Documents, APKs, archives & attachments", "lists/files.html", len(all_files)),
+                ("🔗", "Links", "All shared URLs extracted from messages", "lists/links.html", len(all_links)),
+                ("📞", "Calls & Locations", "Call logs & shared Google Maps locations", "lists/calls_locations.html", len(all_calls_locs)),
+                ("📄", "Machine-Readable JSON", "Complete structured archive (result.json)", "result.json", total_messages),
+            ]
+            sec_html = "".join(
+                f'<a class="section_item" href="{href}">'
+                f'<div class="section_left"><div class="section_ico">{ico}</div>'
+                f'<div><div class="section_title">{e(title)}</div><div class="section_sub">{e(sub)}</div></div></div>'
+                f'<div class="section_count">{cnt}</div></a>'
+                for ico, title, sub, href, cnt in sections_spec
+            )
+            index_body = f"""
+            <div class="personal_info">
+              <div class="personal_rows">
+                <div class="p_row"><div class="label">Name</div><div class="value">{e(user_info.get("username") or uid)}</div></div>
+                <div class="p_row"><div class="label">Agent ID</div><div class="value">{e(uid)}</div></div>
+                <div class="p_row"><div class="label">Mobile</div><div class="value">{e(user_info.get("phone") or "-")}</div></div>
+                <div class="p_row"><div class="label">Email</div><div class="value">{e(user_info.get("email") or "-")}</div></div>
+                <div class="p_row"><div class="label">Status / Role</div><div class="value">{e((user_info.get("status") or "active").upper())} • {e((user_info.get("role") or "agent").upper())}</div></div>
+                <div class="p_row"><div class="label">Last IP / Location</div><div class="value">{e(user_info.get("last_ip") or "-")} ({e(loc_str)})</div></div>
+              </div>
+              <div>{pic_html}</div>
+            </div>
+            <div class="divider"></div>
+            <div class="sections">{sec_html}</div>
+            <div class="page_about">
+              <b>Tool Chat Full Data Export</b> — Generated on <b>{e(exported_at)}</b>.<br>
+              Total Messages: <b>{total_messages}</b> • Total Media Size: <b>{e(_fmt_bytes(total_media_bytes))}</b> • Works 100% offline in any web browser.
+            </div>
+            """
+            index_doc = _page_shell(
+                f"Exported Data — {user_info.get('username') or uid} ({uid})",
+                "",
+                "Exported Data",
+                index_body,
+                "css/style.css",
+                "js/script.js",
+                sub_meta=date_ymd,
+            )
+            zf.writestr(f"{root}/export_results.html", index_doc.encode("utf-8"))
+
+            # 14. Full JSON archive
+            full_json = {
+                "exported_at": exported_at,
+                "user": user_info,
+                "stats": {
+                    "personal_chats": len(personal_chats),
+                    "groups": len(group_chats),
+                    "contacts": len(contacts),
+                    "sessions": len(sessions_report.get("sessions") or []),
+                    "messages": total_messages,
+                    "photos": len(all_photos),
+                    "videos": len(all_videos),
+                    "voices": len(all_voices),
+                    "files": len(all_files),
+                    "links": len(all_links),
+                    "calls_locations": len(all_calls_locs),
+                    "media_bytes": total_media_bytes,
+                },
+                "contacts": contacts,
+                "groups": groups,
+                "sessions": sessions_report,
+                "chats": json_chats,
+            }
+            zf.writestr(f"{root}/result.json", json.dumps(full_json, ensure_ascii=False, indent=2).encode("utf-8"))
+
+        return (tmp_path, f"{root}.zip", full_json["stats"])
+    except Exception:
+        _safe_remove_file(tmp_path)
+        raise
+
+
+@app.get("/api/admin/user/{user_id}/export_all")
+async def admin_export_all_user_data(user_id: str):
+    tmp_path, fname, stats = await asyncio.to_thread(_build_user_full_export_zip, user_id)
+    if not tmp_path:
+        raise HTTPException(status_code=404, detail="User ID not found")
+    return FileResponse(
+        path=tmp_path,
+        media_type="application/zip",
+        filename=fname,
+        headers={
+            "X-Export-Messages": str(stats.get("messages", 0)),
+            "X-Export-Media-Bytes": str(stats.get("media_bytes", 0)),
+        },
+        background=BackgroundTask(_safe_remove_file, tmp_path),
+    )
 
 
 @app.post("/api/password/change")
@@ -3767,10 +5102,23 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
         return
 
     ws_ip = _extract_client_ip(ws.headers, ws.client)
+    ws_ua = ws.headers.get("user-agent", "")
+    ws_dev, ws_plat = _parse_user_agent(ws_ua)
     if ws_ip:
         _record_user_ip(uid, ws_ip)
+    _record_user_session(uid, ws_ip, ws_ua, source="websocket")
 
-    await manager.connect(uid, ws)
+    await manager.connect(
+        uid,
+        ws,
+        meta={
+            "ip": ws_ip,
+            "user_agent": ws_ua[:240],
+            "device_label": ws_dev,
+            "platform": ws_plat,
+            "connected_at": _now_str(),
+        },
+    )
     # If this user just woke up from a Lock-Screen Call Push Notification, deliver the live pending call immediately!
     now_ts = time.time()
     for p_rid, p_off in list(_pending_call_offers.items()):

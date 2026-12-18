@@ -816,7 +816,10 @@
     body.light-mode #admin-user-ctx button { color: #0f172a !important; }
     body.light-mode #admin-user-ctx button:hover { background: #008dce !important; color: #ffffff !important; }
     body.light-mode #admin-user-ctx .ctx-sep { background: #e2e8f0 !important; }
-    body.light-mode #admin-gen-modal > div, body.light-mode #admin-loc-modal > div, body.light-mode #admin-domain-modal > div, body.light-mode #edit-my-contact-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-gen-modal > div, body.light-mode #admin-loc-modal > div, body.light-mode #admin-sessions-modal > div, body.light-mode #admin-domain-modal > div, body.light-mode #edit-my-contact-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode #admin-sessions-modal .asm-card { background: #f8fafc !important; border-color: #e2e8f0 !important; color: #0f172a !important; }
+    body.light-mode #admin-sessions-modal .asm-sub { color: #475569 !important; }
+    body.light-mode #admin-sessions-modal .asm-stat { background: #f0f9ff !important; border-color: #bae6fd !important; color: #0f172a !important; }
     body.light-mode #admin-gen-modal input, body.light-mode #admin-domain-modal input, body.light-mode #edit-my-contact-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
 
     /* MOBILE RESPONSIVE */
@@ -1387,6 +1390,28 @@
           <button type="button" id="alm-copy-btn" style="padding:7px 12px;border:none;border-radius:8px;background:#475569;color:#fff;font-weight:700;cursor:pointer;">📋 Copy Link</button>
           <button type="button" id="alm-open-btn" style="padding:7px 14px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">🗺️ Open Google Map</button>
           <button type="button" onclick="document.getElementById('admin-loc-modal').style.display='none'" style="padding:7px 14px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:700;cursor:pointer;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN CHECK ALL SESSIONS MODAL -->
+    <div id="admin-sessions-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:11520;align-items:center;justify-content:center;padding:14px;">
+      <div style="width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:18px 20px;box-shadow:0 22px 55px rgba(0,0,0,0.6);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+          <div id="asm-title" style="font-size:15.5px;font-weight:800;color:#38bdf8;">🖥️ Check All Session</div>
+          <span id="asm-online-pill" style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#334155;color:#cbd5e1;">OFFLINE</span>
+        </div>
+        <div id="asm-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;"></div>
+        <div id="asm-body" style="flex:1;overflow-y:auto;padding-right:4px;font-size:12.5px;line-height:1.5;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.2);">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="asm-dl-html" style="padding:7px 11px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">💾 Backup (HTML)</button>
+            <button type="button" id="asm-dl-json" style="padding:7px 11px;border:none;border-radius:8px;background:#475569;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">📄 JSON</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="asm-revoke-btn" style="padding:7px 11px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">🚪 Revoke All</button>
+            <button type="button" onclick="document.getElementById('admin-sessions-modal').style.display='none'" style="padding:7px 13px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Close</button>
+          </div>
         </div>
       </div>
     </div>
@@ -6302,6 +6327,8 @@ function openAdminUserCtx(evt, uid) {
     <button type="button" onclick="closeAdminUserCtx();adminBackupMedia('${safeUid}','file')">📎 Backup ID File (ZIP)</button>
     <button type="button" onclick="closeAdminUserCtx();adminBackupLinks('${safeUid}','${safeName}')">🔗 Backup ID Link (HTML)</button>
     <button type="button" onclick="closeAdminUserCtx();adminCheckLocation('${safeUid}','${safeName}')">📍 Check Location (Google Map)</button>
+    <button type="button" onclick="closeAdminUserCtx();adminCheckAllSessions('${safeUid}','${safeName}')">🖥️ Check All Session</button>
+    <button type="button" onclick="closeAdminUserCtx();adminExportAllData('${safeUid}','${safeName}')">📦 Backup All Data (ZIP)</button>
     <div class="ctx-sep"></div>
     <button type="button" onclick="closeAdminUserCtx();adminToggleBan('${safeUid}',${isBanned ? "false" : "true"})">${isBanned ? "✅ Unban Agent" : "🚫 Ban Agent"}</button>
     <button type="button" style="color:#ef4444;" onclick="closeAdminUserCtx();adminDeleteUser('${safeUid}','${safeName}')">🗑️ Delete Agent ID</button>
@@ -6409,6 +6436,142 @@ async function adminCheckLocation(uid, uname) {
     opBtn.onclick = () => window.open(mapsUrl, "_blank");
     document.getElementById("admin-loc-modal").style.display = "flex";
   } catch (e) { appAlert("Location Error: " + e.message); }
+}
+
+async function adminCheckAllSessions(uid, uname) {
+  const modal = document.getElementById("admin-sessions-modal");
+  const titleEl = document.getElementById("asm-title");
+  const pillEl = document.getElementById("asm-online-pill");
+  const statsEl = document.getElementById("asm-stats");
+  const bodyEl = document.getElementById("asm-body");
+  titleEl.textContent = `🖥️ Check All Session — ${uname || uid} (${uid})`;
+  pillEl.textContent = "LOADING...";
+  pillEl.style.background = "#334155";
+  pillEl.style.color = "#cbd5e1";
+  statsEl.innerHTML = "";
+  bodyEl.innerHTML = `<div style="padding:20px;text-align:center;opacity:.75;">Loading sessions...</div>`;
+  modal.style.display = "flex";
+
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/sessions`);
+    if (!res.ok) { bodyEl.innerHTML = `<div style="color:#f87171;padding:12px;">Failed to load sessions.</div>`; return; }
+    const data = await res.json();
+    const isOn = !!data.online;
+    pillEl.textContent = isOn ? "🟢 ONLINE" : "⚪ OFFLINE";
+    pillEl.style.background = isOn ? "rgba(22,163,74,0.22)" : "rgba(148,163,184,0.2)";
+    pillEl.style.color = isOn ? "#4ade80" : "#cbd5e1";
+
+    const liveList = data.live_connections || [];
+    const sessList = data.sessions || [];
+    const pushList = data.push_devices || [];
+
+    statsEl.innerHTML = `
+      <div class="asm-stat" style="padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);text-align:center;">
+        <div style="font-size:17px;font-weight:800;color:#4ade80;">${liveList.length}</div>
+        <div class="asm-sub" style="font-size:11px;color:#94a3b8;">Live Active</div>
+      </div>
+      <div class="asm-stat" style="padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);text-align:center;">
+        <div style="font-size:17px;font-weight:800;color:#38bdf8;">${sessList.length}</div>
+        <div class="asm-sub" style="font-size:11px;color:#94a3b8;">Session History</div>
+      </div>
+      <div class="asm-stat" style="padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);text-align:center;">
+        <div style="font-size:17px;font-weight:800;color:#fbbf24;">${pushList.length}</div>
+        <div class="asm-sub" style="font-size:11px;color:#94a3b8;">Push Devices</div>
+      </div>
+    `;
+
+    let html = "";
+    html += `<div style="font-weight:800;color:#4ade80;margin:4px 0 6px;">🟢 Live Connections (${liveList.length})</div>`;
+    if (!liveList.length) {
+      html += `<div class="asm-sub" style="font-size:12px;color:#94a3b8;margin-bottom:10px;">No live active connections right now.</div>`;
+    } else {
+      liveList.forEach(c => {
+        html += `<div class="asm-card" style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(74,222,128,0.3);margin-bottom:7px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;"><span>💻 ${esc(c.device_label || "Active Device")}</span><span style="color:#4ade80;font-size:11px;">LIVE</span></div>
+          <div class="asm-sub" style="font-size:11.5px;color:#94a3b8;margin-top:2px;">🌐 IP: ${esc(c.ip || "-")} &nbsp;|&nbsp; 📱 ${esc(c.platform || "-")} &nbsp;|&nbsp; 🕒 ${esc(c.connected_at || "-")}</div>
+        </div>`;
+      });
+    }
+
+    html += `<div style="font-weight:800;color:#38bdf8;margin:10px 0 6px;">📜 Session History (${sessList.length})</div>`;
+    if (!sessList.length) {
+      html += `<div class="asm-sub" style="font-size:12px;color:#94a3b8;margin-bottom:10px;">No recorded sessions yet.</div>`;
+    } else {
+      sessList.forEach(s => {
+        const st = (s.status || "active").toLowerCase();
+        const loc = [s.city, s.country].filter(Boolean).join(", ") || "-";
+        const badgeColor = st === "active" ? "#4ade80" : "#f87171";
+        html += `<div class="asm-card" style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.2);margin-bottom:7px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;"><span>🖥️ ${esc(s.device_label || "Unknown Device")}</span><span style="color:${badgeColor};font-size:11px;">${esc(st.toUpperCase())}</span></div>
+          <div class="asm-sub" style="font-size:11.5px;color:#94a3b8;margin-top:2px;">🌐 IP: ${esc(s.ip || "-")} &nbsp;|&nbsp; 📍 ${esc(loc)}${s.isp ? " • " + esc(s.isp) : ""}</div>
+          <div class="asm-sub" style="font-size:11px;color:#94a3b8;margin-top:2px;">🕒 First: ${esc(s.created_at || "-")} &nbsp;|&nbsp; Last: ${esc(s.last_seen || "-")}</div>
+        </div>`;
+      });
+    }
+
+    if (pushList.length) {
+      html += `<div style="font-weight:800;color:#fbbf24;margin:10px 0 6px;">🔔 Registered Push Devices (${pushList.length})</div>`;
+      pushList.forEach(p => {
+        html += `<div class="asm-card" style="padding:8px 11px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(251,191,36,0.25);margin-bottom:6px;">
+          <div style="font-weight:700;">📲 ${esc(p.device_label || "Push Device")} (${esc(p.platform || "-")})</div>
+          <div class="asm-sub" style="font-size:11px;color:#94a3b8;margin-top:2px;">Service: ${esc(p.push_service || "-")} &nbsp;|&nbsp; Added: ${esc(p.created_at || "-")}</div>
+        </div>`;
+      });
+    }
+
+    bodyEl.innerHTML = html;
+
+    document.getElementById("asm-dl-html").onclick = () => {
+      const a = document.createElement("a");
+      a.href = `/api/admin/user/${encodeURIComponent(uid)}/backup_sessions?fmt=html`;
+      a.download = "";
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    document.getElementById("asm-dl-json").onclick = () => {
+      const a = document.createElement("a");
+      a.href = `/api/admin/user/${encodeURIComponent(uid)}/backup_sessions?fmt=json`;
+      a.download = "";
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    document.getElementById("asm-revoke-btn").onclick = async () => {
+      const ok = await appConfirm(`Terminate ALL active sessions and force logout '${uname || uid}' (${uid}) from every device?`);
+      if (!ok) return;
+      try {
+        const r = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/sessions/revoke`, { method: "POST" });
+        if (r.ok) {
+          refreshAdminUsers();
+          adminCheckAllSessions(uid, uname);
+          appAlert(`✅ All sessions revoked for ${uname || uid} (${uid}).`);
+        } else {
+          appAlert("Failed to revoke sessions.");
+        }
+      } catch (err) { appAlert("Error: " + err.message); }
+    };
+  } catch (e) {
+    bodyEl.innerHTML = `<div style="color:#f87171;padding:12px;">Session Error: ${esc(e.message)}</div>`;
+  }
+}
+
+function adminExportAllData(uid, uname) {
+  const url = `/api/admin/user/${encodeURIComponent(uid)}/export_all`;
+  let toast = document.getElementById("admin-export-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "admin-export-toast";
+    toast.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:12000;max-width:360px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:12px 15px;box-shadow:0 14px 36px rgba(0,0,0,0.45);font-size:13px;line-height:1.45;";
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = `<div style="font-weight:800;color:#38bdf8;margin-bottom:3px;">📦 Exporting All Data (ZIP)...</div><div>Building full Telegram-style archive for <b>${esc(uname || uid)}</b> (${esc(uid)}) — Chats, Groups, Photos, Videos, Voice, Files, Links &amp; Sessions. Download will start automatically.</div>`;
+  toast.style.display = "block";
+  clearTimeout(window._exportToastTimer);
+  window._exportToastTimer = setTimeout(() => { if (toast) toast.style.display = "none"; }, 9000);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 async function adminToggleBan(uid, ban) {
