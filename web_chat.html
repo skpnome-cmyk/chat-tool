@@ -820,6 +820,7 @@
     body.light-mode #admin-sessions-modal .asm-card { background: #f8fafc !important; border-color: #e2e8f0 !important; color: #0f172a !important; }
     body.light-mode #admin-sessions-modal .asm-sub { color: #475569 !important; }
     body.light-mode #admin-sessions-modal .asm-stat { background: #f0f9ff !important; border-color: #bae6fd !important; color: #0f172a !important; }
+    body.light-mode #chat-blocked-text { color: #b91c1c !important; }
     body.light-mode #admin-gen-modal input, body.light-mode #admin-domain-modal input, body.light-mode #edit-my-contact-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
 
     /* MOBILE RESPONSIVE */
@@ -941,7 +942,7 @@
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px;">
             <button type="button" onclick="closeFriendProfileModal();startCall('voice');" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">📞</span><span>Call</span></button>
             <button type="button" onclick="closeFriendProfileModal()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">💬</span><span>Message</span></button>
-            <button type="button" onclick="appAlert('Notifications muted for this chat.')" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span style="font-size:17px;">🔔</span><span>Mute</span></button>
+            <button type="button" id="fpm-mute-btn" onclick="toggleActiveChatMute()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;"><span id="fpm-mute-ico" style="font-size:17px;">🔔</span><span id="fpm-mute-lbl">Mute</span></button>
             <button type="button" onclick="toggleFpmMoreMenu(event)" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;"><span style="font-size:17px;">⋯</span><span>More</span></button>
           </div>
           <button id="fpm-add-member-btn" type="button" onclick="openAddGroupMemberPicker()" style="display:none;width:100%;margin-top:10px;padding:9px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">👤+ Add Member</button>
@@ -1007,7 +1008,7 @@
         <div id="gis-name" style="font-size:16px;font-weight:800;">Group</div>
         <div id="gis-count" style="font-size:12px;color:#94a3b8;margin-top:2px;">0 members</div>
         <div id="gis-actions-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;">
-          <button type="button" onclick="appAlert('Group notifications muted.')" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>🔔</span><span>Mute</span></button>
+          <button type="button" id="gis-mute-btn" onclick="toggleActiveChatMute()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span id="gis-mute-ico">🔔</span><span id="gis-mute-lbl">Mute</span></button>
           <button type="button" id="gis-manage-btn" onclick="openEditGroupModal()" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>⚙️</span><span>Manage</span></button>
           <button type="button" onclick="toggleGroupInfoSidebar(false);startCall('video');" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>🎙️</span><span>Video chat</span></button>
           <button type="button" onclick="toggleGisMoreMenu(event)" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border:none;border-radius:10px;background:#232e3c;color:#f1f5f9;font-size:11px;font-weight:600;cursor:pointer;"><span>⋯</span><span>More</span></button>
@@ -1587,6 +1588,11 @@
           <button onclick="clearPendingFiles()" title="Cancel">✕</button>
         </div>
 
+        <div id="chat-blocked-bar" style="display:none;padding:10px 14px;background:rgba(239,68,68,0.16);border-top:1px solid rgba(239,68,68,0.38);align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;z-index:5;">
+          <span id="chat-blocked-text" style="font-size:13px;font-weight:700;color:#fca5a5;">🚫 You blocked this user.</span>
+          <button type="button" id="chat-unblock-btn" onclick="toggleBlockFriend()" style="padding:6px 14px;border:none;border-radius:8px;background:#10b981;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Unblock</button>
+        </div>
+
         <div class="composer">
           <input type="file" id="file-picker" multiple style="display:none;" onchange="handleFileChosen(this)" />
           <input type="file" id="media-picker" accept="image/*,video/*" multiple style="display:none;" onchange="handleFileChosen(this)" />
@@ -1662,6 +1668,16 @@
       </div>
       <div class="set-sec" data-sec="chat">
         <div class="set-sec-title">🎨 Chat Background Color & Wallpaper</div>
+        <div id="set-bg-scope-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:7px 10px;border-radius:8px;background:#f1f5f9;font-size:12px;color:#0f172a;">
+          <label id="set-bg-scope-chat-wrap" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;">
+            <input type="radio" name="chat-bg-scope" id="set-bg-scope-chat" value="chat" checked onchange="onChatBgScopeChange()" />
+            <span id="set-bg-scope-chat-lbl">Only this chat</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+            <input type="radio" name="chat-bg-scope" id="set-bg-scope-all" value="all" onchange="onChatBgScopeChange()" />
+            <span>All my chats</span>
+          </label>
+        </div>
         <div class="set-row" style="margin-bottom:8px;">
           <input id="set-bg-color" type="color" value="#e8eef5" onchange="previewChatBgColor(this.value)" style="width:36px;height:28px;border:none;background:none;cursor:pointer;" />
           <button type="button" class="swatch" style="background:#e8eef5;" onclick="previewChatBgColor('#e8eef5')"></button>
@@ -2149,6 +2165,7 @@ function enterApp() {
     try { AndroidBridge.setUser(currentUser.user_id); } catch(_){}
   }
   connectWS();
+  applyChatBackground();
   refreshContacts().then(() => handlePendingDeepLink());
   initWebPushUI();
   checkPendingIncomingCall();
@@ -2974,15 +2991,20 @@ function renderContacts() {
 
 function updateChatHeader() {
   if (!activeTarget) return;
-  document.getElementById("ch-name").textContent = activeTarget.type === "group" ? `👥 ${activeTarget.name}` : activeTarget.name;
+  document.getElementById("ch-name").textContent = activeTarget.name;
   document.getElementById("ch-status").textContent = activeTarget.type === "group"
     ? `${activeTarget.member_count || ""} members`
     : (activeTarget.online ? "🟢 Online" : "⚪ Offline");
   const av = document.getElementById("ch-avatar");
-  if (activeTarget.type === "group") av.textContent = "👥";
-  else if (activeTarget.avatar_url) av.innerHTML = `<img src="${esc(activeTarget.avatar_url)}" />`;
-  else av.textContent = (activeTarget.name || "?").charAt(0).toUpperCase();
+  if (activeTarget.avatar_url) {
+    av.innerHTML = `<img src="${esc(activeTarget.avatar_url)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+  } else if (activeTarget.type === "group") {
+    av.textContent = "👥";
+  } else {
+    av.textContent = (activeTarget.name || "?").charAt(0).toUpperCase();
+  }
   document.getElementById("ch-dot").className = "online-dot" + (activeTarget.online ? " on" : "");
+  updateChatBlockedBar();
 }
 
 async function openChat(c) {
@@ -2991,6 +3013,9 @@ async function openChat(c) {
   if (gsb) gsb.style.display = (c && c.type === "group") ? "inline-flex" : "none";
   toggleGroupInfoSidebar(false);
   updateChatConfirmBar();
+  updateChatBlockedBar();
+  updateMuteButtonLabels();
+  applyChatBackground();
   checkActiveGroupCall(c);
   cancelReply();
   updateChatHeader();
@@ -4975,18 +5000,32 @@ function closeProfileModal() {
 function openFriendProfileModal() {
   if (!activeTarget) return;
   const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type) || {};
-  const av = document.getElementById("ch-avatar");
   const fpmAv = document.getElementById("fpm-avatar");
   const fpmName = document.getElementById("fpm-name");
   const fpmSt = document.getElementById("fpm-status");
   const fpmPh = document.getElementById("fpm-phone");
   const fpmStats = document.getElementById("fpm-media-stats");
-  if (fpmAv && av) fpmAv.innerHTML = av.innerHTML;
+  const avUrl = activeTarget.avatar_url || c.avatar_url || "";
+  if (fpmAv) {
+    if (avUrl) {
+      fpmAv.innerHTML = `<img src="${esc(avUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+    } else if (activeTarget.type === "group") {
+      fpmAv.textContent = "👥";
+    } else {
+      fpmAv.textContent = (activeTarget.name || c.name || "?").charAt(0).toUpperCase();
+    }
+  }
   if (fpmName) fpmName.textContent = activeTarget.name || c.name || activeTarget.id;
   if (fpmSt) {
-    const online = !!c.is_online;
-    fpmSt.textContent = online ? "online" : "last seen recently";
-    fpmSt.style.color = online ? "#38bdf8" : "#94a3b8";
+    if (activeTarget.type === "group") {
+      const mc = activeTarget.member_count || c.member_count || 0;
+      fpmSt.textContent = `${mc} members`;
+      fpmSt.style.color = "#38bdf8";
+    } else {
+      const online = !!(activeTarget.online || c.online || c.is_online);
+      fpmSt.textContent = online ? "online" : "last seen recently";
+      fpmSt.style.color = online ? "#38bdf8" : "#94a3b8";
+    }
   }
   if (fpmPh) {
     fpmPh.textContent = c.phone ? c.phone : ("ID: " + activeTarget.id);
@@ -5013,33 +5052,126 @@ function openFriendProfileModal() {
   if (m) m.style.display = "flex";
   const addBtn = document.getElementById("fpm-add-member-btn");
   if (addBtn) addBtn.style.display = (activeTarget.type === "group") ? "block" : "none";
+  updateMuteButtonLabels();
   updateBlockButtonLabels();
 }
-function _getBlockedMap() {
-  if (!currentUser) return {};
-  try { return JSON.parse(localStorage.getItem("blocked_users_" + currentUser.user_id) || "{}"); } catch(e) { return {}; }
+function updateMuteButtonLabels() {
+  if (!activeTarget) return;
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type) || activeTarget;
+  const muted = !!(c && c.muted);
+  const fIco = document.getElementById("fpm-mute-ico");
+  const fLbl = document.getElementById("fpm-mute-lbl");
+  const gIco = document.getElementById("gis-mute-ico");
+  const gLbl = document.getElementById("gis-mute-lbl");
+  if (fIco) fIco.textContent = muted ? "🔇" : "🔔";
+  if (fLbl) fLbl.textContent = muted ? "Unmute" : "Mute";
+  if (gIco) gIco.textContent = muted ? "🔇" : "🔔";
+  if (gLbl) gLbl.textContent = muted ? "Unmute" : "Mute";
+}
+async function toggleActiveChatMute() {
+  if (!activeTarget || !currentUser) return;
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type);
+  const curMuted = !!(c ? c.muted : activeTarget.muted);
+  const nextMuted = !curMuted;
+  try {
+    const res = await fetch("/api/chat/prefs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: currentUser.user_id,
+        target_type: activeTarget.type,
+        target_id: activeTarget.id,
+        muted: nextMuted
+      })
+    });
+    if (!res.ok) { appAlert("Failed to update mute setting."); return; }
+    activeTarget.muted = nextMuted;
+    if (c) c.muted = nextMuted;
+    updateMuteButtonLabels();
+    renderContacts();
+    appAlert(nextMuted ? "🔇 Notifications muted for this chat." : "🔔 Notifications unmuted for this chat.");
+  } catch (e) {
+    appAlert("Mute error: " + e.message);
+  }
 }
 function updateBlockButtonLabels() {
   if (!activeTarget) return;
-  const blocked = !!_getBlockedMap()[activeTarget.id];
   const l1 = document.getElementById("fpm-block-label");
   const l2 = document.getElementById("fpm-more-block-label");
+  if (activeTarget.type === "group") {
+    if (l1) l1.textContent = "Leave group";
+    if (l2) l2.textContent = "Leave group";
+    return;
+  }
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === "user") || activeTarget;
+  const blocked = !!(c && c.blocked);
   if (l1) l1.textContent = blocked ? "Unblock user" : "Block user";
   if (l2) l2.textContent = blocked ? "Unblock user" : "Block user";
 }
-function toggleBlockFriend() {
-  if (!activeTarget || !currentUser) return;
-  const map = _getBlockedMap();
-  if (map[activeTarget.id]) {
-    delete map[activeTarget.id];
-    localStorage.setItem("blocked_users_" + currentUser.user_id, JSON.stringify(map));
-    updateBlockButtonLabels();
-    appAlert("User unblocked.");
+function updateChatBlockedBar() {
+  const bar = document.getElementById("chat-blocked-bar");
+  const txt = document.getElementById("chat-blocked-text");
+  const btn = document.getElementById("chat-unblock-btn");
+  const comp = document.querySelector(".composer");
+  if (!bar) return;
+  if (!activeTarget || activeTarget.type !== "user") {
+    bar.style.display = "none";
+    if (comp) comp.style.display = "flex";
+    return;
+  }
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === "user") || activeTarget;
+  const iBlocked = !!(c && c.blocked);
+  const peerBlocked = !!(c && c.blocked_by_peer);
+  if (iBlocked) {
+    if (txt) txt.textContent = `🚫 You blocked ${activeTarget.name || activeTarget.id}.`;
+    if (btn) btn.style.display = "inline-block";
+    bar.style.display = "flex";
+    if (comp) comp.style.display = "none";
+  } else if (peerBlocked) {
+    if (txt) txt.textContent = `🚫 You cannot send messages to this user.`;
+    if (btn) btn.style.display = "none";
+    bar.style.display = "flex";
+    if (comp) comp.style.display = "none";
   } else {
-    map[activeTarget.id] = true;
-    localStorage.setItem("blocked_users_" + currentUser.user_id, JSON.stringify(map));
+    bar.style.display = "none";
+    if (comp) comp.style.display = "flex";
+  }
+}
+async function toggleBlockFriend() {
+  if (!activeTarget || !currentUser) return;
+  if (activeTarget.type === "group") {
+    closeFriendProfileModal();
+    await leaveCurrentGroup();
+    return;
+  }
+  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === "user");
+  const curBlocked = !!(c ? c.blocked : activeTarget.blocked);
+  const nextBlocked = !curBlocked;
+  const ok = await appConfirm(
+    nextBlocked
+      ? `Block '${activeTarget.name || activeTarget.id}'? They will not be able to message or call you.`
+      : `Unblock '${activeTarget.name || activeTarget.id}'?`
+  );
+  if (!ok) return;
+  try {
+    const res = await fetch("/api/blocks/toggle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: currentUser.user_id,
+        target_id: activeTarget.id,
+        blocked: nextBlocked
+      })
+    });
+    if (!res.ok) { appAlert("Failed to update block status."); return; }
+    activeTarget.blocked = nextBlocked;
+    if (c) c.blocked = nextBlocked;
     updateBlockButtonLabels();
-    appAlert("User blocked.");
+    updateChatBlockedBar();
+    renderContacts();
+    appAlert(nextBlocked ? "🚫 User blocked." : "✅ User unblocked.");
+  } catch (e) {
+    appAlert("Block error: " + e.message);
   }
 }
 function openAutoDeleteModal() {
@@ -5322,6 +5454,7 @@ function toggleNightMode() {
   localStorage.setItem("tool_chat_night_mode", isLight ? "off" : "on");
   const st = document.getElementById("night-mode-status");
   if (st) st.textContent = isLight ? "OFF" : "ON";
+  applyChatBackground();
 }
 (function initNightMode() {
   if (localStorage.getItem("tool_chat_night_mode") === "off") {
@@ -5482,6 +5615,7 @@ async function toggleGroupInfoSidebar(force) {
   sb.style.right = open ? "0px" : "-320px";
   if (bd) bd.style.display = open ? "block" : "none";
   if (open && activeTarget && activeTarget.type === "group") {
+    updateMuteButtonLabels();
     const gn = document.getElementById("gis-name");
     const gc = document.getElementById("gis-count");
     const ga = document.getElementById("gis-avatar");
@@ -6778,11 +6912,62 @@ async function submitAdminFixedDomain() {
   }
 }
 async function adminConfigFixedDomain() { openAdminDomainModal(); }
+function _bgUserKey() {
+  return (currentUser && currentUser.user_id) ? String(currentUser.user_id).toUpperCase() : "GUEST";
+}
+function _bgStorageKey(scope) {
+  const uid = _bgUserKey();
+  if (scope === "chat" && activeTarget && activeTarget.id) {
+    return `tool_chat_bg_${uid}_${activeTarget.type}_${activeTarget.id}`;
+  }
+  return `tool_chat_bg_${uid}_default`;
+}
+function _selectedChatBgScope() {
+  const rChat = document.getElementById("set-bg-scope-chat");
+  if (rChat && rChat.checked && activeTarget && activeTarget.id) return "chat";
+  return "all";
+}
+function _readBgObj(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function _syncBgScopeUI() {
+  const rChat = document.getElementById("set-bg-scope-chat");
+  const rAll = document.getElementById("set-bg-scope-all");
+  const wrap = document.getElementById("set-bg-scope-chat-wrap");
+  const lbl = document.getElementById("set-bg-scope-chat-lbl");
+  if (activeTarget && activeTarget.id) {
+    if (wrap) wrap.style.display = "inline-flex";
+    if (lbl) lbl.textContent = `Only this chat (${activeTarget.name || activeTarget.id})`;
+    if (rChat) rChat.checked = true;
+  } else {
+    if (wrap) wrap.style.display = "none";
+    if (rAll) rAll.checked = true;
+  }
+  onChatBgScopeChange();
+}
+function onChatBgScopeChange() {
+  const scope = _selectedChatBgScope();
+  const obj = _readBgObj(_bgStorageKey(scope));
+  const inp = document.getElementById("set-bg-color");
+  if (inp) inp.value = (obj && obj.color) ? obj.color : (document.body.classList.contains("light-mode") ? "#e8eef5" : "#0f172a");
+}
 function applyChatBackground() {
   const panel = document.querySelector(".chat-panel");
   if (!panel) return;
-  const col = localStorage.getItem("tool_chat_bg_color") || "#e8eef5";
-  const wall = localStorage.getItem("tool_chat_wallpaper") || "";
+  const uid = _bgUserKey();
+  let cfg = null;
+  if (activeTarget && activeTarget.id) {
+    cfg = _readBgObj(`tool_chat_bg_${uid}_${activeTarget.type}_${activeTarget.id}`);
+  }
+  if (!cfg) {
+    cfg = _readBgObj(`tool_chat_bg_${uid}_default`);
+  }
+  const defaultCol = document.body.classList.contains("light-mode") ? "#e8eef5" : "#0f172a";
+  const col = (cfg && cfg.color) ? cfg.color : defaultCol;
+  const wall = (cfg && cfg.wallpaper) ? cfg.wallpaper : "";
   panel.style.backgroundColor = col;
   if (wall) {
     panel.style.backgroundImage = `url('${wall}')`;
@@ -6804,7 +6989,7 @@ async function editProfile() {
     await loadRingCatalog();
   }
   document.getElementById("set-username").value = currentUser.username || "";
-  document.getElementById("set-bg-color").value = localStorage.getItem("tool_chat_bg_color") || "#e8eef5";
+  _syncBgScopeUI();
   _populateSoundDropdowns();
   document.getElementById("set-old-pw").value = "";
   document.getElementById("set-new-pw").value = "";
@@ -6894,15 +7079,21 @@ function closeSettingsModal() {
   document.getElementById("settings-modal").style.display = "none";
 }
 function previewChatBgColor(hex) {
-  localStorage.setItem("tool_chat_bg_color", hex);
-  localStorage.removeItem("tool_chat_wallpaper");
-  document.getElementById("set-bg-color").value = hex;
+  const scope = _selectedChatBgScope();
+  localStorage.setItem(_bgStorageKey(scope), JSON.stringify({ color: hex, wallpaper: "" }));
+  const inp = document.getElementById("set-bg-color");
+  if (inp) inp.value = hex;
   applyChatBackground();
 }
 function resetChatBackground() {
-  localStorage.removeItem("tool_chat_bg_color");
-  localStorage.removeItem("tool_chat_wallpaper");
-  document.getElementById("set-bg-color").value = "#e8eef5";
+  const scope = _selectedChatBgScope();
+  localStorage.removeItem(_bgStorageKey(scope));
+  if (scope === "all") {
+    localStorage.removeItem("tool_chat_bg_color");
+    localStorage.removeItem("tool_chat_wallpaper");
+  }
+  const inp = document.getElementById("set-bg-color");
+  if (inp) inp.value = document.body.classList.contains("light-mode") ? "#e8eef5" : "#0f172a";
   applyChatBackground();
 }
 async function handleWallpaperChosen(input) {
@@ -6914,7 +7105,9 @@ async function handleWallpaperChosen(input) {
   const res = await fetch("/api/upload", { method: "POST", body: fd });
   if (!res.ok) { alert("Wallpaper upload failed"); return; }
   const info = await res.json();
-  localStorage.setItem("tool_chat_wallpaper", info.file_url);
+  const scope = _selectedChatBgScope();
+  const cur = _readBgObj(_bgStorageKey(scope)) || {};
+  localStorage.setItem(_bgStorageKey(scope), JSON.stringify({ color: cur.color || "", wallpaper: info.file_url }));
   applyChatBackground();
 }
 async function handleRingtoneChosen(input) {

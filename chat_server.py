@@ -243,6 +243,13 @@ def init_db():
                 last_seen TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_user_sessions_uid ON user_sessions(user_id, last_seen);
+
+            CREATE TABLE IF NOT EXISTS blocked_users (
+                user_id TEXT NOT NULL,
+                blocked_id TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, blocked_id)
+            );
             """
         )
         # Auto-migrate existing DBs to include seen_by, album_id & auth columns
@@ -492,6 +499,25 @@ class DeleteChatReq(BaseModel):
     user_id: str
     target_type: str
     target_id: str
+
+
+class ToggleBlockReq(BaseModel):
+    user_id: str
+    target_id: str
+    blocked: Optional[bool] = None
+
+
+def _is_blocked_pair(conn, u1: str, u2: str) -> tuple:
+    """Returns (u1_blocked_u2, u2_blocked_u1)."""
+    a = conn.execute(
+        "SELECT 1 FROM blocked_users WHERE user_id = ? AND blocked_id = ?",
+        (u1, u2),
+    ).fetchone()
+    b = conn.execute(
+        "SELECT 1 FROM blocked_users WHERE user_id = ? AND blocked_id = ?",
+        (u2, u1),
+    ).fetchone()
+    return (bool(a), bool(b))
 
 
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".heic", ".svg"}
@@ -3651,6 +3677,12 @@ async def add_friend(req: AddFriendReq):
             conn.close()
             raise HTTPException(status_code=404, detail=f"រកមិនឃើញ ID ឬលេខទូរស័ព្ទ '{req.friend_id.strip()}' ទេ!")
 
+        # Check block status before adding friend
+        _, peer_blocked_me = _is_blocked_pair(conn, u1, u2)
+        if peer_blocked_me:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Cannot send friend request: this user has blocked you.")
+
         # Check if already friends
         already = conn.execute(
             "SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?",
@@ -4288,6 +4320,14 @@ async def get_contacts(user_id: str):
             (r["target_type"], r["target_id"]): dict(r)
             for r in pref_rows
         }
+        my_blocked_set = {
+            r["blocked_id"]
+            for r in conn.execute("SELECT blocked_id FROM blocked_users WHERE user_id = ?", (uid,)).fetchall()
+        }
+        blocked_me_set = {
+            r["user_id"]
+            for r in conn.execute("SELECT user_id FROM blocked_users WHERE blocked_id = ?", (uid,)).fetchall()
+        }
 
         # 1. Friends (if ADMIN, include all agents too)
         if uid == "ADMIN":
@@ -4376,6 +4416,8 @@ async def get_contacts(user_id: str):
                     "pinned_at": pr.get("pinned_at") or "",
                     "muted": bool(pr.get("muted")),
                     "manual_unread": manual_unread,
+                    "blocked": fid in my_blocked_set,
+                    "blocked_by_peer": fid in blocked_me_set,
                 }
             )
 
@@ -4457,6 +4499,8 @@ async def get_contacts(user_id: str):
                     "pinned_at": pr.get("pinned_at") or "",
                     "muted": bool(pr.get("muted")),
                     "manual_unread": manual_unread,
+                    "blocked": False,
+                    "blocked_by_peer": False,
                 }
             )
 
@@ -4509,6 +4553,50 @@ async def get_contacts(user_id: str):
         reverse=True,
     )
     return {"ok": True, "contacts": contacts}
+
+
+@app.get("/api/blocks/{user_id}")
+async def list_blocked_users(user_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        rows = conn.execute(
+            "SELECT blocked_id, created_at FROM blocked_users WHERE user_id = ? ORDER BY created_at DESC",
+            (uid,),
+        ).fetchall()
+        conn.close()
+    return {"ok": True, "blocked_ids": [r["blocked_id"] for r in rows]}
+
+
+@app.post("/api/blocks/toggle")
+async def toggle_block_user(req: ToggleBlockReq):
+    uid = req.user_id.strip().upper()
+    tid = req.target_id.strip().upper()
+    if not uid or not tid or uid == tid:
+        raise HTTPException(status_code=400, detail="Invalid user ID")
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        exists = conn.execute(
+            "SELECT 1 FROM blocked_users WHERE user_id = ? AND blocked_id = ?",
+            (uid, tid),
+        ).fetchone()
+        new_blocked = (not bool(exists)) if req.blocked is None else bool(req.blocked)
+        if new_blocked:
+            conn.execute(
+                "INSERT OR REPLACE INTO blocked_users (user_id, blocked_id, created_at) VALUES (?, ?, ?)",
+                (uid, tid, now),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM blocked_users WHERE user_id = ? AND blocked_id = ?",
+                (uid, tid),
+            )
+        conn.commit()
+        conn.close()
+    await manager.send_to_user(uid, {"event": "contacts_updated"})
+    await manager.send_to_user(tid, {"event": "contacts_updated"})
+    return {"ok": True, "user_id": uid, "target_id": tid, "blocked": new_blocked}
 
 
 @app.post("/api/chat/prefs")
@@ -5158,6 +5246,22 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                     continue
 
                 if action == "call_offer":
+                    with _db_lock:
+                        conn = _get_conn()
+                        i_blk, peer_blk = _is_blocked_pair(conn, uid, t_id)
+                        conn.close()
+                    if i_blk or peer_blk:
+                        await manager.send_to_user(
+                            uid,
+                            {
+                                "event": "call_rejected",
+                                "from_id": t_id,
+                                "room_id": room_id,
+                                "reason": "Cannot call: you blocked this user." if i_blk else "Cannot call: this user has blocked you.",
+                                "reason_code": "busy",
+                            },
+                        )
+                        continue
                     _active_call_sessions[room_id] = {
                         "caller_id": uid,
                         "callee_id": t_id,
@@ -5328,7 +5432,13 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                 blocked_reason = ""
                 with _db_lock:
                     conn = _get_conn()
-                    if t_type == "group":
+                    if t_type == "user" and t_id != uid:
+                        i_blk, peer_blk = _is_blocked_pair(conn, uid, t_id)
+                        if i_blk:
+                            blocked_reason = "You blocked this user. Unblock to send messages."
+                        elif peer_blk:
+                            blocked_reason = "Cannot send message: this user has blocked you."
+                    elif t_type == "group":
                         rinfo = _get_group_role_and_perms(conn, t_id, uid)
                         if rinfo and not rinfo["is_admin"]:
                             if rinfo["is_restricted"]:
