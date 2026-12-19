@@ -2345,6 +2345,10 @@
           <div class="pe-crop-handle se" data-h="se"></div>
         </div>
       </div>
+      <div id="pe-busy-overlay" style="display:none;position:absolute;inset:0;background:rgba(8,12,18,0.74);backdrop-filter:blur(3px);z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
+        <div class="ptr-spin" style="width:36px;height:36px;border-width:3.5px;border-top-color:#12d4ea;"></div>
+        <div id="pe-busy-text" style="font-size:13.5px;font-weight:800;color:#e2e8f0;text-align:center;padding:0 20px;">🤖 AI Removing Background...</div>
+      </div>
     </div>
     <div class="pe-dock">
       <div class="pe-panel" id="pe-panel"></div>
@@ -6740,16 +6744,93 @@ function _peFloodRemoveFromSeeds(seeds, tol) {
   peRender();
 }
 
-function peAutoRemoveBg() {
+let _peAiModPromise = null;
+let _peAiBusy = false;
+
+function _peSetBusy(on, msg) {
+  _peAiBusy = !!on;
+  const el = document.getElementById("pe-busy-overlay");
+  const tx = document.getElementById("pe-busy-text");
+  if (tx && msg) tx.textContent = msg;
+  if (el) el.style.display = on ? "flex" : "none";
+}
+
+function peColorRemoveBg(quiet) {
   if (!_PE.baseCanvas) return;
   const w = _PE.baseCanvas.width, h = _PE.baseCanvas.height;
   const seeds = [];
-  const stepX = Math.max(1, Math.floor(w / 16));
-  const stepY = Math.max(1, Math.floor(h / 16));
-  for (let x = 0; x < w; x += stepX) { seeds.push([x, 0], [x, h - 1]); }
-  for (let y = 0; y < h; y += stepY) { seeds.push([0, y], [w - 1, y]); }
-  seeds.push([0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]);
-  _peFloodRemoveFromSeeds(seeds, _PE.bgTol);
+  const stepX = Math.max(1, Math.floor(w / 24));
+  const stepY = Math.max(1, Math.floor(h / 24));
+  for (let x = 0; x < w; x += stepX) { seeds.push([x, 0], [x, 2], [x, h - 1], [x, h - 3]); }
+  for (let y = 0; y < h; y += stepY) { seeds.push([0, y], [2, y], [w - 1, y], [w - 3, y]); }
+  _peFloodRemoveFromSeeds(seeds, Math.max(22, _PE.bgTol));
+  if (!quiet) peRenderPanel();
+}
+
+async function peAutoRemoveBg() {
+  if (!_PE.baseCanvas || _peAiBusy) return;
+  _peSetBusy(true, "🤖 AI Removing Background...");
+  try {
+    if (!_peAiModPromise) {
+      _peAiModPromise = import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.8/+esm");
+    }
+    const mod = await _peAiModPromise;
+    const removeBgFn = mod && (mod.removeBackground || (mod.default && mod.default.removeBackground) || mod.default);
+    if (typeof removeBgFn !== "function") {
+      throw new Error("AI module unavailable");
+    }
+
+    // Use un-erased source matching current canvas size so re-running AI cutout works cleanly
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = _PE.baseCanvas.width;
+    srcCanvas.height = _PE.baseCanvas.height;
+    srcCanvas.getContext("2d").drawImage(
+      (_PE.origCanvas && _PE.origCanvas.width === srcCanvas.width && _PE.origCanvas.height === srcCanvas.height)
+        ? _PE.origCanvas
+        : _PE.baseCanvas,
+      0, 0, srcCanvas.width, srcCanvas.height
+    );
+    const inputBlob = await new Promise(res => srcCanvas.toBlob(res, "image/png"));
+    if (!inputBlob) throw new Error("Canvas export failed");
+
+    const outBlob = await removeBgFn(inputBlob, {
+      model: "isnet_quint8",
+      device: "cpu",
+      proxyToWorker: false,
+      output: { format: "image/png", quality: 0.92 },
+      progress: (key, current, total) => {
+        if (total > 0) {
+          const pct = Math.min(99, Math.round((current / total) * 100));
+          const lbl = String(key || "").includes("fetch") ? "Downloading AI Model (1st time)" : "Cutting Out Background";
+          _peSetBusy(true, `🤖 AI ${lbl}... ${pct}%`);
+        }
+      }
+    });
+
+    const outUrl = URL.createObjectURL(outBlob);
+    await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => {
+        const ctx = _PE.baseCanvas.getContext("2d");
+        ctx.clearRect(0, 0, _PE.baseCanvas.width, _PE.baseCanvas.height);
+        ctx.drawImage(im, 0, 0, _PE.baseCanvas.width, _PE.baseCanvas.height);
+        URL.revokeObjectURL(outUrl);
+        resolve();
+      };
+      im.onerror = (err) => { URL.revokeObjectURL(outUrl); reject(err); };
+      im.src = outUrl;
+    });
+    _pePushUndo();
+    peRender();
+    peRenderPanel();
+  } catch (err) {
+    console.warn("AI Remove BG fallback:", err);
+    _peAiModPromise = null;
+    peColorRemoveBg(true);
+    appAlert("⚠️ AI Model unavailable offline — applied Color Cutout instead.\nYou can also tap background colors with 🪄 Quick brush or use 🧹 Erase.");
+  } finally {
+    _peSetBusy(false);
+  }
 }
 
 function peRestoreBgCanvasOnly() {
@@ -7021,7 +7102,8 @@ function peRenderPanel() {
     if (_PE.rmSub === "remove") {
       p.innerHTML = `${subTabsHtml}
         <div class="pe-cir-strip">
-          <button type="button" class="pe-cir-item" onclick="peAutoRemoveBg()"><div class="pe-cir-ico" style="background:rgba(18,212,234,0.2);color:#12d4ea;">⚡</div><span>Auto removal</span></button>
+          <button type="button" class="pe-cir-item" onclick="peAutoRemoveBg()"><div class="pe-cir-ico" style="background:rgba(18,212,234,0.24);color:#12d4ea;border-color:#12d4ea;">🤖</div><span>AI Auto Cut</span></button>
+          <button type="button" class="pe-cir-item" onclick="peColorRemoveBg()"><div class="pe-cir-ico">⚡</div><span>Color Cut</span></button>
           <button type="button" class="pe-cir-item ${_PE.bgTool==='wand'?'active':''}" onclick="_PE.bgTool='wand';peRenderPanel()"><div class="pe-cir-ico">🪄</div><span>Quick brush</span></button>
           <button type="button" class="pe-cir-item ${_PE.bgTool==='eraser'?'active':''}" onclick="_PE.bgTool='eraser';peRenderPanel()"><div class="pe-cir-ico">🧹</div><span>Erase</span></button>
           <button type="button" class="pe-cir-item ${_PE.bgTool==='restore'?'active':''}" onclick="_PE.bgTool='restore';peRenderPanel()"><div class="pe-cir-ico">🖌️</div><span>Restore</span></button>
@@ -7221,10 +7303,20 @@ function peRenderPanel() {
       ctx.moveTo(prevX, prevY); ctx.lineTo(x, y);
       ctx.stroke();
     } else if (mode === "restore" && _PE.origCanvas) {
-      ctx.beginPath();
-      ctx.arc(x, y, rad, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(_PE.origCanvas, 0, 0, _PE.baseCanvas.width, _PE.baseCanvas.height);
+      const dx = x - prevX, dy = y - prevY;
+      const dist = Math.hypot(dx, dy);
+      const step = Math.max(2, rad * 0.35);
+      const steps = Math.max(1, Math.ceil(dist / step));
+      for (let i = 0; i <= steps; i++) {
+        const px = prevX + (dx * i) / steps;
+        const py = prevY + (dy * i) / steps;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(_PE.origCanvas, 0, 0, _PE.baseCanvas.width, _PE.baseCanvas.height);
+        ctx.restore();
+      }
     }
     ctx.restore();
     peRender();
