@@ -1330,6 +1330,97 @@
     #media-vol-hud input[type="range"] { width: 120px; accent-color: #38bdf8; cursor: pointer; }
     #media-vol-pct { font-size: 12px; font-weight: 800; min-width: 34px; text-align: right; color: #e2e8f0; }
 
+    /* TELEGRAM-STYLE FORWARD MODAL */
+    #forward-modal {
+      display: none; position: fixed; inset: 0; z-index: 1260;
+      background: rgba(8, 12, 18, 0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      align-items: center; justify-content: center;
+    }
+    .fwd-card {
+      width: 100%; height: 100%;
+      background: #0b0e14; color: #f8fafc;
+      display: flex; flex-direction: column; overflow: hidden;
+      padding-top: var(--sat); padding-bottom: var(--sab);
+    }
+    @media (min-width: 640px) {
+      .fwd-card {
+        width: 440px; max-width: 94vw; height: min(700px, 86vh);
+        border-radius: 18px; border: 1px solid rgba(255,255,255,0.14);
+        box-shadow: 0 24px 64px rgba(0,0,0,0.65); padding-top: 0; padding-bottom: 0;
+      }
+    }
+    body.light-mode .fwd-card { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+    .fwd-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px 8px; flex-shrink: 0;
+    }
+    .fwd-close {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.12); color: #f8fafc;
+      font-size: 17px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    body.light-mode .fwd-close { background: #f1f5f9; color: #0f172a; }
+    .fwd-title { font-size: 17px; font-weight: 800; }
+    .fwd-sel-pill {
+      border: none; border-radius: 999px; padding: 6px 14px;
+      background: rgba(255,255,255,0.12); color: #f8fafc;
+      font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+    .fwd-sel-pill.active { background: #0ea5e9; color: #ffffff; }
+    body.light-mode .fwd-sel-pill { background: #e2e8f0; color: #0f172a; }
+    body.light-mode .fwd-sel-pill.active { background: #0284c7; color: #ffffff; }
+    .fwd-search-wrap { padding: 4px 14px 10px; flex-shrink: 0; }
+    .fwd-search-box {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.09); border-radius: 999px;
+      padding: 8px 14px;
+    }
+    body.light-mode .fwd-search-box { background: #f1f5f9; }
+    .fwd-search-box input {
+      flex: 1; min-width: 0; border: none; background: transparent;
+      color: inherit; font-size: 14.5px; outline: none;
+    }
+    .fwd-list { flex: 1; overflow-y: auto; padding: 2px 8px 12px; }
+    .fwd-row {
+      display: flex; align-items: center; gap: 12px; padding: 9px 10px;
+      border-radius: 12px; cursor: pointer; transition: background 0.12s;
+      user-select: none;
+    }
+    .fwd-row:hover { background: rgba(255,255,255,0.07); }
+    body.light-mode .fwd-row:hover { background: #f1f5f9; }
+    .fwd-row.selected { background: rgba(14, 165, 233, 0.14); }
+    .fwd-av-saved {
+      width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #ffffff; display: flex; align-items: center; justify-content: center;
+    }
+    .fwd-body { flex: 1; min-width: 0; }
+    .fwd-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .fwd-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fwd-time { font-size: 12px; color: #94a3b8; flex-shrink: 0; }
+    .fwd-sub {
+      font-size: 13px; color: #94a3b8; margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    body.light-mode .fwd-sub, body.light-mode .fwd-time { color: #64748b; }
+    .fwd-chk {
+      width: 23px; height: 23px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid #64748b; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12.5px; font-weight: 900; color: #fff;
+    }
+    .fwd-row.selected .fwd-chk { background: #0ea5e9; border-color: #0ea5e9; }
+    .fwd-send-bar {
+      display: none; align-items: center; gap: 10px; padding: 10px 14px;
+      border-top: 1px solid rgba(255,255,255,0.12); background: #111827; flex-shrink: 0;
+    }
+    body.light-mode .fwd-send-bar { background: #f8fafc; border-top-color: #cbd5e1; }
+    .fwd-send-btn {
+      width: 100%; border: none; border-radius: 12px; padding: 11px 16px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7); color: #ffffff;
+      font-size: 14.5px; font-weight: 800; cursor: pointer;
+    }
+
     /* SETTINGS / PROFILE / THEME / RINGTONE MODAL */
     #settings-modal {
       display: none; position: fixed; inset: 0; z-index: 1220;
@@ -2874,6 +2965,27 @@
 
   <!-- MESSAGE CONTEXT MENU -->
   <div id="ctx-menu"></div>
+
+  <!-- TELEGRAM-STYLE FORWARD MODAL -->
+  <div id="forward-modal" onclick="if(event.target===this)closeForwardModal()">
+    <div class="fwd-card">
+      <div class="fwd-hdr">
+        <button type="button" class="fwd-close" onclick="closeForwardModal()" title="Close">✕</button>
+        <div class="fwd-title" id="fwd-title">Forward</div>
+        <button type="button" class="fwd-sel-pill" id="fwd-select-btn" onclick="toggleFwdMultiMode()">Select</button>
+      </div>
+      <div class="fwd-search-wrap">
+        <div class="fwd-search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="fwd-search-input" type="text" placeholder="Search" oninput="renderForwardList()" />
+        </div>
+      </div>
+      <div class="fwd-list" id="fwd-list"></div>
+      <div class="fwd-send-bar" id="fwd-send-bar">
+        <button type="button" class="fwd-send-btn" id="fwd-send-btn" onclick="sendForwardMulti()">↪ Forward</button>
+      </div>
+    </div>
+  </div>
 
   <!-- CHAT LIST ACTION SHEET (LONG-PRESS PHONE / RIGHT-CLICK PC) -->
   <div id="chat-sheet-modal" onclick="if(event.target===this)closeChatSheet()">
@@ -5407,56 +5519,193 @@ async function deleteSelectedMsgs() {
 
 let _forwardMsgObj = null;
 let _forwardBatchIds = null;
+let _fwdMultiMode = false;
+let _fwdSelectedKeys = new Set();
+
+function _fwdAllTargets() {
+  const list = [];
+  if (currentUser) {
+    list.push({
+      key: `user:${currentUser.user_id}`,
+      type: "user",
+      id: currentUser.user_id,
+      name: "Saved Messages",
+      isSaved: true,
+      avatar_url: "",
+      online: false,
+      last_msg: "Save to personal cloud",
+      last_time: "",
+      pinned: true,
+      muted: false,
+    });
+  }
+  (contacts || []).forEach(c => {
+    if (c.blocked || c.blocked_by_peer) return;
+    if (currentUser && c.type === "user" && c.id === currentUser.user_id) return;
+    list.push({
+      key: `${c.type}:${c.id}`,
+      type: c.type,
+      id: c.id,
+      name: c.name || c.id,
+      isSaved: false,
+      avatar_url: c.avatar_url || "",
+      online: !!c.online,
+      last_msg: c.last_msg || "",
+      last_time: c.last_time || "",
+      pinned: !!c.pinned,
+      muted: !!c.muted,
+    });
+  });
+  return list;
+}
+
 function openForwardSheet(msgId) {
   document.getElementById("ctx-menu").style.display = "none";
   const m = messages.find(x => x.id === msgId);
   if (!m) return;
-  if (!contacts.length) { appAlert("No contacts available to forward to."); return; }
   _forwardMsgObj = m;
-  const card = document.getElementById("chat-sheet-card");
-  const items = contacts.map((c, idx) =>
-    `<button class="chat-sheet-btn" onclick="doForwardTo(${idx})">${c.type === "group" ? "👥" : "💬"} ${esc(c.name)} (${esc(c.id)})</button>`
-  ).join("");
-  const cntLbl = (_forwardBatchIds && _forwardBatchIds.length > 1) ? ` (${_forwardBatchIds.length} items)` : "";
-  card.innerHTML = `
-    <div class="chat-sheet-hdr">↪️ Forward${cntLbl} To...</div>
-    <div style="max-height:55vh;overflow-y:auto;">${items}</div>
-    <button class="chat-sheet-btn cancel" onclick="_forwardBatchIds=null;closeChatSheet()">Cancel</button>
-  `;
-  document.getElementById("chat-sheet-modal").style.display = "flex";
+  _fwdMultiMode = false;
+  _fwdSelectedKeys.clear();
+  const cnt = (_forwardBatchIds && _forwardBatchIds.length > 1) ? _forwardBatchIds.length : 1;
+  const titleEl = document.getElementById("fwd-title");
+  if (titleEl) titleEl.textContent = cnt > 1 ? `Forward (${cnt})` : "Forward";
+  const sBtn = document.getElementById("fwd-select-btn");
+  if (sBtn) { sBtn.textContent = "Select"; sBtn.classList.remove("active"); }
+  const sInp = document.getElementById("fwd-search-input");
+  if (sInp) sInp.value = "";
+  const sBar = document.getElementById("fwd-send-bar");
+  if (sBar) sBar.style.display = "none";
+  renderForwardList();
+  document.getElementById("forward-modal").style.display = "flex";
 }
 
-function doForwardTo(contactIdx) {
-  const m = _forwardMsgObj;
-  const batchIds = _forwardBatchIds ? _forwardBatchIds.slice() : null;
-  const target = contacts[contactIdx];
+function closeForwardModal() {
+  document.getElementById("forward-modal").style.display = "none";
   _forwardMsgObj = null;
   _forwardBatchIds = null;
-  closeChatSheet();
-  if (!target || !ws || ws.readyState !== 1) return;
+  _fwdMultiMode = false;
+  _fwdSelectedKeys.clear();
+}
+
+function toggleFwdMultiMode() {
+  _fwdMultiMode = !_fwdMultiMode;
+  if (!_fwdMultiMode) _fwdSelectedKeys.clear();
+  const sBtn = document.getElementById("fwd-select-btn");
+  if (sBtn) {
+    sBtn.textContent = _fwdMultiMode ? "Done" : "Select";
+    sBtn.classList.toggle("active", _fwdMultiMode);
+  }
+  _updateFwdSendBar();
+  renderForwardList();
+}
+
+function _updateFwdSendBar() {
+  const sBar = document.getElementById("fwd-send-bar");
+  const btn = document.getElementById("fwd-send-btn");
+  if (!sBar || !btn) return;
+  if (_fwdMultiMode && _fwdSelectedKeys.size > 0) {
+    sBar.style.display = "flex";
+    btn.textContent = `↪ Forward to ${_fwdSelectedKeys.size} chat${_fwdSelectedKeys.size > 1 ? "s" : ""}`;
+  } else {
+    sBar.style.display = "none";
+  }
+}
+
+function renderForwardList() {
+  const box = document.getElementById("fwd-list");
+  if (!box) return;
+  const q = (document.getElementById("fwd-search-input")?.value || "").trim().toLowerCase();
+  const all = _fwdAllTargets();
+  const filtered = q ? all.filter(t =>
+    (t.name || "").toLowerCase().includes(q) ||
+    (t.id || "").toLowerCase().includes(q) ||
+    (t.last_msg || "").toLowerCase().includes(q)
+  ) : all;
+
+  box.innerHTML = "";
+  if (!filtered.length) {
+    box.innerHTML = `<div style="text-align:center;padding:30px;opacity:0.6;font-size:13.5px;">No chats found</div>`;
+    return;
+  }
+  filtered.forEach(t => {
+    const row = document.createElement("div");
+    const isSel = _fwdSelectedKeys.has(t.key);
+    row.className = "fwd-row" + (isSel ? " selected" : "");
+    let avHtml = "";
+    if (t.isSaved) {
+      avHtml = `<div class="fwd-av-saved"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></div>`;
+    } else if (t.type === "group") {
+      avHtml = `<div class="avatar-wrap">${t.avatar_url ? `<div class="avatar" style="width:46px;height:46px;"><img src="${esc(t.avatar_url)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>` : `<div class="avatar" style="width:46px;height:46px;">👥</div>`}<span class="online-dot ${t.online ? 'on' : ''}"></span></div>`;
+    } else {
+      avHtml = `<div class="avatar-wrap"><div class="avatar" style="width:46px;height:46px;">${t.avatar_url ? `<img src="${esc(t.avatar_url)}" onerror="this.remove();" />` : esc((t.name || "?").charAt(0).toUpperCase())}</div><span class="online-dot ${t.online ? 'on' : ''}"></span></div>`;
+    }
+    const icons = `${t.muted ? " 🔇" : ""}${t.pinned && !t.isSaved ? " 📌" : ""}`;
+    const chkHtml = _fwdMultiMode ? `<div class="fwd-chk">${isSel ? "✓" : ""}</div>` : "";
+    row.innerHTML = `
+      ${avHtml}
+      <div class="fwd-body">
+        <div class="fwd-top">
+          <div class="fwd-name">${esc(t.name)}${icons}</div>
+          <div class="fwd-time">${esc(t.last_time || "")}</div>
+        </div>
+        <div class="fwd-sub">${esc(t.last_msg || ("ID: " + t.id))}</div>
+      </div>
+      ${chkHtml}
+    `;
+    row.onclick = () => {
+      if (_fwdMultiMode) {
+        if (_fwdSelectedKeys.has(t.key)) _fwdSelectedKeys.delete(t.key);
+        else _fwdSelectedKeys.add(t.key);
+        _updateFwdSendBar();
+        renderForwardList();
+      } else {
+        _sendForwardToTargets([t]);
+      }
+    };
+    box.appendChild(row);
+  });
+}
+
+function sendForwardMulti() {
+  const all = _fwdAllTargets();
+  const chosen = all.filter(t => _fwdSelectedKeys.has(t.key));
+  if (!chosen.length) return;
+  _sendForwardToTargets(chosen);
+}
+
+function _sendForwardToTargets(targetList) {
+  const m = _forwardMsgObj;
+  const batchIds = _forwardBatchIds ? _forwardBatchIds.slice() : null;
+  closeForwardModal();
+  if (!targetList || !targetList.length || !ws || ws.readyState !== 1) return;
   const list = batchIds && batchIds.length ? messages.filter(x => batchIds.includes(x.id)) : (m ? [m] : []);
   if (!list.length) return;
-  const batchAlb = list.length >= 2 ? ("alb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)) : "";
-  list.forEach(item => {
-    const mt = item.msg_type || "text";
-    const sName = item.sender_name || item.sender_id || "";
-    const rawContent = item.content || "";
-    const fwdContent = (mt === "text" && rawContent && !rawContent.startsWith("↪ Forwarded"))
-      ? `↪ Forwarded from ${sName}:\n${rawContent}`
-      : rawContent;
-    ws.send(JSON.stringify({
-      action: "send_message",
-      target_type: target.type,
-      target_id: target.id,
-      msg_type: mt,
-      content: fwdContent,
-      file_url: item.file_url || "",
-      file_name: item.file_name || "",
-      album_id: (mt === "image" || mt === "video") ? batchAlb : ""
-    }));
+
+  targetList.forEach(target => {
+    const batchAlb = list.length >= 2 ? ("alb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)) : "";
+    list.forEach(item => {
+      const mt = item.msg_type || "text";
+      const sName = item.sender_name || item.sender_id || "";
+      const rawContent = item.content || "";
+      const fwdContent = (mt === "text" && rawContent && !rawContent.startsWith("↪ Forwarded"))
+        ? `↪ Forwarded from ${sName}:\n${rawContent}`
+        : rawContent;
+      ws.send(JSON.stringify({
+        action: "send_message",
+        target_type: target.type,
+        target_id: target.id,
+        msg_type: mt,
+        content: fwdContent,
+        file_url: item.file_url || "",
+        file_name: item.file_name || "",
+        transcript: item.transcript || "",
+        album_id: (mt === "image" || mt === "video") ? batchAlb : ""
+      }));
+    });
   });
   if (_multiSelectMode) exitSelectMode();
-  appAlert(`✅ Forwarded to ${target.name}!`);
+  const label = targetList.length === 1 ? targetList[0].name : `${targetList.length} chats`;
+  appAlert(`✅ Forwarded to ${label}!`);
 }
 
 async function shareMsg(msgId) {
