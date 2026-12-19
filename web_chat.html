@@ -417,8 +417,9 @@
     .composer {
       display: flex; align-items: center; gap: 5px; padding: 8px 8px;
       background: #fff; border-top: 1px solid #cbd5e1;
-      padding-bottom: calc(10px + var(--sab));
+      padding-bottom: max(10px, var(--sab));
     }
+    body.kb-open .composer { padding-bottom: 8px; }
     .composer input[type="text"] {
       flex: 1; min-width: 0; padding: 10px 12px; border: 1.5px solid #cbd5e1;
       border-radius: 20px; font-size: 16px; outline: none;
@@ -986,13 +987,14 @@
 
     /* FLOATING SCROLL DOWN BUTTON */
     #scroll-down-btn {
-      display: none; position: absolute; right: 16px; bottom: 76px; z-index: 25;
+      display: none; position: absolute; right: 16px; bottom: calc(68px + max(10px, var(--sab))); z-index: 25;
       width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14);
       background: rgba(23, 33, 43, 0.92); color: #f8fafc; cursor: pointer;
       align-items: center; justify-content: center;
       box-shadow: 0 6px 20px rgba(0,0,0,0.42);
       transition: transform 0.15s ease, background 0.15s ease;
     }
+    body.kb-open #scroll-down-btn { bottom: 68px; }
     #scroll-down-btn:hover { transform: scale(1.06); background: #008dce; border-color: #38bdf8; }
     #scroll-down-btn:active { transform: scale(0.94); }
     #scroll-down-badge {
@@ -8182,8 +8184,13 @@ function scrollMessagesToBottom(smooth) {
 (function initMobileSafeArea() {
   function syncViewport() {
     const vv = window.visualViewport;
-    const h = vv ? vv.height : window.innerHeight;
-    document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
+    const kbOpen = !!(vv && (window.innerHeight - vv.height) > 120);
+    document.body.classList.toggle("kb-open", kbOpen);
+    if (kbOpen && vv) {
+      document.documentElement.style.setProperty("--app-h", Math.round(vv.height) + "px");
+    } else {
+      document.documentElement.style.setProperty("--app-h", "100%");
+    }
     if (vv && vv.offsetTop > 0) window.scrollTo(0, 0);
   }
 
