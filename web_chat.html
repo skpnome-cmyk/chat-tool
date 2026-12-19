@@ -445,7 +445,7 @@
 
     /* LIGHTBOX & CONTEXT MENU */
     #lightbox {
-      display: none; position: fixed; inset: 0; z-index: 1000;
+      display: none; position: fixed; inset: 0; z-index: 15000;
       background: rgba(0,0,0,0.92); align-items: center; justify-content: center; flex-direction: column; gap: 14px;
       padding: calc(16px + var(--sat)) 16px calc(16px + var(--sab));
     }
@@ -821,6 +821,133 @@
     body.light-mode #admin-sessions-modal .asm-sub { color: #475569 !important; }
     body.light-mode #admin-sessions-modal .asm-stat { background: #f0f9ff !important; border-color: #bae6fd !important; color: #0f172a !important; }
     body.light-mode #chat-blocked-text { color: #b91c1c !important; }
+
+    /* SHARED MEDIA STATS & TELEGRAM-STYLE SHARED MEDIA PANEL */
+    .sm-stat-row {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 8px 16px; background: none; border: none; color: inherit;
+      font-size: 13px; font-weight: 500; cursor: pointer; text-align: left;
+      transition: background 0.14s;
+    }
+    .sm-stat-row:hover { background: rgba(56, 189, 248, 0.14); }
+    .sm-stat-row svg { opacity: 0.82; flex-shrink: 0; }
+    #sm-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.48); z-index: 10040;
+    }
+    #shared-media-panel {
+      position: fixed; top: 0; right: -420px; width: 390px; max-width: 100vw; height: 100%;
+      background: #17212b; color: #f1f5f9; z-index: 10050;
+      transition: right 0.22s ease; display: flex; flex-direction: column;
+      box-shadow: -6px 0 28px rgba(0,0,0,0.55);
+      padding-top: var(--sat); padding-bottom: var(--sab);
+    }
+    .sm-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: relative; flex-shrink: 0;
+    }
+    .sm-hdr-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .sm-icon-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent;
+      color: #cbd5e1; font-size: 19px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .sm-icon-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .sm-title { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sm-tabs {
+      display: flex; gap: 4px; padding: 6px 10px; overflow-x: auto; flex-shrink: 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08); scrollbar-width: none;
+    }
+    .sm-tab {
+      padding: 6px 11px; border: none; border-radius: 999px; background: transparent;
+      color: #94a3b8; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .sm-tab.active { background: rgba(56,189,248,0.2); color: #38bdf8; }
+    .sm-search-wrap {
+      display: none; padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+    }
+    .sm-search-wrap input {
+      width: 100%; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.07); color: #f8fafc; font-size: 13px; outline: none;
+    }
+    .sm-menu {
+      display: none; position: absolute; right: 12px; top: 50px; width: 175px;
+      background: #1e2c3a; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.6); z-index: 10060; padding: 6px 0;
+    }
+    .sm-menu button {
+      width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 14px;
+      background: none; border: none; color: #f1f5f9; font-size: 13.5px; font-weight: 600;
+      cursor: pointer; text-align: left;
+    }
+    .sm-menu button:hover { background: rgba(56,189,248,0.18); }
+    .sm-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 16px; }
+    .sm-month-hdr {
+      padding: 12px 14px 6px; font-size: 13px; font-weight: 800; color: #cbd5e1;
+      position: sticky; top: 0; background: #17212b; z-index: 3;
+    }
+    .sm-grid { display: grid; gap: 2px; padding: 0 2px; }
+    .sm-tile {
+      position: relative; aspect-ratio: 1 / 1; background: #0f172a; overflow: hidden; cursor: pointer;
+    }
+    .sm-tile img, .sm-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .sm-vid-badge {
+      position: absolute; left: 5px; bottom: 5px; padding: 2px 6px; border-radius: 5px;
+      background: rgba(0,0,0,0.68); color: #fff; font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .sm-jump-btn {
+      position: absolute; right: 5px; top: 5px; width: 24px; height: 24px; border-radius: 50%;
+      border: none; background: rgba(0,0,0,0.62); color: #fff; font-size: 12px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.14s;
+    }
+    .sm-tile:hover .sm-jump-btn, .sm-row:hover .sm-row-jump { opacity: 1; }
+    .sm-row {
+      display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+      cursor: pointer; transition: background 0.14s; position: relative;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .sm-row:hover { background: rgba(56,189,248,0.1); }
+    .sm-file-ico {
+      width: 46px; height: 46px; border-radius: 8px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 800; font-size: 13px; text-transform: lowercase; overflow: hidden;
+    }
+    .sm-file-ico img { width: 100%; height: 100%; object-fit: cover; }
+    .sm-voice-btn {
+      width: 42px; height: 42px; border-radius: 50%; border: none; flex-shrink: 0;
+      background: #2b97e2; color: #fff; font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sm-voice-btn.playing { background: #0ea5e9; box-shadow: 0 0 0 4px rgba(56,189,248,0.28); }
+    .sm-row-body { flex: 1; min-width: 0; }
+    .sm-row-title { font-size: 13.5px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sm-row-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; word-break: break-word; }
+    .sm-row-link { font-size: 12px; color: #38bdf8; margin-top: 2px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sm-row-jump {
+      border: none; background: rgba(255,255,255,0.08); color: #cbd5e1;
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; flex-shrink: 0;
+      font-size: 13px; opacity: 0.55;
+    }
+    .sm-voice-prog { height: 3px; background: rgba(56,189,248,0.2); border-radius: 99px; margin-top: 5px; overflow: hidden; display: none; }
+    .sm-voice-prog > div { height: 100%; width: 0%; background: #38bdf8; transition: width 0.12s linear; }
+    body.light-mode #shared-media-panel { background: #ffffff !important; color: #0f172a !important; }
+    body.light-mode .sm-header, body.light-mode .sm-tabs, body.light-mode .sm-search-wrap { border-bottom-color: #e2e8f0 !important; }
+    body.light-mode .sm-icon-btn { color: #475569 !important; }
+    body.light-mode .sm-icon-btn:hover { background: #f1f5f9 !important; color: #0f172a !important; }
+    body.light-mode .sm-month-hdr { background: #ffffff !important; color: #475569 !important; }
+    body.light-mode .sm-row { border-bottom-color: #f1f5f9 !important; }
+    body.light-mode .sm-row-title { color: #0f172a !important; }
+    body.light-mode .sm-row-sub { color: #64748b !important; }
+    body.light-mode .sm-row-link { color: #0284c7 !important; }
+    body.light-mode .sm-menu { background: #ffffff !important; border-color: #cbd5e1 !important; }
+    body.light-mode .sm-menu button { color: #0f172a !important; }
+    body.light-mode .sm-search-wrap input { background: #f1f5f9 !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode .sm-row-jump { background: #f1f5f9 !important; color: #475569 !important; }
+    body.light-mode #sm-calendar-modal > div { background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+    body.light-mode .sm-cal-pill { background: #f1f5f9 !important; color: #0f172a !important; }
+    @keyframes msgFlash { 0% { background: rgba(56,189,248,0.38); } 100% { background: transparent; } }
+    .msg-jump-flash { animation: msgFlash 1.6s ease; border-radius: 10px; }
     body.light-mode #admin-gen-modal input, body.light-mode #admin-domain-modal input, body.light-mode #edit-my-contact-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
 
     /* MOBILE RESPONSIVE */
@@ -1020,11 +1147,61 @@
           <button type="button" id="gis-more-leave-btn" onclick="toggleGisMoreMenu();leaveCurrentGroup();" style="width:100%;display:flex;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;color:#f87171;font-weight:600;cursor:pointer;text-align:left;"><span>🚪</span><span id="gis-more-leave-lbl">Leave group</span></button>
         </div>
       </div>
+        <div id="gis-media-stats" style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12.5px;display:flex;flex-direction:column;"></div>
       <div style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12.5px;font-weight:800;color:#94a3b8;">
         <span id="gis-members-hdr">👥 MEMBERS</span>
         <button type="button" id="gis-add-member-btn" onclick="openAddGroupMemberPicker()" title="Add Member" style="background:none;border:none;color:#38bdf8;font-size:16px;cursor:pointer;">👤+</button>
       </div>
       <div id="gis-members-list" style="flex:1;overflow-y:auto;padding:6px 0;"></div>
+    </div>
+
+    <!-- TELEGRAM-STYLE SHARED MEDIA PANEL (PHOTOS, VIDEOS, FILES, LINKS, VOICE) -->
+    <div id="sm-backdrop" onclick="closeSharedMediaPanel()"></div>
+    <div id="shared-media-panel">
+      <div class="sm-header">
+        <div class="sm-hdr-left">
+          <button type="button" class="sm-icon-btn" onclick="closeSharedMediaPanel()" title="Back">&#8592;</button>
+          <div class="sm-title" id="sm-title">Photos</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px;">
+          <button type="button" class="sm-icon-btn" id="sm-search-btn" onclick="toggleSmSearch()" title="Search" style="display:none;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
+          <button type="button" class="sm-icon-btn" id="sm-dots-btn" onclick="toggleSmMenu(event)" title="Options">⋮</button>
+        </div>
+        <div class="sm-menu" id="sm-menu">
+          <button type="button" id="sm-opt-zoomin" onclick="toggleSmMenu();smZoom(-1);"><span>🔍+</span><span>Zoom In</span></button>
+          <button type="button" id="sm-opt-zoomout" onclick="toggleSmMenu();smZoom(1);"><span>🔍-</span><span>Zoom Out</span></button>
+          <button type="button" id="sm-opt-search" onclick="toggleSmMenu();toggleSmSearch(true);" style="display:none;"><span>🔎</span><span>Search</span></button>
+          <button type="button" id="sm-opt-cal" onclick="toggleSmMenu();openSmCalendar();"><span>📅</span><span>Calendar</span></button>
+        </div>
+      </div>
+      <div class="sm-tabs" id="sm-tabs">
+        <button type="button" class="sm-tab" data-tab="photos" onclick="openSharedMediaPanel('photos')">Photos</button>
+        <button type="button" class="sm-tab" data-tab="videos" onclick="openSharedMediaPanel('videos')">Videos</button>
+        <button type="button" class="sm-tab" data-tab="files" onclick="openSharedMediaPanel('files')">Files</button>
+        <button type="button" class="sm-tab" data-tab="links" onclick="openSharedMediaPanel('links')">Links</button>
+        <button type="button" class="sm-tab" data-tab="voice" onclick="openSharedMediaPanel('voice')">Voice</button>
+      </div>
+      <div class="sm-search-wrap" id="sm-search-wrap">
+        <input type="text" id="sm-search-input" placeholder="🔍 Search..." oninput="renderSharedMediaTab()" />
+      </div>
+      <div class="sm-body" id="sm-body"></div>
+    </div>
+
+    <!-- SHARED MEDIA CALENDAR JUMP MODAL -->
+    <div id="sm-calendar-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:10100;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:340px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div style="font-size:15px;font-weight:800;color:#38bdf8;">📅 Jump to Date</div>
+          <button type="button" onclick="document.getElementById('sm-calendar-modal').style.display='none'" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
+        </div>
+        <div style="margin-bottom:12px;">
+          <input type="date" id="sm-cal-date-inp" onchange="jumpToSmDate(this.value)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:rgba(255,255,255,0.08);color:inherit;font-size:13.5px;" />
+        </div>
+        <div style="font-size:11.5px;opacity:0.75;margin-bottom:8px;">Available Months:</div>
+        <div id="sm-cal-months" style="display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow-y:auto;"></div>
+      </div>
     </div>
 
     <!-- GROUP ADMINISTRATORS MODAL -->
@@ -3012,6 +3189,7 @@ async function openChat(c) {
   const gsb = document.getElementById("btn-group-sidebar");
   if (gsb) gsb.style.display = (c && c.type === "group") ? "inline-flex" : "none";
   toggleGroupInfoSidebar(false);
+  closeSharedMediaPanel();
   updateChatConfirmBar();
   updateChatBlockedBar();
   updateMuteButtonLabels();
@@ -3155,7 +3333,8 @@ function renderMessages() {
         }
       });
 
-      row.innerHTML = `
+      row.dataset.msgId = String(m.id);
+    row.innerHTML = `
         ${avatarHtml}
         <div class="bubble">
           <div class="bubble-head">
@@ -3212,6 +3391,7 @@ function renderMessages() {
       }
     }
 
+    row.dataset.msgId = String(m.id);
     row.innerHTML = `
       ${avatarHtml}
       <div class="bubble">
@@ -4733,6 +4913,412 @@ function closeLightbox() {
   document.getElementById("lightbox").style.display = "none";
 }
 
+// ==============================================================================
+// TELEGRAM-STYLE SHARED MEDIA PANEL (PHOTOS, VIDEOS, FILES, LINKS, VOICE)
+// ==============================================================================
+let _smCurrentTab = "photos";
+let _smGridCols = 3;
+let _smAudioEl = null;
+let _smPlayingIdx = -1;
+let _smCachedMedia = null;
+
+function _smParseDate(s) {
+  if (!s) return null;
+  const dt = new Date(String(s).replace(" ", "T"));
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+function _smMonthKey(dt) {
+  if (!dt) return "0000-00";
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+}
+function _smMonthLabel(dt) {
+  if (!dt) return "Earlier";
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const nowYr = new Date().getFullYear();
+  return dt.getFullYear() === nowYr ? months[dt.getMonth()] : `${months[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+function _smDayLabel(dt) {
+  if (!dt) return "Earlier";
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return `${months[dt.getMonth()]} ${dt.getDate()}`;
+}
+function _smFmtDateTime(dt, raw) {
+  if (!dt) return raw || "";
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  let h = dt.getHours();
+  const ap = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  const m = String(dt.getMinutes()).padStart(2, "0");
+  return `${months[dt.getMonth()]} ${dt.getDate()} at ${h}:${m} ${ap}`;
+}
+function _smColorForKey(str) {
+  const palette = ["#e17076","#7bc862","#d99b38","#4ba3e3","#9b7fe6","#e86ea5","#48b5b8","#eb8c54"];
+  let h = 0;
+  for (let i = 0; i < (str || "").length; i++) h = (h * 31 + str.charCodeAt(i)) % palette.length;
+  return palette[Math.abs(h) % palette.length];
+}
+function _smFileBadgeColor(ext) {
+  const e = (ext || "").toLowerCase();
+  if (["rar","zip","7z","tar","gz"].includes(e)) return "#d99238";
+  if (["apk","exe","msi","bat","sh"].includes(e)) return "#4aa552";
+  if (["pdf"].includes(e)) return "#dc4c4c";
+  if (["doc","docx","txt","rtf"].includes(e)) return "#3b82f6";
+  if (["xls","xlsx","csv"].includes(e)) return "#16a34a";
+  if (["mp3","wav","ogg","m4a"].includes(e)) return "#9333ea";
+  return "#0284c7";
+}
+function _collectChatSharedMedia() {
+  const list = (typeof messages !== "undefined" && Array.isArray(messages)) ? messages : [];
+  const photos = [], videos = [], files = [], links = [], voice = [];
+  const urlRe = /(https?:\/\/[^\s<>'"()]+|www\.[^\s<>'"()]+)/ig;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i];
+    const mt = (m.msg_type || "text").toLowerCase();
+    const url = m.file_url || "";
+    const fname = m.file_name || (url ? url.split("/").pop() : "");
+    const fl = fname.toLowerCase();
+    const ext = fl.includes(".") ? fl.split(".").pop() : "";
+    const dt = _smParseDate(m.created_at);
+    const base = {
+      id: m.id,
+      url,
+      file_name: fname,
+      ext,
+      sender_name: m.sender_name || m.sender_id || "User",
+      sender_id: m.sender_id || "",
+      content: m.content || "",
+      created_at: m.created_at || "",
+      dt,
+      month_key: _smMonthKey(dt),
+      month_label: _smMonthLabel(dt),
+      day_key: (m.created_at || "").slice(0, 10),
+      day_label: _smDayLabel(dt),
+      time_label: _smFmtDateTime(dt, m.created_at)
+    };
+    if (url) {
+      if (mt === "voice" || mt === "audio" || fl.startsWith("voice_") || ["wav","mp3","ogg","m4a","aac","opus"].includes(ext)) {
+        voice.push(base);
+      } else if (mt === "image" || ["png","jpg","jpeg","gif","webp","bmp","svg"].includes(ext)) {
+        photos.push(base);
+      } else if (mt === "video" || ["mp4","mov","webm","mkv","avi","m4v","3gp"].includes(ext)) {
+        videos.push(base);
+      } else {
+        files.push(base);
+      }
+    }
+    if (m.content) {
+      const found = m.content.match(urlRe);
+      if (found) {
+        found.forEach(raw => {
+          const clean = raw.replace(/[.,;:!?)\]}"']+$/, "");
+          const href = /^https?:\/\//i.test(clean) ? clean : ("https://" + clean);
+          let host = clean;
+          try { host = new URL(href).hostname.replace(/^www\./i, ""); } catch(_) {}
+          links.push({ ...base, href, raw_url: clean, host });
+        });
+      }
+    }
+  }
+  return { photos, videos, files, links, voice };
+}
+function _buildSharedMediaStatsHtml() {
+  const data = _collectChatSharedMedia();
+  return `
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('photos')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <span>${data.photos.length} photos</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('videos')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 6l2-3"/><path d="M13 6l2-3"/><polygon points="10 13 15 16 10 19 10 13" fill="currentColor" stroke="none"/></svg>
+      <span>${data.videos.length} videos</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('files')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      <span>${data.files.length} files</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('links')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      <span>${data.links.length} shared links</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('voice')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+      <span>${data.voice.length} voice messages</span>
+    </button>
+  `;
+}
+function _smStopVoice() {
+  if (_smAudioEl) {
+    try { _smAudioEl.pause(); } catch(_) {}
+    _smAudioEl = null;
+  }
+  _smPlayingIdx = -1;
+  document.querySelectorAll(".sm-voice-btn.playing").forEach(b => {
+    b.classList.remove("playing");
+    b.textContent = "▶";
+  });
+}
+function openSharedMediaPanel(tab) {
+  _smStopVoice();
+  _smCurrentTab = tab || "photos";
+  _smCachedMedia = _collectChatSharedMedia();
+  const fpm = document.getElementById("friend-profile-modal");
+  if (fpm) fpm.style.display = "none";
+  const panel = document.getElementById("shared-media-panel");
+  const bd = document.getElementById("sm-backdrop");
+  const titles = { photos: "Photos", videos: "Videos", files: "Files", links: "Shared links", voice: "Voice messages" };
+  document.getElementById("sm-title").textContent = titles[_smCurrentTab] || "Shared Media";
+
+  const isGrid = (_smCurrentTab === "photos" || _smCurrentTab === "videos");
+  const isSearchable = (_smCurrentTab === "files" || _smCurrentTab === "links");
+  document.getElementById("sm-search-btn").style.display = isSearchable ? "inline-flex" : "none";
+  document.getElementById("sm-dots-btn").style.display = isSearchable ? "none" : "inline-flex";
+  document.getElementById("sm-opt-zoomin").style.display = isGrid ? "flex" : "none";
+  document.getElementById("sm-opt-zoomout").style.display = isGrid ? "flex" : "none";
+  document.getElementById("sm-opt-search").style.display = (_smCurrentTab === "voice") ? "flex" : "none";
+  document.getElementById("sm-menu").style.display = "none";
+  document.getElementById("sm-search-wrap").style.display = "none";
+  const sinp = document.getElementById("sm-search-input");
+  if (sinp) sinp.value = "";
+
+  document.querySelectorAll("#sm-tabs .sm-tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === _smCurrentTab);
+  });
+
+  renderSharedMediaTab();
+  if (bd) bd.style.display = "block";
+  if (panel) panel.style.right = "0px";
+}
+function closeSharedMediaPanel() {
+  _smStopVoice();
+  const panel = document.getElementById("shared-media-panel");
+  const bd = document.getElementById("sm-backdrop");
+  const menu = document.getElementById("sm-menu");
+  if (menu) menu.style.display = "none";
+  if (panel) panel.style.right = "-420px";
+  if (bd) bd.style.display = "none";
+}
+function toggleSmMenu(e) {
+  if (e) e.stopPropagation();
+  const m = document.getElementById("sm-menu");
+  if (!m) return;
+  m.style.display = (m.style.display === "block") ? "none" : "block";
+}
+document.addEventListener("click", (e) => {
+  const m = document.getElementById("sm-menu");
+  if (m && m.style.display === "block" && !m.contains(e.target) && e.target.id !== "sm-dots-btn") {
+    m.style.display = "none";
+  }
+});
+function toggleSmSearch(forceOpen) {
+  const wrap = document.getElementById("sm-search-wrap");
+  const inp = document.getElementById("sm-search-input");
+  if (!wrap) return;
+  const show = (typeof forceOpen === "boolean") ? forceOpen : (wrap.style.display !== "block");
+  wrap.style.display = show ? "block" : "none";
+  if (show && inp) { inp.focus(); }
+  else if (inp) { inp.value = ""; renderSharedMediaTab(); }
+}
+function smZoom(delta) {
+  _smGridCols = Math.max(2, Math.min(5, _smGridCols + delta));
+  renderSharedMediaTab();
+}
+function openSmLightbox(tab, idx) {
+  const items = (_smCachedMedia && _smCachedMedia[tab]) ? _smCachedMedia[tab] : [];
+  if (!items.length) return;
+  const kind = tab === "videos" ? "video" : "image";
+  _lbItems = items.map(it => ({ kind, url: it.url }));
+  _lbIndex = Math.max(0, Math.min(idx, _lbItems.length - 1));
+  _renderLightboxItem();
+  document.getElementById("lightbox").style.display = "flex";
+}
+function smJumpToMessage(msgId) {
+  closeSharedMediaPanel();
+  toggleGroupInfoSidebar(false);
+  const el = document.querySelector(`[data-msg-id="${msgId}"]`) || document.getElementById(`msg-${msgId}`);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("msg-jump-flash");
+    void el.offsetWidth;
+    el.classList.add("msg-jump-flash");
+  }
+}
+function smToggleVoicePlay(idx, url) {
+  const btn = document.getElementById(`sm-vbtn-${idx}`);
+  const prog = document.getElementById(`sm-vprog-${idx}`);
+  const bar = prog ? prog.firstElementChild : null;
+  if (_smPlayingIdx === idx && _smAudioEl) {
+    _smStopVoice();
+    return;
+  }
+  _smStopVoice();
+  const audio = new Audio(url);
+  audio.volume = (typeof getSavedMediaVol === "function") ? (getSavedMediaVol() / 100.0) : 1.0;
+  _smAudioEl = audio;
+  _smPlayingIdx = idx;
+  if (btn) { btn.classList.add("playing"); btn.textContent = "⏸"; }
+  if (prog) prog.style.display = "block";
+  audio.ontimeupdate = () => {
+    if (bar && audio.duration) bar.style.width = Math.min(100, (audio.currentTime / audio.duration) * 100) + "%";
+  };
+  audio.onended = () => {
+    if (bar) bar.style.width = "0%";
+    if (prog) prog.style.display = "none";
+    _smStopVoice();
+  };
+  audio.onerror = () => { _smStopVoice(); appAlert("Cannot play voice message."); };
+  audio.play().catch(() => { _smStopVoice(); });
+}
+function openSmCalendar() {
+  const items = (_smCachedMedia && _smCachedMedia[_smCurrentTab]) ? _smCachedMedia[_smCurrentTab] : [];
+  const months = [];
+  const seen = new Set();
+  items.forEach(it => {
+    if (!seen.has(it.month_key)) {
+      seen.add(it.month_key);
+      months.push({ key: it.month_key, label: it.month_label });
+    }
+  });
+  const box = document.getElementById("sm-cal-months");
+  if (box) {
+    box.innerHTML = months.length
+      ? months.map(m => `<button type="button" class="sm-cal-pill" onclick="jumpToSmMonth('${esc(m.key)}')" style="padding:6px 11px;border:none;border-radius:8px;background:rgba(56,189,248,0.16);color:#38bdf8;font-weight:700;font-size:12.5px;cursor:pointer;">${esc(m.label)}</button>`).join("")
+      : `<div style="opacity:0.65;font-size:12.5px;">No items in this section yet.</div>`;
+  }
+  const modal = document.getElementById("sm-calendar-modal");
+  if (modal) modal.style.display = "flex";
+}
+function jumpToSmMonth(mKey) {
+  const modal = document.getElementById("sm-calendar-modal");
+  if (modal) modal.style.display = "none";
+  const hdr = document.querySelector(`#sm-body [data-month="${mKey}"]`);
+  if (hdr) hdr.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function jumpToSmDate(ymd) {
+  if (!ymd) return;
+  const modal = document.getElementById("sm-calendar-modal");
+  if (modal) modal.style.display = "none";
+  const exact = document.querySelector(`#sm-body [data-day="${ymd}"]`);
+  if (exact) { exact.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  const mKey = ymd.slice(0, 7);
+  const hdr = document.querySelector(`#sm-body [data-month="${mKey}"]`);
+  if (hdr) hdr.scrollIntoView({ behavior: "smooth", block: "start" });
+  else appAlert(`No ${_smCurrentTab} found on ${ymd}.`);
+}
+function renderSharedMediaTab() {
+  const body = document.getElementById("sm-body");
+  if (!body) return;
+  if (!_smCachedMedia) _smCachedMedia = _collectChatSharedMedia();
+  const q = (document.getElementById("sm-search-input")?.value || "").trim().toLowerCase();
+  const rawList = _smCachedMedia[_smCurrentTab] || [];
+  const list = q ? rawList.filter(it =>
+    (it.file_name || "").toLowerCase().includes(q) ||
+    (it.sender_name || "").toLowerCase().includes(q) ||
+    (it.content || "").toLowerCase().includes(q) ||
+    (it.host || "").toLowerCase().includes(q) ||
+    (it.raw_url || "").toLowerCase().includes(q)
+  ) : rawList;
+
+  if (!list.length) {
+    body.innerHTML = `<div style="padding:40px 20px;text-align:center;opacity:0.6;font-size:13.5px;">No ${_smCurrentTab} found in this chat.</div>`;
+    return;
+  }
+
+  // Group items by month (or by day for links, matching Telegram)
+  const useDay = (_smCurrentTab === "links");
+  const groups = [];
+  const gMap = {};
+  list.forEach((it, idx) => {
+    const gk = useDay ? (it.day_key || it.month_key) : it.month_key;
+    const gl = useDay ? it.day_label : it.month_label;
+    if (!gMap[gk]) {
+      gMap[gk] = { key: gk, month_key: it.month_key, label: gl, items: [] };
+      groups.push(gMap[gk]);
+    }
+    gMap[gk].items.push({ it, origIdx: rawList.indexOf(it), idx });
+  });
+
+  if (_smCurrentTab === "photos" || _smCurrentTab === "videos") {
+    const isVid = (_smCurrentTab === "videos");
+    body.innerHTML = groups.map(g => {
+      const tiles = g.items.map(({ it, origIdx }) => {
+        if (isVid) {
+          return `<div class="sm-tile" data-day="${esc(it.day_key)}" onclick="openSmLightbox('videos', ${origIdx})">
+            <video muted playsinline preload="metadata" src="${esc(it.url)}#t=0.1" onloadedmetadata="const d=Math.round(this.duration||0);if(d>0){const b=this.nextElementSibling;if(b)b.textContent='▶ '+String(Math.floor(d/60)).padStart(2,'0')+':'+String(d%60).padStart(2,'0');}"></video>
+            <span class="sm-vid-badge">▶ Video</span>
+            <button type="button" class="sm-jump-btn" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+          </div>`;
+        }
+        return `<div class="sm-tile" data-day="${esc(it.day_key)}" onclick="openSmLightbox('photos', ${origIdx})">
+          <img src="${esc(it.url)}" loading="lazy" alt="" />
+          <button type="button" class="sm-jump-btn" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>
+        <div class="sm-grid" style="grid-template-columns:repeat(${_smGridCols}, 1fr);">${tiles}</div>`;
+    }).join("");
+    return;
+  }
+
+  if (_smCurrentTab === "files") {
+    body.innerHTML = groups.map(g => {
+      const rows = g.items.map(({ it }) => {
+        const bg = _smFileBadgeColor(it.ext);
+        const badge = it.ext ? esc(it.ext.slice(0, 4)) : "↓";
+        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="window.open('${esc(it.url)}','_blank')">
+          <div class="sm-file-ico" style="background:${bg};">${badge}</div>
+          <div class="sm-row-body">
+            <div class="sm-row-title">${esc(it.file_name || "File")}</div>
+            <div class="sm-row-sub">${esc((it.ext || "file").toUpperCase())} • ${esc(it.sender_name)}</div>
+            <div class="sm-row-sub">${esc(it.time_label)}</div>
+          </div>
+          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
+    }).join("");
+    return;
+  }
+
+  if (_smCurrentTab === "links") {
+    body.innerHTML = groups.map(g => {
+      const rows = g.items.map(({ it }) => {
+        const col = _smColorForKey(it.host);
+        const letter = (it.host || "L").charAt(0).toUpperCase();
+        const snippet = (it.content || "").replace(it.raw_url, "").trim().slice(0, 120);
+        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="window.open('${esc(it.href)}','_blank')">
+          <div class="sm-file-ico" style="background:${col};font-size:19px;text-transform:uppercase;">${esc(letter)}</div>
+          <div class="sm-row-body">
+            <div class="sm-row-title">${esc(it.host || "Link")}</div>
+            ${snippet ? `<div class="sm-row-sub">${esc(snippet)}</div>` : ""}
+            <span class="sm-row-link">${esc(it.raw_url)}</span>
+          </div>
+          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
+    }).join("");
+    return;
+  }
+
+  if (_smCurrentTab === "voice") {
+    body.innerHTML = groups.map(g => {
+      const rows = g.items.map(({ it, idx }) => {
+        const dur = (it.content && /\d+:\d+/.test(it.content)) ? ` • ${it.content}` : "";
+        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="smToggleVoicePlay(${idx}, '${esc(it.url)}')">
+          <button type="button" class="sm-voice-btn" id="sm-vbtn-${idx}" onclick="event.stopPropagation();smToggleVoicePlay(${idx}, '${esc(it.url)}')">▶</button>
+          <div class="sm-row-body">
+            <div class="sm-row-title">${esc(it.sender_name)}</div>
+            <div class="sm-row-sub">${esc(it.time_label)}${esc(dur)} <span style="color:#38bdf8;">•</span></div>
+            <div class="sm-voice-prog" id="sm-vprog-${idx}"><div></div></div>
+          </div>
+          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
+    }).join("");
+  }
+}
+
 document.addEventListener("keydown", (e) => {
   const lb = document.getElementById("lightbox");
   if (!lb || lb.style.display !== "flex") return;
@@ -5031,22 +5617,9 @@ function openFriendProfileModal() {
     fpmPh.textContent = c.phone ? c.phone : ("ID: " + activeTarget.id);
   }
   if (fpmStats) {
-    let photos = 0, videos = 0, files = 0, links = 0, voices = 0;
-    const list = (typeof messages !== "undefined" && Array.isArray(messages)) ? messages : [];
-    list.forEach(m => {
-      if (m.msg_type === "image") photos++;
-      else if (m.msg_type === "video") videos++;
-      else if (m.msg_type === "voice" || m.msg_type === "audio") voices++;
-      else if (m.msg_type === "file") files++;
-      if (m.content && /https?:\/\//i.test(m.content)) links++;
-    });
-    fpmStats.innerHTML = `
-      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>${photos} photos</span></div>
-      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 6l2-3"/><path d="M13 6l2-3"/><polygon points="10 13 15 16 10 19 10 13" fill="currentColor" stroke="none"/></svg><span>${videos} videos</span></div>
-      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg><span>${files} files</span></div>
-      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>${links} shared links</span></div>
-      <div style="display:flex;align-items:center;gap:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg><span>${voices} voice messages</span></div>
-    `;
+    fpmStats.style.padding = "6px 0";
+    fpmStats.style.gap = "0";
+    fpmStats.innerHTML = _buildSharedMediaStatsHtml();
   }
   const m = document.getElementById("friend-profile-modal");
   if (m) m.style.display = "flex";
@@ -5616,6 +6189,8 @@ async function toggleGroupInfoSidebar(force) {
   if (bd) bd.style.display = open ? "block" : "none";
   if (open && activeTarget && activeTarget.type === "group") {
     updateMuteButtonLabels();
+    const gisStats = document.getElementById("gis-media-stats");
+    if (gisStats) gisStats.innerHTML = _buildSharedMediaStatsHtml();
     const gn = document.getElementById("gis-name");
     const gc = document.getElementById("gis-count");
     const ga = document.getElementById("gis-avatar");
