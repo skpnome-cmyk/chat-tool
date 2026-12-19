@@ -5114,17 +5114,58 @@ async function ctxCopyLink() {
     try { await navigator.clipboard.writeText(_ctxLinkUrl); } catch(_) {}
   }
 }
-function saveMediaMsg(msgId) {
+function _inferMediaMime(name, blobType) {
+  if (blobType && blobType !== "application/octet-stream") return blobType;
+  const ext = String(name || "").split(".").pop().toLowerCase();
+  const map = {
+    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif",
+    webp: "image/webp", heic: "image/heic", mp4: "video/mp4", mov: "video/quicktime",
+    webm: "video/webm", wav: "audio/wav", mp3: "audio/mpeg", m4a: "audio/mp4"
+  };
+  return map[ext] || blobType || "application/octet-stream";
+}
+async function _downloadBlobDirect(url, filename) {
+  try {
+    const resp = await fetch(url);
+    const blob = await resp.blob();
+    const urlObj = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = urlObj;
+    a.download = filename || "download";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
+  } catch (_) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename || "download";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+}
+async function saveMediaMsg(msgId) {
   document.getElementById("ctx-menu").style.display = "none";
   const m = messages.find(x => x.id === msgId);
   if (!m || !m.file_url) return;
-  const a = document.createElement("a");
-  a.href = m.file_url;
-  a.download = m.file_name || ("media_" + msgId);
-  a.target = "_blank";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const mt = m.msg_type || "file";
+  const fname = m.file_name || (mt === "image" ? `photo_${msgId}.jpg` : (mt === "video" ? `video_${msgId}.mp4` : `file_${msgId}`));
+  if (_isIosDevice() && (mt === "image" || mt === "video") && navigator.share && navigator.canShare) {
+    try {
+      const resp = await fetch(m.file_url);
+      const blob = await resp.blob();
+      const mime = _inferMediaMime(fname, blob.type);
+      const f = new File([blob], fname, { type: mime });
+      if (navigator.canShare({ files: [f] })) {
+        await navigator.share({ files: [f] });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+  }
+  await _downloadBlobDirect(m.file_url, fname);
 }
 function saveVoiceForNotifications(msgId) {
   document.getElementById("ctx-menu").style.display = "none";
@@ -5269,28 +5310,14 @@ async function downloadSelectedMsgs() {
   const picked = messages.filter(m => _selectedMsgIds.has(m.id));
   if (!picked.length) return;
   const mediaItems = picked.filter(m => m.file_url);
+  if (_isIosDevice() && mediaItems.some(m => m.msg_type === "image" || m.msg_type === "video") && navigator.share && navigator.canShare) {
+    await shareSelectedMsgs();
+    return;
+  }
   if (mediaItems.length) {
     for (let idx = 0; idx < mediaItems.length; idx++) {
       const it = mediaItems[idx];
-      try {
-        const resp = await fetch(it.file_url);
-        const blob = await resp.blob();
-        const urlObj = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = urlObj;
-        a.download = it.file_name || ("media_" + it.id);
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
-      } catch (_) {
-        const a = document.createElement("a");
-        a.href = it.file_url;
-        a.download = it.file_name || ("media_" + it.id);
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
+      await _downloadBlobDirect(it.file_url, it.file_name || ("media_" + it.id));
       if (idx + 1 < mediaItems.length) await new Promise(r => setTimeout(r, 180));
     }
   } else {
@@ -5321,7 +5348,9 @@ async function shareSelectedMsgs() {
           try {
             const resp = await fetch(it.file_url);
             const blob = await resp.blob();
-            files.push(new File([blob], it.file_name || `media_${it.id}`, { type: blob.type || "application/octet-stream" }));
+            const fname = it.file_name || (it.msg_type === "image" ? `photo_${it.id}.jpg` : (it.msg_type === "video" ? `video_${it.id}.mp4` : `media_${it.id}`));
+            const mime = _inferMediaMime(fname, blob.type);
+            files.push(new File([blob], fname, { type: mime }));
           } catch (_) {}
         }
         if (files.length && navigator.canShare({ files })) {
