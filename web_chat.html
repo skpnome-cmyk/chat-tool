@@ -4722,7 +4722,7 @@ function renderMessages(preserveScroll) {
               </div>
             </div>
           </div>
-          <div class="tg-voice-transcript" id="tg-vtr-${m.id}" style="display:none;">${hasTr ? esc(m.transcript) : "<span style='opacity:0.7;'>No voice transcript recorded</span>"}</div>
+          <div class="tg-voice-transcript" id="tg-vtr-${m.id}" style="display:none;">${hasTr ? esc(m.transcript) : "<span style='opacity:0.7;'>Tap →A to transcribe</span>"}</div>
         </div>
       `;
       bindBubbleMenu(row.querySelector(".bubble"), () => m);
@@ -5110,6 +5110,10 @@ let _sttFinalText = "";
 let _sttInterimText = "";
 let _sttManualEdited = false;
 let _sttDictateOnly = false;
+let _sttBrowserGotResult = false;
+let _sttChunkCursor = 0;
+let _sttChunkTimer = null;
+let _sttChunkInFlight = false;
 let isRecPaused = false;
 let recAccumMs = 0;
 
@@ -5214,6 +5218,7 @@ function _startStt() {
         if (ev.results[i].isFinal) finAdd += tr;
         else interim += tr;
       }
+      if (finAdd || interim) _sttBrowserGotResult = true;
       if (finAdd) {
         _sttManualEdited = false;
         _sttFinalText = (_sttFinalText + (_sttFinalText ? " " : "") + finAdd.trim()).trim();
@@ -5224,9 +5229,8 @@ function _startStt() {
     };
     rec.onerror = (ev) => {
       const err = ev && ev.error ? ev.error : "";
-      if ((err === "audio-capture" || err === "not-allowed" || err === "aborted") && !_sttDictateOnly) {
-        if (txtEl) txtEl.setAttribute("data-placeholder", "Tap 🎙️ for Voice-to-Text");
-        if (dictBtn) dictBtn.style.display = "inline-flex";
+      if ((err === "audio-capture" || err === "not-allowed" || err === "aborted" || err === "language-not-supported" || err === "service-not-allowed") && !_sttDictateOnly) {
+        _stopStt();
       }
     };
     rec.onend = () => {
@@ -5271,6 +5275,7 @@ function toggleVoicePause() {
   if (!isRecPaused) {
     recAccumMs += Math.max(0, Date.now() - recStartTs);
     isRecPaused = true;
+    _flushServerChunkStt(true);
     _stopStt();
     sendChatActivity("idle");
     if (dot) dot.classList.add("paused");
@@ -5307,7 +5312,75 @@ function copySttToComposer() {
   }
 }
 
+function _chunkHasSpeech(chunks) {
+  let sum = 0, cnt = 0;
+  for (const ch of chunks) {
+    for (let i = 0; i < ch.length; i += 8) {
+      const v = ch[i] / 32768;
+      sum += v * v;
+      cnt++;
+    }
+  }
+  return cnt > 0 && Math.sqrt(sum / cnt) >= 0.008;
+}
+
+async function _flushServerChunkStt(forceAll = false) {
+  if (_sttChunkInFlight || _sttBrowserGotResult || _sttDictateOnly) return;
+  if (!recPcmChunks || recPcmChunks.length <= _sttChunkCursor) return;
+  const endIdx = recPcmChunks.length;
+  const newSlice = recPcmChunks.slice(_sttChunkCursor, endIdx);
+  let samples = 0;
+  newSlice.forEach(c => { samples += c.length; });
+  if (!forceAll && samples < 22000) return; // wait for ~1.4s of audio
+  if (samples < 6400) {
+    _sttChunkCursor = endIdx;
+    return;
+  }
+  if (!_chunkHasSpeech(newSlice)) {
+    _sttChunkCursor = endIdx;
+    return;
+  }
+  const startWithPad = Math.max(0, _sttChunkCursor - 2);
+  const sendSlice = recPcmChunks.slice(startWithPad, endIdx);
+  _sttChunkCursor = endIdx;
+  _sttChunkInFlight = true;
+  try {
+    const wavBlob = encodeWavBlob(sendSlice, 16000);
+    const fd = new FormData();
+    fd.append("file", wavBlob, `stt_${Date.now()}.wav`);
+    fd.append("lang", _STT_LANGS[_sttLangIdx].code);
+    const res = await fetch("/api/stt", { method: "POST", body: fd });
+    if (res.ok) {
+      const d = await res.json();
+      const t = (d && d.text ? String(d.text) : "").trim();
+      if (t && !_sttBrowserGotResult) {
+        _sttManualEdited = false;
+        _sttFinalText = (_sttFinalText + (_sttFinalText ? " " : "") + t).trim();
+        _renderSttText();
+      }
+    }
+  } catch (_) {
+  } finally {
+    _sttChunkInFlight = false;
+  }
+}
+
+function _startServerChunkStt() {
+  if (_sttChunkTimer) clearInterval(_sttChunkTimer);
+  _sttChunkTimer = setInterval(() => {
+    if (!isRecordingVoice || isRecPaused || _sttBrowserGotResult || _sttDictateOnly) return;
+    _flushServerChunkStt(false);
+  }, 1600);
+}
+
+function _stopServerChunkStt() {
+  if (_sttChunkTimer) { clearInterval(_sttChunkTimer); _sttChunkTimer = null; }
+}
+
 async function sendVoiceSttText() {
+  if (isRecordingVoice && !_sttBrowserGotResult && !_sttDictateOnly) {
+    await _flushServerChunkStt(true);
+  }
   const txt = (document.getElementById("vr-stt-text")?.innerText || "").trim();
   if (!txt) {
     await appAlert("សូមនិយាយ ឬបញ្ចូលអក្សរជាមុនសិន!");
@@ -5322,13 +5395,48 @@ async function sendVoiceSttText() {
   }
 }
 
-function tgToggleVoiceTranscript(msgId) {
+async function tgToggleVoiceTranscript(msgId) {
   const box = document.getElementById("tg-vtr-" + msgId);
   const btn = document.getElementById("tg-vstt-btn-" + msgId);
   if (!box) return;
   const open = box.style.display === "none";
-  box.style.display = open ? "block" : "none";
-  if (btn) btn.classList.toggle("open", open);
+  if (!open) {
+    box.style.display = "none";
+    if (btn) btn.classList.remove("open");
+    return;
+  }
+  box.style.display = "block";
+  if (btn) btn.classList.add("open");
+
+  const msgObj = (messages || []).find(x => Number(x.id) === Number(msgId));
+  const curTr = msgObj && msgObj.transcript ? String(msgObj.transcript).trim() : "";
+  if (curTr) {
+    box.textContent = curTr;
+    return;
+  }
+  box.innerHTML = "<span style='opacity:0.75;'>⏳ កំពុងបំប្លែងសំឡេងជាអក្សរ...</span>";
+  try {
+    const langCode = _STT_LANGS[_sttLangIdx] ? _STT_LANGS[_sttLangIdx].code : "km-KH";
+    const res = await fetch(`/api/messages/${encodeURIComponent(msgId)}/transcribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang: langCode, force: false })
+    });
+    if (res.ok) {
+      const d = await res.json();
+      const tr = (d && d.transcript ? String(d.transcript) : "").trim();
+      if (tr) {
+        if (msgObj) msgObj.transcript = tr;
+        box.textContent = tr;
+        return;
+      }
+      box.innerHTML = "<span style='opacity:0.75;'>មិនមានពាក្យនិយាយច្បាស់ទេ (No speech detected)</span>";
+    } else {
+      box.innerHTML = "<span style='opacity:0.75;'>Transcribe failed</span>";
+    }
+  } catch (e) {
+    box.innerHTML = "<span style='opacity:0.75;'>Transcribe error</span>";
+  }
 }
 
 function _setVoiceHaloLevel(rms) {
@@ -5374,6 +5482,9 @@ async function toggleVoiceRecord() {
     isRecordingVoice = true;
     isRecPaused = false;
     _sttDictateOnly = false;
+    _sttBrowserGotResult = false;
+    _sttChunkCursor = 0;
+    _sttChunkInFlight = false;
     _sttFinalText = "";
     _sttInterimText = "";
     _sttManualEdited = false;
@@ -5405,6 +5516,7 @@ async function toggleVoiceRecord() {
     }, 55);
 
     _startStt();
+    _startServerChunkStt();
   } catch (e) {
     appAlert("⚠️ មិនអាចបើក Microphone បានទេ (" + e.message + ")\nសូមចុច Allow Microphone ឬបើកតាម Link HTTPS!");
     cleanupVoiceRec();
@@ -5416,7 +5528,11 @@ function cleanupVoiceRec() {
   isRecordingVoice = false;
   isRecPaused = false;
   _sttDictateOnly = false;
+  _sttBrowserGotResult = false;
+  _sttChunkCursor = 0;
+  _sttChunkInFlight = false;
   _stopStt();
+  _stopServerChunkStt();
   if (_voiceActInt) { clearInterval(_voiceActInt); _voiceActInt = null; }
   if (wasRec) sendChatActivity("idle");
   if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = null; }

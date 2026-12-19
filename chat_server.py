@@ -1172,6 +1172,11 @@ class GroupCallEndHttpReq(BaseModel):
     end_all: Optional[bool] = False
 
 
+class VoiceTranscribeReq(BaseModel):
+    lang: Optional[str] = "km-KH"
+    force: Optional[bool] = False
+
+
 _android_poll_seen: Dict[str, float] = {}
 
 
@@ -4930,6 +4935,80 @@ async def get_messages(user_id: str, target_type: str, target_id: str, limit: in
         for r in rows
     ]
     return {"ok": True, "messages": msgs}
+
+
+def _transcribe_wav_sync(wav_source, lang: str = "km-KH", fallback_en: bool = False) -> dict:
+    try:
+        import speech_recognition as sr
+    except Exception as e:
+        return {"ok": False, "text": "", "error": f"STT unavailable: {e}"}
+
+    allowed_langs = ("km-KH", "en-US", "zh-CN", "th-TH", "vi-VN")
+    eff_lang = (lang or "km-KH").strip()
+    if eff_lang not in allowed_langs:
+        eff_lang = "km-KH"
+
+    r = sr.Recognizer()
+    try:
+        src_obj = io.BytesIO(wav_source) if isinstance(wav_source, (bytes, bytearray)) else wav_source
+        with sr.AudioFile(src_obj) as source:
+            audio = r.record(source)
+    except Exception as e:
+        return {"ok": False, "text": "", "error": f"Audio format error: {e}"}
+
+    try:
+        txt = (r.recognize_google(audio, language=eff_lang) or "").strip()
+        return {"ok": True, "text": txt, "error": "" if txt else "no_speech"}
+    except sr.UnknownValueError:
+        if fallback_en and eff_lang != "en-US":
+            try:
+                txt_en = (r.recognize_google(audio, language="en-US") or "").strip()
+                if txt_en:
+                    return {"ok": True, "text": txt_en, "error": ""}
+            except Exception:
+                pass
+        return {"ok": True, "text": "", "error": "no_speech"}
+    except Exception as e:
+        return {"ok": False, "text": "", "error": str(e)}
+
+
+@app.post("/api/stt")
+async def transcribe_uploaded_chunk(file: UploadFile = File(...), lang: str = Form("km-KH")):
+    raw = await file.read()
+    if not raw or len(raw) > 12 * 1024 * 1024:
+        return {"ok": False, "text": "", "error": "invalid_audio_size"}
+    return await asyncio.to_thread(_transcribe_wav_sync, raw, lang, False)
+
+
+@app.post("/api/messages/{msg_id}/transcribe")
+async def transcribe_voice_message(msg_id: int, req: VoiceTranscribeReq = None):
+    eff_lang = (req.lang if req else "km-KH") or "km-KH"
+    force = bool(req.force) if req else False
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute(
+            "SELECT id, msg_type, file_url, COALESCE(transcript,'') AS transcript FROM messages WHERE id = ?",
+            (msg_id,),
+        ).fetchone()
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Message not found")
+    if not force and row["transcript"].strip():
+        return {"ok": True, "transcript": row["transcript"].strip(), "cached": True}
+    f_url = row["file_url"] or ""
+    p = os.path.join(UPLOAD_DIR, os.path.basename(f_url)) if f_url else ""
+    if not p or not os.path.isfile(p):
+        raise HTTPException(status_code=404, detail="Audio file not found")
+    res = await asyncio.to_thread(_transcribe_wav_sync, p, eff_lang, True)
+    txt = (res.get("text") or "").strip()
+    if txt:
+        with _db_lock:
+            conn = _get_conn()
+            conn.execute("UPDATE messages SET transcript = ? WHERE id = ?", (txt, msg_id))
+            conn.commit()
+            conn.close()
+        return {"ok": True, "transcript": txt, "cached": False}
+    return {"ok": bool(res.get("ok")), "transcript": "", "error": res.get("error", "no_speech")}
 
 
 @app.post("/api/messages/seen")
