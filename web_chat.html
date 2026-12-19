@@ -547,7 +547,7 @@
     }
     .tg-voice-play:active { transform: scale(0.93); }
     .tg-voice-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-    .tg-voice-top { display: flex; align-items: center; gap: 7px; }
+    .tg-voice-top { display: flex; align-items: center; gap: 7px; padding-right: 14px; }
     .tg-waveform {
       flex: 1; height: 26px; display: flex; align-items: center; gap: 2px; cursor: pointer; user-select: none;
     }
@@ -3114,7 +3114,7 @@ function renderAvatarHtml(name, avatarUrl, small=false) {
   return `<div class="${cls}">${esc(initial)}</div>`;
 }
 
-// Downsample Float32Array from srcRate to 16000Hz Int16Array
+// Downsample Float32Array from srcRate to 16000Hz Int16Array (averaged anti-aliased)
 function downsampleToInt16(floatBuf, srcRate, dstRate = 16000) {
   if (srcRate === dstRate) {
     const out = new Int16Array(floatBuf.length);
@@ -3128,8 +3128,11 @@ function downsampleToInt16(floatBuf, srcRate, dstRate = 16000) {
   const newLen = Math.max(1, Math.round(floatBuf.length / ratio));
   const out = new Int16Array(newLen);
   for (let i = 0; i < newLen; i++) {
-    const idx = Math.min(floatBuf.length - 1, Math.floor(i * ratio));
-    const s = Math.max(-1, Math.min(1, floatBuf[idx]));
+    const start = Math.floor(i * ratio);
+    const end = Math.min(floatBuf.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = start; j < end; j++) sum += floatBuf[j];
+    const s = Math.max(-1, Math.min(1, sum / (end - start)));
     out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
   }
   return out;
@@ -3763,6 +3766,13 @@ function handleWsEvent(data) {
     }
     if (activeCall && (!data.room_id || activeCall.room_id === data.room_id)) {
       finishCallWithTone("end", "📞 Call Ended");
+    }
+  } else if (ev === "voice_transcript") {
+    const mObj = (messages || []).find(x => Number(x.id) === Number(data.msg_id));
+    if (mObj && data.transcript) {
+      mObj.transcript = data.transcript;
+      const box = document.getElementById("tg-vtr-" + data.msg_id);
+      if (box) box.textContent = data.transcript;
     }
   } else if (ev === "group_call_incoming") {
     handleIncomingGroupCall(data);
@@ -4714,11 +4724,10 @@ function renderMessages(preserveScroll) {
               <div class="tg-voice-top">
                 <div class="tg-waveform" id="tg-wf-${m.id}" onclick="tgSeekVoice(event, ${m.id}, '${esc(m.file_url)}')">${_tgWaveformHtml(m.id)}</div>
                 <button type="button" class="tg-voice-spd" onclick="event.stopPropagation();tgCycleVoiceSpeed(this, ${m.id})" title="Playback speed">${_tgVoiceSpeed}x</button>
-                <button type="button" class="tg-voice-stt-btn" id="tg-vstt-btn-${m.id}" onclick="event.stopPropagation();tgToggleVoiceTranscript(${m.id})" title="Voice to Text">→A</button>
               </div>
               <div class="tg-voice-meta">
                 <span id="tg-vdur-${m.id}" data-orig="${esc(durMeta)}" data-size="${esc(szTxt)}">${esc(durMeta)}</span>
-                <span style="display:inline-flex;align-items:center;gap:4px;"><span>${esc(m.time_short || "")}</span>${seenHtml}</span>
+                <span style="display:inline-flex;align-items:center;gap:5px;"><button type="button" class="tg-voice-stt-btn" id="tg-vstt-btn-${m.id}" onclick="event.stopPropagation();tgToggleVoiceTranscript(${m.id})" title="Voice to Text">→A</button><span>${esc(m.time_short || "")}</span>${seenHtml}</span>
               </div>
             </div>
           </div>
@@ -5112,6 +5121,9 @@ let _sttManualEdited = false;
 let _sttDictateOnly = false;
 let _sttBrowserGotResult = false;
 let _sttChunkCursor = 0;
+let _sttWindowStart = 0;
+let _sttCommittedPrefix = "";
+let _sttWindowText = "";
 let _sttChunkTimer = null;
 let _sttChunkInFlight = false;
 let isRecPaused = false;
@@ -5329,23 +5341,27 @@ async function _flushServerChunkStt(forceAll = false) {
   if (!recPcmChunks || recPcmChunks.length <= _sttChunkCursor) return;
   const endIdx = recPcmChunks.length;
   const newSlice = recPcmChunks.slice(_sttChunkCursor, endIdx);
-  let samples = 0;
-  newSlice.forEach(c => { samples += c.length; });
-  if (!forceAll && samples < 22000) return; // wait for ~1.4s of audio
-  if (samples < 6400) {
+  let newSamples = 0;
+  newSlice.forEach(c => { newSamples += c.length; });
+  if (!forceAll && newSamples < 20000) return; // wait until at least ~1.25s of new audio arrived
+  if (!forceAll && !_chunkHasSpeech(newSlice)) {
     _sttChunkCursor = endIdx;
     return;
   }
-  if (!_chunkHasSpeech(newSlice)) {
+
+  // Send complete utterance window from _sttWindowStart -> endIdx so words are never cut in half!
+  const winSlice = recPcmChunks.slice(_sttWindowStart, endIdx);
+  let winSamples = 0;
+  winSlice.forEach(c => { winSamples += c.length; });
+  if (winSamples < 6400 || !_chunkHasSpeech(winSlice)) {
     _sttChunkCursor = endIdx;
     return;
   }
-  const startWithPad = Math.max(0, _sttChunkCursor - 2);
-  const sendSlice = recPcmChunks.slice(startWithPad, endIdx);
+
   _sttChunkCursor = endIdx;
   _sttChunkInFlight = true;
   try {
-    const wavBlob = encodeWavBlob(sendSlice, 16000);
+    const wavBlob = encodeWavBlob(winSlice, 16000);
     const fd = new FormData();
     fd.append("file", wavBlob, `stt_${Date.now()}.wav`);
     fd.append("lang", _STT_LANGS[_sttLangIdx].code);
@@ -5354,9 +5370,16 @@ async function _flushServerChunkStt(forceAll = false) {
       const d = await res.json();
       const t = (d && d.text ? String(d.text) : "").trim();
       if (t && !_sttBrowserGotResult) {
+        _sttWindowText = t;
         _sttManualEdited = false;
-        _sttFinalText = (_sttFinalText + (_sttFinalText ? " " : "") + t).trim();
+        _sttFinalText = (_sttCommittedPrefix + (_sttCommittedPrefix ? " " : "") + _sttWindowText).trim();
         _renderSttText();
+        // Roll window cleanly when phrase exceeds ~18 seconds (288000 samples) so requests stay fast
+        if (winSamples > 288000) {
+          _sttCommittedPrefix = _sttFinalText;
+          _sttWindowText = "";
+          _sttWindowStart = Math.max(0, endIdx - 2);
+        }
       }
     }
   } catch (_) {
@@ -5370,7 +5393,7 @@ function _startServerChunkStt() {
   _sttChunkTimer = setInterval(() => {
     if (!isRecordingVoice || isRecPaused || _sttBrowserGotResult || _sttDictateOnly) return;
     _flushServerChunkStt(false);
-  }, 1600);
+  }, 2200);
 }
 
 function _stopServerChunkStt() {
@@ -5484,6 +5507,9 @@ async function toggleVoiceRecord() {
     _sttDictateOnly = false;
     _sttBrowserGotResult = false;
     _sttChunkCursor = 0;
+    _sttWindowStart = 0;
+    _sttCommittedPrefix = "";
+    _sttWindowText = "";
     _sttChunkInFlight = false;
     _sttFinalText = "";
     _sttInterimText = "";
@@ -5530,6 +5556,9 @@ function cleanupVoiceRec() {
   _sttDictateOnly = false;
   _sttBrowserGotResult = false;
   _sttChunkCursor = 0;
+  _sttWindowStart = 0;
+  _sttCommittedPrefix = "";
+  _sttWindowText = "";
   _sttChunkInFlight = false;
   _stopStt();
   _stopServerChunkStt();
@@ -5561,7 +5590,7 @@ async function stopAndSendVoice() {
     await sendVoiceSttText();
     return;
   }
-  const transcript = (document.getElementById("vr-stt-text")?.innerText || "").trim();
+  const transcript = _sttBrowserGotResult ? (document.getElementById("vr-stt-text")?.innerText || "").trim() : "";
   const elapsed = Math.max(1, Math.round(_getRecElapsedMs() / 1000));
   const chunks = recPcmChunks.slice();
   cleanupVoiceRec();

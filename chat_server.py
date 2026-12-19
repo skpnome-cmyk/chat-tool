@@ -4980,6 +4980,23 @@ async def transcribe_uploaded_chunk(file: UploadFile = File(...), lang: str = Fo
     return await asyncio.to_thread(_transcribe_wav_sync, raw, lang, False)
 
 
+async def _bg_transcribe_voice_message(msg_id: int, file_url: str, recipients: set):
+    p = os.path.join(UPLOAD_DIR, os.path.basename(file_url)) if file_url else ""
+    if not p or not os.path.isfile(p):
+        return
+    res = await asyncio.to_thread(_transcribe_wav_sync, p, "km-KH", True)
+    txt = (res.get("text") or "").strip()
+    if not txt:
+        return
+    with _db_lock:
+        conn = _get_conn()
+        conn.execute("UPDATE messages SET transcript = ? WHERE id = ? AND COALESCE(transcript,'') = ''", (txt, msg_id))
+        conn.commit()
+        conn.close()
+    for r_uid in recipients:
+        await manager.send_to_user(r_uid, {"event": "voice_transcript", "msg_id": msg_id, "transcript": txt})
+
+
 @app.post("/api/messages/{msg_id}/transcribe")
 async def transcribe_voice_message(msg_id: int, req: VoiceTranscribeReq = None):
     eff_lang = (req.lang if req else "km-KH") or "km-KH"
@@ -5806,6 +5823,9 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                 }
                 for r_uid in recipients:
                     await manager.send_to_user(r_uid, msg_payload)
+                if msg_type == "voice" and file_url and not transcript:
+                    asyncio.create_task(_bg_transcribe_voice_message(msg_id, file_url, set(recipients)))
+                for r_uid in recipients:
                     if r_uid != uid:
                         peer_pref_id = t_id if t_type == "group" else uid
                         if not _is_chat_muted_db(r_uid, t_type, peer_pref_id):
