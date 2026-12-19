@@ -165,6 +165,113 @@
       display: flex; gap: 6px; padding: 8px 10px; flex-wrap: wrap;
       background: rgba(0,0,0,0.1); border-bottom: 1px solid rgba(255,255,255,0.1);
     }
+
+    /* LIVE ONLINE HORIZONTAL STRIP (TELEGRAM STYLE) */
+    .live-online-strip {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 8px 12px 4px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .live-online-strip::-webkit-scrollbar { display: none; }
+    .live-story-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 60px;
+      flex-shrink: 0;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.12s;
+    }
+    .live-story-item:active { transform: scale(0.93); }
+    .live-story-ring {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      padding: 2.5px;
+      background: linear-gradient(135deg, #22c55e 0%, #10b981 36%, #0ea5e9 72%, #3b82f6 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+    .live-story-ring.group-ring {
+      background: repeating-conic-gradient(
+        from 0deg,
+        #22c55e 0deg 15deg,
+        #0ea5e9 15deg 26deg,
+        transparent 26deg 36deg
+      );
+    }
+    .live-story-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      padding: 2px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    .live-story-inner .avatar {
+      width: 100%;
+      height: 100%;
+      border: none;
+      font-size: 18px;
+    }
+    .live-story-dot {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #22c55e;
+      border: 2px solid var(--primary);
+      box-shadow: 0 0 6px rgba(34, 197, 94, 0.85);
+    }
+    .live-story-badge {
+      position: absolute;
+      left: 50%;
+      bottom: -2px;
+      transform: translateX(-50%);
+      background: #ef4444;
+      color: #fff;
+      font-size: 8.5px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+      border: 1.5px solid var(--primary);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .live-story-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+      width: 60px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+    body.light-mode .live-story-inner { background: #ffffff !important; }
+    body.light-mode .live-story-dot,
+    body.light-mode .live-story-badge { border-color: #ffffff !important; }
+    body.light-mode .live-story-name { color: #0f172a !important; }
     .s-btn {
       flex: 1; min-width: 70px; padding: 7px 8px; border: none; border-radius: 7px;
       background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
@@ -2141,6 +2248,7 @@
           <button class="s-btn" onclick="createGroup()" style="font-size:10px;">👥+ Group</button>
           <button class="s-btn" id="btn-notif" onclick="openFriendNotifications()" style="position:relative;white-space:nowrap;font-size:10px;padding-left:6px;padding-right:6px;">🔔Notification<span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;">0</span></button>
         </div>
+        <div id="live-online-strip" class="live-online-strip" style="display:none;" aria-label="Live Online Accounts"></div>
         <div id="sidebar-search-wrap" style="padding:8px 10px 8px;">
           <div id="sidebar-search-box" style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.14);">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7;flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -3698,7 +3806,90 @@ async function quickAddFriendById(fid) {
   }
 }
 
+function renderLiveOnlineBar() {
+  const strip = document.getElementById("live-online-strip");
+  if (!strip) return;
+  if (!strip.dataset.wheelBound) {
+    strip.dataset.wheelBound = "1";
+    strip.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        strip.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+  const onlineContacts = (contacts || []).filter(c => {
+    if (c.blocked || c.blocked_by_peer) return false;
+    if (c.type === "group") return !!(c.online || _activeGroupCallsMap[c.id]);
+    return !!c.online;
+  }).sort((a, b) => {
+    const aCall = (a.type === "group" && _activeGroupCallsMap[a.id]) ? 1 : 0;
+    const bCall = (b.type === "group" && _activeGroupCallsMap[b.id]) ? 1 : 0;
+    if (aCall !== bCall) return bCall - aCall;
+    if (a.type !== b.type) return a.type === "user" ? -1 : 1;
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+
+  strip.innerHTML = "";
+  if (!currentUser && !onlineContacts.length) {
+    strip.style.display = "none";
+    return;
+  }
+  strip.style.display = "flex";
+
+  const appendCircle = ({ name, avatarUrl, isGroup, isLiveCall, titleText, onClick }) => {
+    const item = document.createElement("div");
+    item.className = "live-story-item";
+    item.title = titleText || name || "Online";
+    const avHtml = isGroup
+      ? (avatarUrl
+          ? `<div class="avatar"><img src="${esc(avatarUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>`
+          : `<div class="avatar">👥</div>`)
+      : renderAvatarHtml(name || "U", avatarUrl);
+    const badgeHtml = isLiveCall
+      ? `<span class="live-story-badge">LIVE</span>`
+      : `<span class="live-story-dot"></span>`;
+    item.innerHTML = `
+      <div class="live-story-ring ${isGroup ? "group-ring" : ""}">
+        <div class="live-story-inner">${avHtml}</div>
+        ${badgeHtml}
+      </div>
+      <div class="live-story-name">${esc(name || "")}</div>
+    `;
+    item.onclick = onClick;
+    strip.appendChild(item);
+  };
+
+  if (onlineContacts.length > 0) {
+    onlineContacts.forEach(c => {
+      const isGrp = c.type === "group";
+      const hasCall = !!(isGrp && _activeGroupCallsMap[c.id]);
+      const tip = isGrp
+        ? `${c.name} (${c.online_count || 1} online${hasCall ? " • LIVE Call" : ""})`
+        : `${c.name} • Online`;
+      appendCircle({
+        name: c.name || c.id,
+        avatarUrl: c.avatar_url || "",
+        isGroup: isGrp,
+        isLiveCall: hasCall,
+        titleText: tip,
+        onClick: () => openChat(c),
+      });
+    });
+  } else if (currentUser) {
+    appendCircle({
+      name: currentUser.username || currentUser.user_id || "You",
+      avatarUrl: currentUser.avatar_url || "",
+      isGroup: false,
+      isLiveCall: false,
+      titleText: `${currentUser.username || currentUser.user_id} • Live Online`,
+      onClick: () => { if (typeof openProfileModal === "function") openProfileModal(); },
+    });
+  }
+}
+
 function renderContacts() {
+  renderLiveOnlineBar();
   const list = document.getElementById("contact-list");
   list.innerHTML = "";
   const q = (document.getElementById("sidebar-search-input")?.value || "").trim().toLowerCase();
@@ -4970,6 +5161,7 @@ async function checkActiveGroupCall(c) {
 }
 
 function renderGroupCallBanner() {
+  renderLiveOnlineBar();
   const bar = document.getElementById("group-call-banner");
   const info = document.getElementById("gcb-info");
   if (!bar || !info) return;
