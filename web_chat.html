@@ -10606,6 +10606,16 @@ function uploadEditGroupPhoto() {
     fd.append("file", file);
     const up = await fetch("/api/upload", { method: "POST", body: fd });
     if (!up.ok) { appAlert("Upload failed."); return; }
+    const udata = await up.json();
+    const url = udata.url || udata.file_url || "";
+    if (url) {
+      _egState.avatar_url = url;
+      _renderEgAvatar();
+    }
+  };
+  inp.click();
+}
+async function saveEditGroupModal() {
   const name = (document.getElementById("eg-name").value || "").trim();
   const desc = (document.getElementById("eg-desc").value || "").trim();
   if (!name) { appAlert("Please enter a group name."); return; }
