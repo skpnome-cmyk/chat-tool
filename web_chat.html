@@ -3012,7 +3012,10 @@ if ("serviceWorker" in navigator) {
     const msg = evt.data || {};
     if (msg.type === "call_cancelled_push") {
       const rid = (msg.data && msg.data.room_id) || "";
-      if (!rid || (pendingIncomingCall && pendingIncomingCall.room_id === rid)) {
+      const gid = (msg.data && msg.data.group_id) || "";
+      if (gid) {
+        handleGroupCallEnded({ group_id: gid, room_id: rid });
+      } else if (!rid || (pendingIncomingCall && pendingIncomingCall.room_id === rid)) {
         dismissIncomingCallModal();
       }
       return;
@@ -4887,6 +4890,7 @@ async function startCall(callType) {
       is_group: true,
       group_id: gid,
       room_id: existing ? existing.room_id : "",
+      started_by: existing ? (existing.started_by || "") : (currentUser ? currentUser.user_id : ""),
       peer_id: gid,
       peer_name: gname,
       call_type: effType,
@@ -5042,6 +5046,7 @@ function handleGroupCallJoined(data) {
   renderGroupCallBanner();
   if (activeCall && activeCall.is_group && activeCall.group_id === gc.group_id) {
     activeCall.room_id = gc.room_id;
+    activeCall.started_by = gc.started_by || activeCall.started_by || "";
     activeCall.participants = gc.participants || [];
     renderGroupCallGrid();
     if (!activeCall.connected) {
@@ -5052,10 +5057,14 @@ function handleGroupCallJoined(data) {
 
 function handleGroupCallUpdate(data) {
   if (!data || !data.group_id) return;
-  if (data.call) _activeGroupCallsMap[data.group_id] = data.call;
-  else delete _activeGroupCallsMap[data.group_id];
+  if (!data.call) {
+    handleGroupCallEnded(data);
+    return;
+  }
+  _activeGroupCallsMap[data.group_id] = data.call;
   renderGroupCallBanner();
-  if (activeCall && activeCall.is_group && activeCall.group_id === data.group_id && data.call) {
+  if (activeCall && activeCall.is_group && activeCall.group_id === data.group_id) {
+    activeCall.started_by = data.call.started_by || activeCall.started_by || "";
     activeCall.participants = data.call.participants || [];
     renderGroupCallGrid();
   }
@@ -5063,13 +5072,21 @@ function handleGroupCallUpdate(data) {
 
 function handleGroupCallEnded(data) {
   if (!data || !data.group_id) return;
-  delete _activeGroupCallsMap[data.group_id];
+  const activeMap = _activeGroupCallsMap[data.group_id];
+  if (!data.room_id || !activeMap || activeMap.room_id === data.room_id) {
+    delete _activeGroupCallsMap[data.group_id];
+  }
   renderGroupCallBanner();
   if (pendingIncomingCall && pendingIncomingCall.is_group && pendingIncomingCall.group_id === data.group_id) {
-    dismissIncomingCallModal();
+    if (!data.room_id || !pendingIncomingCall.room_id || pendingIncomingCall.room_id === data.room_id) {
+      dismissIncomingCallModal();
+    }
   }
   if (activeCall && activeCall.is_group && activeCall.group_id === data.group_id) {
-    finishCallWithTone("end", "📞 Group Call Ended");
+    if (!data.room_id || !activeCall.room_id || activeCall.room_id === data.room_id) {
+      const lbl = data.ended_by_name ? `📞 Call Ended by ${data.ended_by_name}` : "📞 Group Call Ended";
+      finishCallWithTone("end", lbl);
+    }
   }
 }
 
@@ -5287,10 +5304,23 @@ async function acceptIncomingCall() {
 
   // Handle Incoming GROUP Voice/Video Call
   if (d.is_group) {
+    try {
+      const chk = await fetch(`/api/groups/${encodeURIComponent(d.group_id)}/call`, { cache: "no-store" });
+      if (chk.ok) {
+        const info = await chk.json();
+        if (!info.active || !info.call || (d.room_id && info.call.room_id !== d.room_id)) {
+          delete _activeGroupCallsMap[d.group_id];
+          renderGroupCallBanner();
+          await appAlert("📵 Group call already ended.");
+          return;
+        }
+      }
+    } catch (_) {}
     activeCall = {
       is_group: true,
       group_id: d.group_id,
       room_id: d.room_id,
+      started_by: (d.call && d.call.started_by) ? d.call.started_by : (d.from_id || ""),
       peer_id: d.group_id,
       peer_name: d.group_name || d.group_id,
       call_type: d.call_type || "video",
@@ -5777,8 +5807,27 @@ function endActiveCall(notifyPeer, silentTone = false) {
 
   if (notifyPeer && prev) {
     if (prev.is_group) {
+      const isSysAdmin = !!(currentUser && currentUser.user_id === "ADMIN");
+      const payload = {
+        action: isSysAdmin ? "group_call_end" : "group_call_leave",
+        group_id: prev.group_id,
+        room_id: prev.room_id || "",
+        end_all: isSysAdmin
+      };
       if (ws && ws.readyState === 1) {
-        try { ws.send(JSON.stringify({ action: "group_call_leave", group_id: prev.group_id, room_id: prev.room_id })); } catch(_){}
+        try { ws.send(JSON.stringify(payload)); } catch(_){}
+      }
+      if (currentUser) {
+        fetch(`/api/groups/${encodeURIComponent(prev.group_id)}/call/end`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            user_id: currentUser.user_id,
+            room_id: prev.room_id || "",
+            end_all: isSysAdmin
+          })
+        }).catch(() => {});
       }
       return;
     }

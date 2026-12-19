@@ -1164,6 +1164,12 @@ class CallRejectHttpReq(BaseModel):
     reason: Optional[str] = "Call declined"
 
 
+class GroupCallEndHttpReq(BaseModel):
+    user_id: str
+    room_id: Optional[str] = ""
+    end_all: Optional[bool] = False
+
+
 _android_poll_seen: Dict[str, float] = {}
 
 
@@ -5528,17 +5534,31 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                     await _handle_call_end_logic(uid, t_id, room_id)
                 continue
 
-            if action in ("group_call_start", "group_call_join", "group_call_leave", "group_call_cam"):
+            if action in ("group_call_start", "group_call_join", "group_call_leave", "group_call_end", "group_call_cam"):
                 gid = str(data.get("group_id", "")).strip().upper()
                 c_type = str(data.get("call_type", "video"))
+                rid_arg = str(data.get("room_id", "")).strip()
                 if not gid:
                     continue
                 if action == "group_call_start":
                     await _start_or_join_group_call(uid, gid, c_type, ring_others=True)
                 elif action == "group_call_join":
-                    await _start_or_join_group_call(uid, gid, c_type, ring_others=False, cam_on=bool(data.get("cam_on", c_type == "video")))
-                elif action == "group_call_leave":
-                    await _leave_group_call(uid, gid)
+                    await _start_or_join_group_call(
+                        uid,
+                        gid,
+                        c_type,
+                        ring_others=False,
+                        cam_on=bool(data.get("cam_on", c_type == "video")),
+                        create_if_missing=False,
+                        expected_room_id=rid_arg,
+                    )
+                elif action in ("group_call_leave", "group_call_end"):
+                    await _leave_group_call(
+                        uid,
+                        gid,
+                        end_all=(action == "group_call_end" and bool(data.get("end_all", False))),
+                        room_id=rid_arg,
+                    )
                 elif action == "group_call_cam":
                     gc = _active_group_calls.get(gid)
                     if gc and uid in gc["participants"]:
@@ -5780,15 +5800,25 @@ def _serialize_group_call(gc: dict) -> dict:
     }
 
 
-async def _broadcast_group_call_state(gid: str):
+async def _broadcast_group_call_state(gid: str, extra_uids=None, ended_room_id: str = "", ended_by: str = "", ended_by_name: str = ""):
     _, member_ids = _get_group_meta_and_members(gid)
     gc = _active_group_calls.get(gid)
+    recipients = set(member_ids) | {"ADMIN"}
+    if gc:
+        recipients.update(gc.get("participants", {}).keys())
+        if gc.get("started_by"):
+            recipients.add(gc["started_by"])
+    if extra_uids:
+        recipients.update(u for u in extra_uids if u)
     payload = {
         "event": "group_call_update" if gc else "group_call_ended",
         "group_id": gid,
+        "room_id": gc.get("room_id", "") if gc else ended_room_id,
+        "ended_by": "" if gc else ended_by,
+        "ended_by_name": "" if gc else ended_by_name,
         "call": _serialize_group_call(gc) if gc else None,
     }
-    for muid in member_ids:
+    for muid in recipients:
         await manager.send_to_user(muid, payload)
 
 
@@ -5829,7 +5859,7 @@ async def _log_group_call_history(gc: dict):
         "file_name": "",
         "album_id": "",
         "created_at": now,
-        "time_short": _short_time(now),
+        "time_short": _time_short(now),
         "seen_by": [sender_id],
     }
     _, member_ids = _get_group_meta_and_members(gid)
@@ -5837,12 +5867,33 @@ async def _log_group_call_history(gc: dict):
         await manager.send_to_user(muid, {"event": "new_message", "message": msg_obj})
 
 
-async def _start_or_join_group_call(uid: str, gid: str, call_type: str = "video", ring_others: bool = False, cam_on: bool = None):
+async def _start_or_join_group_call(
+    uid: str,
+    gid: str,
+    call_type: str = "video",
+    ring_others: bool = False,
+    cam_on: bool = None,
+    create_if_missing: bool = True,
+    expected_room_id: str = "",
+):
     gmeta, member_ids = _get_group_meta_and_members(gid)
     if not gmeta:
         return
     if uid not in member_ids and uid != "ADMIN":
         return
+    existing_gc = _active_group_calls.get(gid)
+    if not create_if_missing:
+        if not existing_gc or (expected_room_id and existing_gc.get("room_id") != expected_room_id):
+            await manager.send_to_user(
+                uid,
+                {
+                    "event": "group_call_ended",
+                    "group_id": gid,
+                    "room_id": expected_room_id,
+                    "call": None,
+                },
+            )
+            return
     ub = _get_user_brief(uid)
     is_new = gid not in _active_group_calls
     if is_new:
@@ -5904,17 +5955,88 @@ async def _start_or_join_group_call(uid: str, gid: str, call_type: str = "video"
                 asyncio.create_task(_repeat_group_call_push_ring(gid, gc["room_id"], muid, gc_push))
 
 
-async def _leave_group_call(uid: str, gid: str):
+def _is_group_call_admin(gid: str, uid: str, gc: Optional[dict] = None) -> bool:
+    uid_u = (uid or "").strip().upper()
+    if not uid_u:
+        return False
+    if uid_u == "ADMIN":
+        return True
+    with _db_lock:
+        conn = _get_conn()
+        rinfo = _get_group_role_and_perms(conn, gid, uid_u)
+        conn.close()
+    return bool(rinfo and rinfo.get("is_admin"))
+
+
+async def _end_group_call_for_all(gid: str, ended_by: str = "", room_id: str = "") -> bool:
+    gc = _active_group_calls.get(gid)
+    if not gc:
+        return False
+    if room_id and gc.get("room_id") != room_id:
+        return False
+    ended = _active_group_calls.pop(gid, None)
+    if not ended:
+        return False
+
+    ended_room = ended.get("room_id", "")
+    extra_uids = set(ended.get("participants", {}).keys()) | {ended.get("started_by", ""), "ADMIN"}
+    ended_by_u = (ended_by or "").strip().upper()
+    ended_by_name = _get_user_brief(ended_by_u)["username"] if ended_by_u else ""
+
+    await _broadcast_group_call_state(
+        gid,
+        extra_uids=extra_uids,
+        ended_room_id=ended_room,
+        ended_by=ended_by_u,
+        ended_by_name=ended_by_name,
+    )
+
+    # Cancel any pending mobile push ring notifications for members who had not joined yet
+    _, member_ids = _get_group_meta_and_members(gid)
+    joined_ids = set(ended.get("participants", {}).keys())
+    for muid in member_ids:
+        if muid not in joined_ids and muid != ended_by_u and _get_user_push_subs(muid):
+            _push_notify_user(
+                muid,
+                {
+                    "title": f"📵 {ended.get('group_name', gid)}",
+                    "body": "Group call ended",
+                    "tag": f"grpcall_{ended_room}_end",
+                    "room_id": ended_room,
+                    "group_id": gid,
+                    "call_cancelled": True,
+                },
+                ttl=60,
+                urgency="high",
+            )
+
+    # Force-close any lingering binary call media sockets in this room
+    room_sockets = _call_rooms.pop(ended_room, None)
+    if room_sockets:
+        for p_ws in list(room_sockets):
+            try:
+                await p_ws.close()
+            except Exception:
+                pass
+
+    await _log_group_call_history(ended)
+    return True
+
+
+async def _leave_group_call(uid: str, gid: str, end_all: bool = False, room_id: str = ""):
     gc = _active_group_calls.get(gid)
     if not gc:
         return
-    if uid in gc["participants"]:
-        gc["participants"].pop(uid, None)
+    if room_id and gc.get("room_id") != room_id:
+        return
+    uid_u = (uid or "").strip().upper()
+    if end_all or _is_group_call_admin(gid, uid_u, gc):
+        await _end_group_call_for_all(gid, ended_by=uid_u, room_id=room_id)
+        return
+    if uid_u in gc["participants"]:
+        gc["participants"].pop(uid_u, None)
     if not gc["participants"]:
-        ended = _active_group_calls.pop(gid, None)
-        await _broadcast_group_call_state(gid)
-        if ended:
-            await _log_group_call_history(ended)
+        await _end_group_call_for_all(gid, ended_by=uid_u, room_id=room_id)
     else:
         await _broadcast_group_call_state(gid)
 
@@ -5927,6 +6049,17 @@ async def get_group_active_call(group_id: str):
         "ok": True,
         "active": bool(gc),
         "call": _serialize_group_call(gc) if gc else None,
+    }
+
+
+@app.post("/api/groups/{group_id}/call/end")
+async def http_end_group_call(group_id: str, req: GroupCallEndHttpReq):
+    gid = group_id.strip().upper()
+    uid = req.user_id.strip().upper()
+    await _leave_group_call(uid, gid, end_all=bool(req.end_all), room_id=(req.room_id or "").strip())
+    return {
+        "ok": True,
+        "active": gid in _active_group_calls,
     }
 
 
@@ -5970,7 +6103,7 @@ async def call_media_websocket(ws: WebSocket, room_id: str, user_id: str):
             if len(parts) >= 3:
                 gid_clean = "_".join(parts[1:-1]).upper()
                 if gid_clean in _active_group_calls and uid in _active_group_calls[gid_clean]["participants"]:
-                    await _leave_group_call(uid, gid_clean)
+                    await _leave_group_call(uid, gid_clean, room_id=room_id)
 
 
 # ==============================================================================
