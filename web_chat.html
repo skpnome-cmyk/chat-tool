@@ -2727,7 +2727,10 @@
           <button type="button" class="ms-circle-btn danger" id="ms-del-btn" onclick="deleteSelectedMsgs()" title="Delete Selected">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
           </button>
-          <button type="button" class="ms-circle-btn" onclick="shareSelectedMsgs()" title="Share / Save Selected">
+          <button type="button" class="ms-circle-btn" onclick="downloadSelectedMsgs()" title="Download Selected">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
+          <button type="button" class="ms-circle-btn" onclick="shareSelectedMsgs()" title="Share Selected">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           </button>
           <button type="button" class="ms-circle-btn" onclick="forwardSelectedMsgs()" title="Forward Selected">
@@ -5259,6 +5262,50 @@ async function copySelectedMsgs() {
   const txt = picked.map(m => m.transcript || m.content || m.file_name || "").filter(Boolean).join("\n");
   if (txt && navigator.clipboard) {
     try { await navigator.clipboard.writeText(txt); } catch(_) {}
+  }
+  exitSelectMode();
+}
+async function downloadSelectedMsgs() {
+  const picked = messages.filter(m => _selectedMsgIds.has(m.id));
+  if (!picked.length) return;
+  const mediaItems = picked.filter(m => m.file_url);
+  if (mediaItems.length) {
+    for (let idx = 0; idx < mediaItems.length; idx++) {
+      const it = mediaItems[idx];
+      try {
+        const resp = await fetch(it.file_url);
+        const blob = await resp.blob();
+        const urlObj = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = urlObj;
+        a.download = it.file_name || ("media_" + it.id);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
+      } catch (_) {
+        const a = document.createElement("a");
+        a.href = it.file_url;
+        a.download = it.file_name || ("media_" + it.id);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      if (idx + 1 < mediaItems.length) await new Promise(r => setTimeout(r, 180));
+    }
+  } else {
+    const txt = picked.map(m => m.transcript || m.content || "").filter(Boolean).join("\n");
+    if (txt) {
+      const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+      const urlObj = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = urlObj;
+      a.download = `chat_selected_${Date.now()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(urlObj), 3000);
+    }
   }
   exitSelectMode();
 }
