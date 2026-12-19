@@ -4438,9 +4438,13 @@ async def get_contacts(user_id: str):
             pr = prefs_map.get(("group", gid), {})
             if pr.get("hidden"):
                 continue
-            cnt = conn.execute(
-                "SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid,)
-            ).fetchone()["c"]
+            member_rows = conn.execute(
+                "SELECT user_id FROM group_members WHERE group_id = ?", (gid,)
+            ).fetchall()
+            member_ids = [mr["user_id"] for mr in member_rows]
+            cnt = len(member_ids)
+            online_total = sum(1 for mid in member_ids if manager.is_online(mid))
+            online_others = sum(1 for mid in member_ids if mid != uid and manager.is_online(mid))
             last_msg = conn.execute(
                 """
                 SELECT sender_id, content, msg_type, file_name, seen_by, created_at
@@ -4488,7 +4492,8 @@ async def get_contacts(user_id: str):
                     "name": gr["name"],
                     "avatar_url": gr["avatar_url"] or "",
                     "member_count": cnt,
-                    "online": True,
+                    "online": online_others > 0,
+                    "online_count": online_total,
                     "last_msg": preview,
                     "last_time": t_short,
                     "last_sender_id": last_sender_id,
@@ -5395,6 +5400,40 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                     if gc and uid in gc["participants"]:
                         gc["participants"][uid]["cam_on"] = bool(data.get("cam_on", False))
                         await _broadcast_group_call_state(gid)
+                continue
+
+            if action == "chat_activity":
+                t_type = str(data.get("target_type", "user")).strip().lower()
+                t_id = str(data.get("target_id", "")).strip().upper()
+                act = str(data.get("activity", "idle")).strip().lower()
+                if act not in ("typing", "recording_voice", "idle") or not t_id:
+                    continue
+                with _db_lock:
+                    conn = _get_conn()
+                    s_row = conn.execute("SELECT username FROM users WHERE user_id = ?", (uid,)).fetchone()
+                    s_name = (s_row["username"] or uid) if s_row else uid
+                    recipients = []
+                    if t_type == "group":
+                        mrows = conn.execute(
+                            "SELECT user_id FROM group_members WHERE group_id = ? AND user_id != ?",
+                            (t_id, uid),
+                        ).fetchall()
+                        recipients = [mr["user_id"] for mr in mrows]
+                    elif t_type == "user" and t_id != uid:
+                        i_blk, peer_blk = _is_blocked_pair(conn, uid, t_id)
+                        if not i_blk and not peer_blk:
+                            recipients = [t_id]
+                    conn.close()
+                payload_act = {
+                    "event": "chat_activity",
+                    "target_type": t_type,
+                    "target_id": t_id if t_type == "group" else uid,
+                    "from_id": uid,
+                    "from_name": s_name,
+                    "activity": act,
+                }
+                for r_uid in recipients:
+                    await manager.send_to_user(r_uid, payload_act)
                 continue
 
             if action == "mark_seen":

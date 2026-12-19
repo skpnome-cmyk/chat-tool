@@ -261,6 +261,7 @@
 
     /* CHAT PANEL */
     .chat-panel {
+      position: relative;
       flex: 1; display: flex; flex-direction: column; min-width: 0; background: #e8eef5;
     }
     .chat-header {
@@ -948,6 +949,86 @@
     body.light-mode .sm-cal-pill { background: #f1f5f9 !important; color: #0f172a !important; }
     @keyframes msgFlash { 0% { background: rgba(56,189,248,0.38); } 100% { background: transparent; } }
     .msg-jump-flash { animation: msgFlash 1.6s ease; border-radius: 10px; }
+
+    /* TELEGRAM-STYLE LIVE TYPING & VOICE RECORDING INDICATORS */
+    .act-live-wrap {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: #0ea5e9; font-weight: 700; font-size: 12px; vertical-align: middle;
+    }
+    body:not(.light-mode) .act-live-wrap { color: #38bdf8; }
+    .act-typing-dots {
+      display: inline-flex; align-items: center; gap: 2.5px; height: 12px;
+    }
+    .act-typing-dots i {
+      width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: inline-block;
+      animation: actDotPulse 1.2s infinite ease-in-out;
+    }
+    .act-typing-dots i:nth-child(2) { animation-delay: 0.2s; }
+    .act-typing-dots i:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes actDotPulse {
+      0%, 80%, 100% { transform: scale(0.55); opacity: 0.45; }
+      40% { transform: scale(1.1); opacity: 1; }
+    }
+    .act-voice-waves {
+      display: inline-flex; align-items: center; gap: 2px; height: 14px;
+    }
+    .act-voice-waves i {
+      width: 2.5px; border-radius: 99px; background: currentColor; display: inline-block;
+      animation: actWavePulse 1.05s infinite ease-in-out;
+    }
+    .act-voice-waves i:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .act-voice-waves i:nth-child(2) { height: 9px; animation-delay: 0.18s; }
+    .act-voice-waves i:nth-child(3) { height: 13px; animation-delay: 0.36s; }
+    @keyframes actWavePulse {
+      0%, 100% { opacity: 0.28; transform: scaleY(0.65); }
+      50% { opacity: 1; transform: scaleY(1.08); }
+    }
+
+    /* FLOATING SCROLL DOWN BUTTON */
+    #scroll-down-btn {
+      display: none; position: absolute; right: 16px; bottom: 76px; z-index: 25;
+      width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(23, 33, 43, 0.92); color: #f8fafc; cursor: pointer;
+      align-items: center; justify-content: center;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.42);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    #scroll-down-btn:hover { transform: scale(1.06); background: #008dce; border-color: #38bdf8; }
+    #scroll-down-btn:active { transform: scale(0.94); }
+    #scroll-down-badge {
+      display: none; position: absolute; top: -6px; right: -4px;
+      min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+      background: #0ea5e9; color: #ffffff; font-size: 11px; font-weight: 800;
+      align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    body.light-mode #scroll-down-btn {
+      background: rgba(255,255,255,0.96) !important; color: #0f172a !important;
+      border-color: #cbd5e1 !important; box-shadow: 0 4px 16px rgba(15,23,42,0.18) !important;
+    }
+    body.light-mode #scroll-down-btn:hover { background: #008dce !important; color: #ffffff !important; }
+
+    /* PULL DOWN TO REFRESH INDICATOR */
+    #ptr-pill {
+      position: fixed; left: 50%; top: calc(10px + var(--sat));
+      transform: translate(-50%, -90px); opacity: 0; pointer-events: none; z-index: 12500;
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 8px 16px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      font-size: 12.5px; font-weight: 700; box-shadow: 0 8px 26px rgba(0,0,0,0.42);
+      transition: opacity 0.15s ease, transform 0.2s ease;
+    }
+    body.light-mode #ptr-pill {
+      background: #ffffff; color: #0f172a; border-color: #7dd3fc;
+      box-shadow: 0 8px 24px rgba(15,23,42,0.18);
+    }
+    .ptr-spin {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2.5px solid rgba(56,189,248,0.28); border-top-color: #38bdf8;
+      display: inline-block; flex-shrink: 0;
+    }
+    #ptr-pill.loading .ptr-spin { animation: ptrSpin 0.7s linear infinite; }
+    @keyframes ptrSpin { to { transform: rotate(360deg); } }
     body.light-mode #admin-gen-modal input, body.light-mode #admin-domain-modal input, body.light-mode #edit-my-contact-modal input { background: #f8fafc !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
 
     /* MOBILE RESPONSIVE */
@@ -1742,9 +1823,14 @@
           <button type="button" class="gcb-btn" onclick="joinCurrentGroupCall()">Join Call</button>
         </div>
 
-        <div class="messages-area" id="messages-area">
+        <div class="messages-area" id="messages-area" onscroll="updateScrollDownBtn()">
           <div class="empty-state">💬 ជ្រើសរើសអ្នកជជែក ឬ Group នៅខាងឆ្វេងដើម្បីចាប់ផ្តើម!</div>
         </div>
+
+        <button type="button" id="scroll-down-btn" onclick="scrollMessagesToBottom(true)" title="Scroll to bottom">
+          <span id="scroll-down-badge">0</span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
 
         <div id="reply-bar">
           <span id="reply-text"></span>
@@ -1783,7 +1869,7 @@
           <button class="icon-btn ic-photo" onclick="document.getElementById('media-picker').click()" title="Photo / Video">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" ry="3"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><polyline points="21 15 16 10 5 21"/></svg>
           </button>
-          <input id="msg-input" type="text" placeholder="Write a message..." onkeydown="if(event.key==='Enter')sendText()" />
+          <input id="msg-input" type="text" placeholder="Write a message..." oninput="onMsgInputTyping()" onblur="sendChatActivity('idle')" onkeydown="if(event.key==='Enter')sendText()" />
           <button class="icon-btn ic-emoji" onclick="toggleEmoji()" title="Emoji">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9" stroke-width="3"/><line x1="15" y1="9" x2="15.01" y2="9" stroke-width="3"/></svg>
           </button>
@@ -1800,6 +1886,9 @@
 
   <!-- EMOJI PICKER -->
   <div id="emoji-popup"></div>
+
+  <!-- PULL DOWN TO REFRESH INDICATOR -->
+  <div id="ptr-pill"><span class="ptr-spin" id="ptr-spin"></span><span id="ptr-text">Pull down to refresh</span></div>
 
   <!-- IMAGE & VIDEO ALBUM LIGHTBOX -->
   <div id="lightbox" onclick="if(event.target===this)closeLightbox()">
@@ -2011,6 +2100,12 @@ let currentUser = null;
 let ws = null;
 let contacts = [];
 let activeTarget = null;
+let _chatActivityMap = {};
+let _chatActTimers = {};
+let _lastTypingSentTs = 0;
+let _typingIdleTimer = null;
+let _voiceActInt = null;
+let _scrollUnreadCount = 0;
 let messages = [];
 let replyTo = null;
 
@@ -2717,9 +2812,25 @@ function handleWsEvent(data) {
   if (ev === "new_message") {
     const m = data.message;
     const isIncoming = (m.sender_id !== currentUser.user_id);
+    // Clear live typing / recording indicator for this sender
+    const actKey = m.target_type === "group" ? `group:${m.target_id}` : `user:${m.sender_id}`;
+    if (_chatActivityMap[actKey] && _chatActivityMap[actKey].from_id === m.sender_id) {
+      delete _chatActivityMap[actKey];
+      updateChatHeader();
+    }
     if (belongsToActive(m)) {
+      const area = document.getElementById("messages-area");
+      const wasNearBottom = !area || ((area.scrollHeight - area.scrollTop - area.clientHeight) < 120);
+      const prevTop = area ? area.scrollTop : 0;
       messages.push(m);
-      renderMessages();
+      renderMessages(!wasNearBottom);
+      if (!wasNearBottom && area) {
+        area.scrollTop = prevTop;
+        if (isIncoming) {
+          _scrollUnreadCount++;
+          updateScrollDownBtn();
+        }
+      }
       if (isIncoming) sendMarkSeen();
     }
     if (isIncoming && m.msg_type !== "call") {
@@ -2816,6 +2927,8 @@ function handleWsEvent(data) {
     if (data.from_user_id) {
       showFriendReqToast(data.from_username || data.from_user_id, data.from_user_id);
     }
+  } else if (ev === "chat_activity") {
+    handleChatActivityEvent(data);
   } else if (ev === "error_alert") {
     appAlert(data.detail || "Action not allowed.");
   }
@@ -3094,7 +3207,7 @@ function renderContacts() {
     const div = document.createElement("div");
     div.className = "contact-item" + (c.pinned ? " pinned" : "") + (isActive ? " active" : "");
     const avHtml = c.type === "group"
-      ? (c.avatar_url ? `<div class="avatar"><img src="${c.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>` : `<div class="avatar">👥</div>`)
+      ? `<div class="avatar-wrap">${c.avatar_url ? `<div class="avatar"><img src="${c.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>` : `<div class="avatar">👥</div>`}<span class="online-dot ${c.online ? 'on' : ''}"></span></div>`
       : `<div class="avatar-wrap">${renderAvatarHtml(c.name, c.avatar_url)}<span class="online-dot ${c.online ? 'on' : ''}"></span></div>`;
     let rightStatus = "";
     if (c.unread_count > 0) {
@@ -3106,6 +3219,10 @@ function renderContacts() {
     }
     const pinIcon = c.pinned ? "📌 " : "";
     const muteIcon = c.muted ? " 🔇" : "";
+    const actInfo = _chatActivityMap[`${c.type}:${c.id}`];
+    const previewHtml = actInfo
+      ? _renderActivityHtml(actInfo, c.type === "group")
+      : esc(c.last_msg || ("ID: " + c.id));
     div.innerHTML = `
       ${avHtml}
       <div class="c-body">
@@ -3114,7 +3231,7 @@ function renderContacts() {
           <div class="c-time">${esc(c.last_time || "")}</div>
         </div>
         <div class="c-bottom">
-          <div class="c-preview">${esc(c.last_msg || ("ID: " + c.id))}</div>
+          <div class="c-preview">${previewHtml}</div>
           ${rightStatus}
         </div>
       </div>
@@ -3169,9 +3286,19 @@ function renderContacts() {
 function updateChatHeader() {
   if (!activeTarget) return;
   document.getElementById("ch-name").textContent = activeTarget.name;
-  document.getElementById("ch-status").textContent = activeTarget.type === "group"
-    ? `${activeTarget.member_count || ""} members`
-    : (activeTarget.online ? "🟢 Online" : "⚪ Offline");
+  const stEl = document.getElementById("ch-status");
+  const actInfo = _chatActivityMap[`${activeTarget.type}:${activeTarget.id}`];
+  if (actInfo) {
+    stEl.innerHTML = _renderActivityHtml(actInfo, activeTarget.type === "group");
+  } else if (activeTarget.type === "group") {
+    const mc = activeTarget.member_count || 0;
+    const oc = activeTarget.online_count || 0;
+    stEl.innerHTML = oc > 0
+      ? `${mc} members, <span style="color:#22c55e;font-weight:700;">${oc} online</span>`
+      : `${mc} members`;
+  } else {
+    stEl.textContent = activeTarget.online ? "🟢 Online" : "⚪ Offline";
+  }
   const av = document.getElementById("ch-avatar");
   if (activeTarget.avatar_url) {
     av.innerHTML = `<img src="${esc(activeTarget.avatar_url)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
@@ -3185,7 +3312,11 @@ function updateChatHeader() {
 }
 
 async function openChat(c) {
+  if (activeTarget && (activeTarget.type !== c.type || activeTarget.id !== c.id)) {
+    sendChatActivity("idle");
+  }
   activeTarget = c;
+  _scrollUnreadCount = 0;
   const gsb = document.getElementById("btn-group-sidebar");
   if (gsb) gsb.style.display = (c && c.type === "group") ? "inline-flex" : "none";
   toggleGroupInfoSidebar(false);
@@ -3197,6 +3328,7 @@ async function openChat(c) {
   checkActiveGroupCall(c);
   cancelReply();
   updateChatHeader();
+  updateScrollDownBtn();
   document.getElementById("app-layout").classList.add("in-chat");
   renderContacts();
   try {
@@ -3263,7 +3395,7 @@ function computeAlbumRows(n) {
 
 let _renderedAlbumMap = {};
 
-function renderMessages() {
+function renderMessages(preserveScroll) {
   const area = document.getElementById("messages-area");
   area.innerHTML = "";
   _renderedAlbumMap = {};
@@ -3411,7 +3543,11 @@ function renderMessages() {
     bubble.oncontextmenu = (e) => { e.preventDefault(); showMsgMenu(m, e.clientX, e.clientY); };
     area.appendChild(row);
   });
-  area.scrollTop = area.scrollHeight;
+  if (!preserveScroll) {
+    area.scrollTop = area.scrollHeight;
+    _scrollUnreadCount = 0;
+  }
+  updateScrollDownBtn();
 }
 
 function showMsgMenu(m, x, y) {
@@ -3672,6 +3808,7 @@ async function sendText() {
   if (txt) {
     if (replyTo) txt = `↩ ${replyTo.sender}: ${replyTo.preview}\n${txt}`;
     if (ws && ws.readyState === 1) {
+      sendChatActivity("idle");
       ws.send(JSON.stringify({ action: "send_message", target_type: activeTarget.type, target_id: activeTarget.id, msg_type: "text", content: txt }));
       inp.value = "";
       cancelReply();
@@ -3730,6 +3867,9 @@ async function toggleVoiceRecord() {
 
     isRecordingVoice = true;
     recStartTs = Date.now();
+    sendChatActivity("recording_voice");
+    if (_voiceActInt) clearInterval(_voiceActInt);
+    _voiceActInt = setInterval(() => { if (isRecordingVoice) sendChatActivity("recording_voice"); }, 2200);
     document.getElementById("voice-btn").classList.add("recording");
     document.getElementById("voice-rec-bar").style.display = "flex";
     document.getElementById("voice-rec-timer").textContent = "🔴 កំពុងថតសំឡេង 00:00...";
@@ -3743,7 +3883,10 @@ async function toggleVoiceRecord() {
 }
 
 function cleanupVoiceRec() {
+  const wasRec = isRecordingVoice;
   isRecordingVoice = false;
+  if (_voiceActInt) { clearInterval(_voiceActInt); _voiceActInt = null; }
+  if (wasRec) sendChatActivity("idle");
   if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = null; }
   try { if (recNode) recNode.disconnect(); } catch(e){}
   try { if (recSource) recSource.disconnect(); } catch(e){}
@@ -5605,8 +5748,9 @@ function openFriendProfileModal() {
   if (fpmSt) {
     if (activeTarget.type === "group") {
       const mc = activeTarget.member_count || c.member_count || 0;
-      fpmSt.textContent = `${mc} members`;
-      fpmSt.style.color = "#38bdf8";
+      const oc = activeTarget.online_count || c.online_count || 0;
+      fpmSt.textContent = oc > 0 ? `${mc} members, ${oc} online` : `${mc} members`;
+      fpmSt.style.color = oc > 0 ? "#22c55e" : "#38bdf8";
     } else {
       const online = !!(activeTarget.online || c.online || c.is_online);
       fpmSt.textContent = online ? "online" : "last seen recently";
@@ -7760,6 +7904,226 @@ async function handleAvatarChosen(input) {
   updateMyProfileUI();
   refreshContacts();
 }
+
+// ==============================================================================
+// LIVE TYPING & VOICE RECORDING + SCROLL DOWN BUTTON + PULL DOWN REFRESH APP
+// ==============================================================================
+function _renderActivityHtml(info, isGroup) {
+  if (!info || !info.activity || info.activity === "idle") return "";
+  const who = isGroup && info.from_name ? `${esc(info.from_name)} ` : "";
+  if (info.activity === "recording_voice") {
+    return `<span class="act-live-wrap"><span class="act-voice-waves"><i></i><i></i><i></i></span><span>${who}recording a voice message</span></span>`;
+  }
+  return `<span class="act-live-wrap"><span class="act-typing-dots"><i></i><i></i><i></i></span><span>${who}typing</span></span>`;
+}
+
+function sendChatActivity(activity) {
+  if (!activeTarget || !ws || ws.readyState !== 1) return;
+  if (activeTarget.type === "user" && currentUser && activeTarget.id === currentUser.user_id) return;
+  try {
+    ws.send(JSON.stringify({
+      action: "chat_activity",
+      target_type: activeTarget.type,
+      target_id: activeTarget.id,
+      activity: activity || "idle"
+    }));
+  } catch (_) {}
+}
+
+function onMsgInputTyping() {
+  const inp = document.getElementById("msg-input");
+  const hasVal = !!(inp && inp.value.trim());
+  if (!hasVal) {
+    if (_typingIdleTimer) { clearTimeout(_typingIdleTimer); _typingIdleTimer = null; }
+    sendChatActivity("idle");
+    return;
+  }
+  const now = Date.now();
+  if (now - _lastTypingSentTs > 1800) {
+    _lastTypingSentTs = now;
+    sendChatActivity("typing");
+  }
+  if (_typingIdleTimer) clearTimeout(_typingIdleTimer);
+  _typingIdleTimer = setTimeout(() => {
+    _typingIdleTimer = null;
+    sendChatActivity("idle");
+  }, 3000);
+}
+
+function handleChatActivityEvent(data) {
+  const tType = data.target_type || "user";
+  const tId = data.target_id || data.from_id || "";
+  if (!tId) return;
+  const key = `${tType}:${tId}`;
+  if (_chatActTimers[key]) {
+    clearTimeout(_chatActTimers[key]);
+    delete _chatActTimers[key];
+  }
+  if (!data.activity || data.activity === "idle") {
+    delete _chatActivityMap[key];
+  } else {
+    _chatActivityMap[key] = {
+      from_id: data.from_id || "",
+      from_name: data.from_name || data.from_id || "",
+      activity: data.activity,
+      ts: Date.now()
+    };
+    _chatActTimers[key] = setTimeout(() => {
+      delete _chatActivityMap[key];
+      delete _chatActTimers[key];
+      if (activeTarget && `${activeTarget.type}:${activeTarget.id}` === key) updateChatHeader();
+      renderContacts();
+    }, 4500);
+  }
+  if (activeTarget && `${activeTarget.type}:${activeTarget.id}` === key) {
+    updateChatHeader();
+  }
+  renderContacts();
+}
+
+function updateScrollDownBtn() {
+  const area = document.getElementById("messages-area");
+  const btn = document.getElementById("scroll-down-btn");
+  const badge = document.getElementById("scroll-down-badge");
+  if (!area || !btn) return;
+  const distFromBottom = area.scrollHeight - area.scrollTop - area.clientHeight;
+  const show = activeTarget && distFromBottom > 140;
+  btn.style.display = show ? "flex" : "none";
+  if (!show) _scrollUnreadCount = 0;
+  if (badge) {
+    badge.style.display = (show && _scrollUnreadCount > 0) ? "inline-flex" : "none";
+    badge.textContent = _scrollUnreadCount > 99 ? "99+" : String(_scrollUnreadCount);
+  }
+}
+
+function scrollMessagesToBottom(smooth) {
+  const area = document.getElementById("messages-area");
+  if (!area) return;
+  _scrollUnreadCount = 0;
+  try {
+    area.scrollTo({ top: area.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  } catch (_) {
+    area.scrollTop = area.scrollHeight;
+  }
+  setTimeout(updateScrollDownBtn, 220);
+}
+
+(function initPullToRefresh() {
+  let startY = 0;
+  let startX = 0;
+  let pulling = false;
+  let pullDist = 0;
+  let isRefreshing = false;
+  const SOFT_THRESHOLD = 68;
+  const HARD_THRESHOLD = 140;
+
+  function _getScrollContainer(target) {
+    if (!target || !target.closest) return null;
+    if (target.closest("#shared-media-panel, #group-info-sidebar, #side-menu-drawer, #call-screen, #lightbox, #settings-modal, #friend-profile-modal")) return null;
+    const cl = target.closest("#contact-list");
+    if (cl) return cl;
+    const ma = target.closest("#messages-area");
+    if (ma) return ma;
+    if (target.closest(".my-profile, .chat-header, .sidebar-top, .search-bar-wrap")) return { scrollTop: 0 };
+    return null;
+  }
+
+  function _setPill(dist, loading, text) {
+    const pill = document.getElementById("ptr-pill");
+    const txt = document.getElementById("ptr-text");
+    if (!pill || !txt) return;
+    if (loading) {
+      pill.classList.add("loading");
+      pill.style.opacity = "1";
+      pill.style.transform = "translate(-50%, 8px)";
+      txt.textContent = text || "Refreshing...";
+      return;
+    }
+    pill.classList.remove("loading");
+    if (dist <= 6) {
+      pill.style.opacity = "0";
+      pill.style.transform = "translate(-50%, -90px)";
+      return;
+    }
+    const clamped = Math.min(dist, 160);
+    const y = Math.min(18, -50 + clamped * 0.55);
+    pill.style.opacity = String(Math.min(1, clamped / 45));
+    pill.style.transform = `translate(-50%, ${y}px)`;
+    if (dist >= HARD_THRESHOLD) txt.textContent = "🔄 Release to reload app";
+    else if (dist >= SOFT_THRESHOLD) txt.textContent = "↻ Release to refresh";
+    else txt.textContent = "↓ Pull down to refresh";
+  }
+
+  async function _runSoftRefresh() {
+    isRefreshing = true;
+    _setPill(SOFT_THRESHOLD, true, "Refreshing...");
+    try {
+      if (typeof onAppResumeSync === "function") onAppResumeSync();
+      const tasks = [];
+      if (currentUser && typeof refreshContacts === "function") tasks.push(refreshContacts());
+      if (currentUser && typeof refreshFriendRequests === "function") tasks.push(refreshFriendRequests());
+      if (currentUser && activeTarget) {
+        tasks.push(
+          fetch(`/api/messages?user_id=${encodeURIComponent(currentUser.user_id)}&target_type=${encodeURIComponent(activeTarget.type)}&target_id=${encodeURIComponent(activeTarget.id)}`)
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && Array.isArray(d.messages)) { messages = d.messages; renderMessages(); } })
+            .catch(() => {})
+        );
+      }
+      if (currentUser && currentUser.user_id === "ADMIN" && typeof refreshAdminUsers === "function") {
+        tasks.push(refreshAdminUsers());
+      }
+      await Promise.all(tasks);
+    } catch (_) {}
+    setTimeout(() => {
+      isRefreshing = false;
+      _setPill(0, false);
+    }, 380);
+  }
+
+  document.addEventListener("touchstart", (e) => {
+    if (isRefreshing || activeCall || !currentUser || !e.touches || e.touches.length !== 1) return;
+    const sc = _getScrollContainer(e.target);
+    if (!sc || sc.scrollTop > 2) return;
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    pulling = true;
+    pullDist = 0;
+  }, { passive: true });
+
+  document.addEventListener("touchmove", (e) => {
+    if (!pulling || isRefreshing || !e.touches || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - startY;
+    const dx = Math.abs(e.touches[0].clientX - startX);
+    if (dy <= 0 || dx > dy * 0.85) {
+      if (pullDist > 0) { pullDist = 0; _setPill(0, false); }
+      return;
+    }
+    pullDist = dy * 0.65;
+    if (pullDist > 12) _setPill(pullDist, false);
+  }, { passive: true });
+
+  document.addEventListener("touchend", () => {
+    if (!pulling) return;
+    pulling = false;
+    const d = pullDist;
+    pullDist = 0;
+    if (d >= HARD_THRESHOLD && !activeCall) {
+      _setPill(HARD_THRESHOLD, true, "Reloading app...");
+      setTimeout(() => window.location.reload(), 160);
+    } else if (d >= SOFT_THRESHOLD) {
+      _runSoftRefresh();
+    } else {
+      _setPill(0, false);
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchcancel", () => {
+    pulling = false;
+    pullDist = 0;
+    if (!isRefreshing) _setPill(0, false);
+  }, { passive: true });
+})();
 
 // ==============================================================================
 // IPHONE / MOBILE VIEWPORT & SAFE-AREA FIX (NOTCH / DYNAMIC ISLAND / KEYBOARD)
