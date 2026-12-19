@@ -644,100 +644,196 @@
     #lb-more-menu button:hover { background: rgba(56,189,248,0.18); }
     #lb-more-menu button.danger { color: #f87171; }
 
-    /* PRO PHOTO EDITOR STUDIO MODAL */
+    /* CAPCUT-STYLE MOBILE-FIRST PHOTO EDITOR STUDIO */
     #photo-editor-modal {
       display: none; position: fixed; inset: 0; z-index: 16000;
-      background: #0b1118; color: #f1f5f9; flex-direction: column;
+      background: #0d0f12; color: #f8fafc; flex-direction: column;
       padding-top: var(--sat); padding-bottom: var(--sab); user-select: none;
     }
     .pe-topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 10px 14px; background: #131c26; border-bottom: 1px solid rgba(255,255,255,0.09);
-      flex-shrink: 0; flex-wrap: wrap;
+      padding: 10px 14px; background: #0d0f12; flex-shrink: 0;
     }
-    .pe-top-grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .pe-btn {
-      padding: 7px 12px; border: none; border-radius: 8px; font-size: 12.5px; font-weight: 700;
-      background: rgba(255,255,255,0.1); color: #f1f5f9; cursor: pointer;
+    .pe-top-grp { display: flex; align-items: center; gap: 8px; }
+    .pe-close-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.1); color: #fff; font-size: 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .pe-close-btn:hover { background: rgba(255,255,255,0.2); }
+    .pe-ico-sm {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.08); color: #e2e8f0; font-size: 15px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .pe-ico-sm:hover { background: rgba(255,255,255,0.18); color: #fff; }
+    .pe-ico-sm.active { background: #12d4ea; color: #05131a; }
+    .pe-save-pill {
+      padding: 7px 15px; border: none; border-radius: 999px; font-size: 13px; font-weight: 800;
+      background: #12d4ea; color: #05131a; cursor: pointer;
       display: inline-flex; align-items: center; gap: 5px;
     }
+    .pe-save-pill:hover { background: #2de3f7; }
+    .pe-save-pill.sec { background: rgba(255,255,255,0.13); color: #f8fafc; padding: 7px 12px; }
+    .pe-save-pill.sec:hover { background: rgba(255,255,255,0.22); }
+    .pe-btn {
+      padding: 6px 12px; border: none; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(255,255,255,0.1); color: #f1f5f9; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;
+    }
     .pe-btn:hover { background: rgba(255,255,255,0.18); }
-    .pe-btn.primary { background: #0284c7; color: #fff; }
-    .pe-btn.primary:hover { background: #0369a1; }
-    .pe-btn.green { background: #16a34a; color: #fff; }
-    .pe-btn.green:hover { background: #15803d; }
-    .pe-btn.active { background: #38bdf8; color: #0f172a; }
+    .pe-btn.primary { background: #12d4ea; color: #05131a; }
+    .pe-btn.active { background: #12d4ea; color: #05131a; }
     .pe-stage {
       flex: 1; min-height: 0; position: relative; overflow: hidden;
-      display: flex; align-items: center; justify-content: center; padding: 12px;
-      background: radial-gradient(circle at center, #162230 0%, #0b1118 100%);
+      display: flex; align-items: center; justify-content: center; padding: 10px 12px;
+      background: #0d0f12;
     }
     .pe-canvas-wrap {
       position: relative; display: inline-flex; max-width: 100%; max-height: 100%;
-      box-shadow: 0 10px 36px rgba(0,0,0,0.65); border-radius: 6px; overflow: hidden;
-      background-image: linear-gradient(45deg, #273240 25%, transparent 25%),
-        linear-gradient(-45deg, #273240 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #273240 75%),
-        linear-gradient(-45deg, transparent 75%, #273240 75%);
-      background-size: 18px 18px;
-      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
-      background-color: #1a232e;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.65); border-radius: 4px; overflow: hidden;
+      background-image: linear-gradient(45deg, #222831 25%, transparent 25%),
+        linear-gradient(-45deg, #222831 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #222831 75%),
+        linear-gradient(-45deg, transparent 75%, #222831 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: #151920;
     }
     #pe-canvas {
-      display: block; max-width: 92vw; max-height: 54vh; width: auto; height: auto;
+      display: block; max-width: 94vw; max-height: 55vh; width: auto; height: auto;
       touch-action: none; cursor: crosshair;
     }
     #pe-crop-box {
       display: none; position: absolute; border: 2px solid #ffffff;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.56); cursor: move; touch-action: none;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.58); cursor: move; touch-action: none;
+    }
+    #pe-crop-box.thirds {
+      background-image:
+        linear-gradient(to right, transparent 33.1%, rgba(255,255,255,0.45) 33.3%, transparent 33.7%, transparent 66.3%, rgba(255,255,255,0.45) 66.6%, transparent 67%),
+        linear-gradient(to bottom, transparent 33.1%, rgba(255,255,255,0.45) 33.3%, transparent 33.7%, transparent 66.3%, rgba(255,255,255,0.45) 66.6%, transparent 67%);
     }
     .pe-crop-handle {
-      position: absolute; width: 16px; height: 16px; border: 3px solid #38bdf8; background: #fff;
-      border-radius: 3px;
+      position: absolute; width: 16px; height: 16px; border: 3px solid #ffffff; background: #12d4ea;
+      border-radius: 2px;
     }
     .pe-crop-handle.nw { left: -8px; top: -8px; cursor: nwse-resize; }
     .pe-crop-handle.ne { right: -8px; top: -8px; cursor: nesw-resize; }
     .pe-crop-handle.sw { left: -8px; bottom: -8px; cursor: nesw-resize; }
     .pe-crop-handle.se { right: -8px; bottom: -8px; cursor: nwse-resize; }
     .pe-dock {
-      background: #131c26; border-top: 1px solid rgba(255,255,255,0.1);
+      background: #14161a; border-top: 1px solid rgba(255,255,255,0.06);
       flex-shrink: 0; display: flex; flex-direction: column;
     }
     .pe-panel {
-      padding: 10px 14px; max-height: 175px; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 8px;
+      padding: 10px 12px 6px; max-height: 225px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 9px;
     }
-    .pe-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    /* CapCut circular icon carousel */
+    .pe-cir-strip {
+      display: flex; align-items: flex-start; gap: 14px; overflow-x: auto;
+      padding: 4px 4px 2px; scrollbar-width: none;
+    }
+    .pe-cir-strip::-webkit-scrollbar { display: none; }
+    .pe-cir-item {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      min-width: 58px; max-width: 66px; border: none; background: none; color: #cbd5e1;
+      font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0; padding: 0;
+      text-align: center; line-height: 1.2;
+    }
+    .pe-cir-ico {
+      width: 48px; height: 48px; border-radius: 50%; background: #22252b;
+      color: #f8fafc; font-size: 19px; display: flex; align-items: center; justify-content: center;
+      border: 1.5px solid transparent; transition: transform 0.12s, background 0.15s, border-color 0.15s;
+    }
+    .pe-cir-item:active .pe-cir-ico { transform: scale(0.92); }
+    .pe-cir-item.active { color: #12d4ea; }
+    .pe-cir-item.active .pe-cir-ico {
+      background: rgba(18, 212, 234, 0.16); color: #12d4ea; border-color: #12d4ea;
+    }
+    /* CapCut sub-tabs (Remove | Stroke | Background or Templates | Fonts | Styles) */
+    .pe-subtabs {
+      display: flex; align-items: center; gap: 18px; padding: 2px 4px 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.07); overflow-x: auto; scrollbar-width: none;
+    }
+    .pe-subtabs::-webkit-scrollbar { display: none; }
+    .pe-subtab {
+      border: none; background: none; color: #8c95a2; font-size: 13px; font-weight: 700;
+      cursor: pointer; padding: 4px 2px 6px; position: relative; white-space: nowrap; flex-shrink: 0;
+    }
+    .pe-subtab.active { color: #ffffff; }
+    .pe-subtab.active::after {
+      content: ""; position: absolute; left: 20%; right: 20%; bottom: 0; height: 2.5px;
+      border-radius: 99px; background: #12d4ea;
+    }
+    .pe-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+    .pe-row::-webkit-scrollbar { display: none; }
+    .pe-row.wrap { flex-wrap: wrap; overflow-x: visible; }
     .pe-slider-row {
-      display: grid; grid-template-columns: 78px 1fr 38px; align-items: center; gap: 8px; font-size: 12px;
+      display: grid; grid-template-columns: 74px 1fr 38px; align-items: center; gap: 8px;
+      font-size: 12px; color: #cbd5e1; padding: 2px 2px;
     }
-    .pe-slider-row input[type="range"] { width: 100%; accent-color: #38bdf8; }
+    .pe-slider-row input[type="range"] { width: 100%; accent-color: #12d4ea; }
     .pe-swatch {
-      width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
+      width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
       cursor: pointer; flex-shrink: 0; padding: 0;
     }
-    .pe-swatch.active { border-color: #38bdf8; transform: scale(1.15); }
-    .pe-tabs {
+    .pe-swatch.active { border-color: #12d4ea; box-shadow: 0 0 0 2px rgba(18,212,234,0.35); transform: scale(1.1); }
+    /* CapCut visual template / stroke / backdrop cards */
+    .pe-card-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 132px; overflow-y: auto;
+    }
+    @media (min-width: 640px) {
+      .pe-card-grid { grid-template-columns: repeat(6, 1fr); }
+    }
+    .pe-tpl-card {
+      height: 58px; border-radius: 10px; background: #1e2128; border: 1.5px solid rgba(255,255,255,0.08);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; padding: 4px; overflow: hidden; color: #f1f5f9; font-size: 12px;
+    }
+    .pe-tpl-card.active { border-color: #12d4ea; background: #202b33; }
+    .pe-bg-thumb {
+      width: 56px; height: 56px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.16);
+      cursor: pointer; flex-shrink: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8); overflow: hidden;
+    }
+    .pe-bg-thumb.active { border-color: #12d4ea; box-shadow: 0 0 0 2px rgba(18,212,234,0.35); }
+    /* CapCut bottom nav bar (Filters | Enhance | Edit | Elements | Remove BG) OR (X | Tool | ✓) */
+    .pe-bottom-nav {
       display: flex; align-items: center; justify-content: space-around; gap: 2px;
-      padding: 6px 8px; background: #0e161f; border-top: 1px solid rgba(255,255,255,0.08);
-      overflow-x: auto;
+      padding: 6px 8px 8px; background: #0f1115; border-top: 1px solid rgba(255,255,255,0.07);
     }
     .pe-tab {
-      flex: 1; min-width: 66px; display: flex; flex-direction: column; align-items: center; gap: 3px;
-      padding: 6px 4px; border: none; border-radius: 8px; background: transparent;
-      color: #94a3b8; font-size: 11px; font-weight: 700; cursor: pointer;
+      flex: 1; min-width: 58px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 5px 4px; border: none; border-radius: 8px; background: transparent;
+      color: #8c95a2; font-size: 11px; font-weight: 600; cursor: pointer; position: relative;
     }
     .pe-tab span:first-child { font-size: 17px; }
-    .pe-tab.active { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .pe-tab.active { color: #ffffff; }
+    .pe-tab.active::after {
+      content: ""; width: 18px; height: 3px; border-radius: 99px; background: #12d4ea; margin-top: 2px;
+    }
+    .pe-confirm-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 18px 10px; background: #0f1115; border-top: 1px solid rgba(255,255,255,0.07);
+    }
+    .pe-cfm-btn {
+      width: 40px; height: 34px; border: none; border-radius: 8px; background: transparent;
+      color: #e2e8f0; font-size: 19px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .pe-cfm-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .pe-cfm-btn.ok { color: #12d4ea; }
     .pe-inp {
-      padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18);
-      background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; outline: none;
+      padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+      background: #1e2128; color: #fff; font-size: 13.5px; outline: none;
     }
     .pe-sticker-btn {
-      width: 36px; height: 36px; border: none; border-radius: 8px; background: rgba(255,255,255,0.08);
-      font-size: 20px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      width: 40px; height: 40px; border: none; border-radius: 10px; background: #1e2128;
+      font-size: 21px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .pe-sticker-btn:hover { background: rgba(56,189,248,0.24); transform: scale(1.1); }
+    .pe-sticker-btn:hover { background: rgba(18,212,234,0.22); transform: scale(1.08); }
     .set-select {
       width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px;
       font-size: 13.5px; font-weight: 600; background: #fff; color: #0f172a; margin-bottom: 6px;
@@ -2222,24 +2318,27 @@
     </div>
   </div>
 
-  <!-- PRO PHOTO EDITOR STUDIO (CROP, REMOVE BG, TEXT STYLES, DRAW, BLUR, FILTERS, STICKERS) -->
+  <!-- CAPCUT-STYLE MOBILE-FIRST PHOTO EDITOR STUDIO -->
   <div id="photo-editor-modal">
+    <input type="file" id="pe-add-photo-picker" accept="image/*" style="display:none;" onchange="peHandleAddPhotoChosen(this)" />
+    <input type="file" id="pe-bg-photo-picker" accept="image/*" style="display:none;" onchange="peHandleBgPhotoChosen(this)" />
     <div class="pe-topbar">
       <div class="pe-top-grp">
-        <button type="button" class="pe-btn" onclick="closePhotoEditor()">Cancel</button>
-        <button type="button" class="pe-btn" onclick="peUndo()" title="Undo">↩️</button>
-        <button type="button" class="pe-btn" onclick="peRedo()" title="Redo">↪️</button>
-        <button type="button" class="pe-btn" onclick="peResetAll()" title="Reset Original">🔄 Reset</button>
+        <button type="button" class="pe-close-btn" onclick="closePhotoEditor()" title="Close">✕</button>
+        <button type="button" class="pe-ico-sm" onclick="peUndo()" title="Undo">↩️</button>
+        <button type="button" class="pe-ico-sm" onclick="peRedo()" title="Redo">↪️</button>
+        <button type="button" class="pe-ico-sm" id="pe-eye-btn" onmousedown="peSetCompare(true)" onmouseup="peSetCompare(false)" onmouseleave="peSetCompare(false)" ontouchstart="peSetCompare(true)" ontouchend="peSetCompare(false)" title="Hold to compare Original">👁️</button>
+        <button type="button" class="pe-ico-sm" onclick="peResetAll()" title="Reset All">🔄</button>
       </div>
       <div class="pe-top-grp">
-        <button type="button" class="pe-btn primary" onclick="peDownloadPng()">💾 Save PNG</button>
-        <button type="button" class="pe-btn green" id="pe-send-btn" onclick="peSendToChat()">📤 Send</button>
+        <button type="button" class="pe-save-pill sec" onclick="peDownloadPng()">Save</button>
+        <button type="button" class="pe-save-pill" id="pe-send-btn" onclick="peSendToChat()">📤 Send</button>
       </div>
     </div>
     <div class="pe-stage" id="pe-stage">
       <div class="pe-canvas-wrap" id="pe-canvas-wrap">
         <canvas id="pe-canvas"></canvas>
-        <div id="pe-crop-box">
+        <div id="pe-crop-box" class="thirds">
           <div class="pe-crop-handle nw" data-h="nw"></div>
           <div class="pe-crop-handle ne" data-h="ne"></div>
           <div class="pe-crop-handle sw" data-h="sw"></div>
@@ -2249,14 +2348,7 @@
     </div>
     <div class="pe-dock">
       <div class="pe-panel" id="pe-panel"></div>
-      <div class="pe-tabs">
-        <button type="button" class="pe-tab active" data-tab="crop" onclick="peSetTab('crop')"><span>✂️</span><span>Crop</span></button>
-        <button type="button" class="pe-tab" data-tab="removebg" onclick="peSetTab('removebg')"><span>✨</span><span>Remove BG</span></button>
-        <button type="button" class="pe-tab" data-tab="text" onclick="peSetTab('text')"><span>🔤</span><span>Text Style</span></button>
-        <button type="button" class="pe-tab" data-tab="draw" onclick="peSetTab('draw')"><span>🖌️</span><span>Draw/Blur</span></button>
-        <button type="button" class="pe-tab" data-tab="adjust" onclick="peSetTab('adjust')"><span>🎛️</span><span>Filters</span></button>
-        <button type="button" class="pe-tab" data-tab="sticker" onclick="peSetTab('sticker')"><span>😀</span><span>Stickers</span></button>
-      </div>
+      <div id="pe-bottom-bar"></div>
     </div>
   </div>
 
@@ -5942,19 +6034,28 @@ async function lbAction(act) {
 })();
 
 // ==============================================================================
-// PRO PHOTO EDITOR STUDIO (CROP, REMOVE BG, TEXT STYLES, DRAW/BLUR, FILTERS, STICKERS)
+// CAPCUT-STYLE MOBILE-FIRST PHOTO EDITOR STUDIO
 // ==============================================================================
 const _PE = {
-  tab: "crop",
+  mode: "home", // home | crop | adjust | enhance | filters | removebg | elements | draw | sticker
+  navCat: "home", // filters | enhance | home | elements | removebg
+  rmSub: "remove", // remove | stroke | background
+  elSub: "templates", // templates | fonts | styles | stickers | draw
+  adjTool: "brightness",
   stickerMode: false,
+  compareOrig: false,
   origImg: null,
   origCanvas: null,
   baseCanvas: null,
-  bgFill: "transparent",
-  adj: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, blur: 0, vignette: 0 },
+  bgFill: "transparent", // transparent | #hex | grad_* | img:<dataUrl>
+  bgImgObj: null,
+  strokeStyle: "none", // none | paper | glow | pink | gold | black
+  strokeSize: 8,
+  tiltDeg: 0,
+  adj: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, sharpen: 0, blur: 0, vignette: 0 },
   filterName: "Original",
   bgTol: 36,
-  bgTool: "auto",
+  bgTool: "wand",
   bgBrushSize: 28,
   drawTool: "pen",
   drawColor: "#ef4444",
@@ -5962,31 +6063,45 @@ const _PE = {
   textDraft: "Hello",
   textStyle: "outline",
   textFont: "sans",
-  textSize: 44,
+  textSize: 46,
   textColor: "#ffffff",
   textAccent: "#000000",
   textBold: true,
   textItalic: false,
-  overlays: [],
+  textTpl: "default",
+  overlays: [], // { id, type:'text'|'sticker'|'image', x, y, w, h, img, ... }
   selOverlayId: null,
   cropRect: null,
   cropCircle: false,
   undo: [],
   redo: [],
-  dragging: null
+  dragging: null,
+  _subSnap: null
 };
 
 const _PE_FILTERS = {
-  Original: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, blur: 0, vignette: 0 },
-  Vivid:    { brightness: 106, contrast: 118, saturate: 145, warmth: 5, blur: 0, vignette: 10 },
-  Warm:     { brightness: 105, contrast: 106, saturate: 118, warmth: 32, blur: 0, vignette: 12 },
-  Cool:     { brightness: 102, contrast: 108, saturate: 95,  warmth: -26, blur: 0, vignette: 10 },
-  "B&W":    { brightness: 104, contrast: 124, saturate: 0,   warmth: 0, blur: 0, vignette: 18 },
-  Vintage:  { brightness: 98,  contrast: 92,  saturate: 78,  warmth: 38, blur: 0, vignette: 35 },
-  Cinema:   { brightness: 96,  contrast: 126, saturate: 112, warmth: -10, blur: 0, vignette: 38 },
-  Bright:   { brightness: 122, contrast: 105, saturate: 112, warmth: 8, blur: 0, vignette: 0 },
-  Drama:    { brightness: 92,  contrast: 138, saturate: 125, warmth: 6, blur: 0, vignette: 48 }
+  Original: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, sharpen: 0, blur: 0, vignette: 0 },
+  Vivid:    { brightness: 106, contrast: 118, saturate: 145, warmth: 5, sharpen: 15, blur: 0, vignette: 10 },
+  Warm:     { brightness: 105, contrast: 106, saturate: 118, warmth: 32, sharpen: 0, blur: 0, vignette: 12 },
+  Cool:     { brightness: 102, contrast: 108, saturate: 95,  warmth: -26, sharpen: 10, blur: 0, vignette: 10 },
+  "B&W":    { brightness: 104, contrast: 124, saturate: 0,   warmth: 0, sharpen: 15, blur: 0, vignette: 18 },
+  Vintage:  { brightness: 98,  contrast: 92,  saturate: 78,  warmth: 38, sharpen: 0, blur: 0, vignette: 35 },
+  Cinema:   { brightness: 96,  contrast: 126, saturate: 112, warmth: -10, sharpen: 20, blur: 0, vignette: 38 },
+  Bright:   { brightness: 122, contrast: 105, saturate: 112, warmth: 8, sharpen: 10, blur: 0, vignette: 0 },
+  Drama:    { brightness: 92,  contrast: 138, saturate: 125, warmth: 6, sharpen: 25, blur: 0, vignette: 48 }
 };
+
+const _PE_TEXT_TEMPLATES = [
+  { id: "default",  label: "Default",        style: "clean",   font: "sans",   color: "#ffffff", accent: "#000000", bold: true,  italic: false, preview: "color:#fff;font-weight:800;" },
+  { id: "lux",      label: "LUX",            style: "gold",    font: "serif",  color: "#fde047", accent: "#78350f", bold: true,  italic: false, preview: "background:linear-gradient(180deg,#fef08a,#d97706);-webkit-background-clip:text;color:transparent;font-weight:900;font-size:15px;" },
+  { id: "clock",    label: "03:00",          style: "pill",    font: "mono",   color: "#ffffff", accent: "#000000", bold: true,  italic: false, preview: "background:#000;color:#fff;padding:2px 7px;border-radius:6px;font-weight:800;font-family:monospace;" },
+  { id: "sporty",   label: "SPORTY",         style: "outline", font: "impact", color: "#ffffff", accent: "#000000", bold: true,  italic: true,  preview: "color:#fff;font-weight:900;font-style:italic;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000;letter-spacing:1px;" },
+  { id: "minivlog", label: "Mini Vlog",      style: "outline", font: "script", color: "#f472b6", accent: "#ffffff", bold: true,  italic: false, preview: "color:#f472b6;font-weight:900;text-shadow:0 0 4px #fff;" },
+  { id: "friday",   label: "BLACK FRIDAY",   style: "shadow",  font: "impact", color: "#f8fafc", accent: "#12d4ea", bold: true,  italic: false, preview: "color:#fff;font-weight:900;font-size:10px;text-shadow:0 2px 6px #12d4ea;" },
+  { id: "neon",     label: "Neon Cyan",      style: "neon",    font: "sans",   color: "#e0f2fe", accent: "#12d4ea", bold: true,  italic: false, preview: "color:#7dd3fc;font-weight:800;text-shadow:0 0 8px #12d4ea;" },
+  { id: "badge",    label: "Hello August",   style: "pill",    font: "sans",   color: "#0f172a", accent: "#fbcfe8", bold: true,  italic: false, preview: "background:#fbcfe8;color:#0f172a;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;" },
+  { id: "khmer",    label: "សួស្តី",        style: "outline", font: "khmer",  color: "#facc15", accent: "#1e293b", bold: true,  italic: false, preview: "color:#facc15;font-weight:800;text-shadow:0 1px 3px #000;" }
+];
 
 function _peFontFamily(k) {
   if (k === "serif") return "Georgia, 'Times New Roman', serif";
@@ -6026,7 +6141,12 @@ function openPhotoEditor(imgUrl, isSticker) {
     _PE.origCanvas = orig;
     _PE.baseCanvas = base;
     _PE.stickerMode = !!isSticker;
+    _PE.compareOrig = false;
     _PE.bgFill = "transparent";
+    _PE.bgImgObj = null;
+    _PE.strokeStyle = isSticker ? "paper" : "none";
+    _PE.strokeSize = 8;
+    _PE.tiltDeg = 0;
     _PE.adj = { ..._PE_FILTERS.Original };
     _PE.filterName = "Original";
     _PE.overlays = [];
@@ -6040,7 +6160,7 @@ function openPhotoEditor(imgUrl, isSticker) {
 
     document.getElementById("photo-editor-modal").style.display = "flex";
     _pePushUndo();
-    peSetTab(isSticker ? "removebg" : "crop");
+    peSetMode(isSticker ? "removebg" : "home", true);
     if (isSticker) {
       setTimeout(() => peAutoRemoveBg(), 120);
     }
@@ -6051,20 +6171,35 @@ function openPhotoEditor(imgUrl, isSticker) {
 
 function closePhotoEditor() {
   document.getElementById("photo-editor-modal").style.display = "none";
-  document.getElementById("pe-crop-box").style.display = "none";
+  const cb = document.getElementById("pe-crop-box");
+  if (cb) cb.style.display = "none";
 }
 
-function _pePushUndo() {
-  if (!_PE.baseCanvas) return;
-  _PE.undo.push({
+function peSetCompare(on) {
+  _PE.compareOrig = !!on;
+  const eb = document.getElementById("pe-eye-btn");
+  if (eb) eb.classList.toggle("active", _PE.compareOrig);
+  peRender();
+}
+
+function _peSnapshotObj() {
+  return {
     dataUrl: _PE.baseCanvas.toDataURL("image/png"),
     w: _PE.baseCanvas.width,
     h: _PE.baseCanvas.height,
     bgFill: _PE.bgFill,
+    strokeStyle: _PE.strokeStyle,
+    strokeSize: _PE.strokeSize,
+    tiltDeg: _PE.tiltDeg,
     adj: { ..._PE.adj },
     filterName: _PE.filterName,
-    overlays: JSON.parse(JSON.stringify(_PE.overlays))
-  });
+    overlays: _PE.overlays.map(o => ({ ...o, img: o.img || null }))
+  };
+}
+
+function _pePushUndo() {
+  if (!_PE.baseCanvas) return;
+  _PE.undo.push(_peSnapshotObj());
   if (_PE.undo.length > 22) _PE.undo.shift();
   _PE.redo = [];
 }
@@ -6078,9 +6213,12 @@ function _peRestoreSnapshot(snap) {
     c.getContext("2d").drawImage(im, 0, 0);
     _PE.baseCanvas = c;
     _PE.bgFill = snap.bgFill;
+    _PE.strokeStyle = snap.strokeStyle || "none";
+    _PE.strokeSize = snap.strokeSize || 8;
+    _PE.tiltDeg = snap.tiltDeg || 0;
     _PE.adj = { ...snap.adj };
-    _PE.filterName = snap.filterName;
-    _PE.overlays = JSON.parse(JSON.stringify(snap.overlays || []));
+    _PE.filterName = snap.filterName || "Original";
+    _PE.overlays = (snap.overlays || []).map(o => ({ ...o }));
     _PE.selOverlayId = null;
     peRender();
     peRenderPanel();
@@ -6107,6 +6245,9 @@ function peResetAll() {
   c.getContext("2d").drawImage(_PE.origCanvas, 0, 0);
   _PE.baseCanvas = c;
   _PE.bgFill = "transparent";
+  _PE.bgImgObj = null;
+  _PE.strokeStyle = "none";
+  _PE.tiltDeg = 0;
   _PE.adj = { ..._PE_FILTERS.Original };
   _PE.filterName = "Original";
   _PE.overlays = [];
@@ -6116,39 +6257,102 @@ function peResetAll() {
   peRenderPanel();
 }
 
+function _peDrawBackground(ctx, w, h) {
+  const f = _PE.bgFill;
+  if (!f || f === "transparent") return;
+  if (f === "img" && _PE.bgImgObj) {
+    const iw = _PE.bgImgObj.width, ih = _PE.bgImgObj.height;
+    const sc = Math.max(w / iw, h / ih);
+    ctx.drawImage(_PE.bgImgObj, (w - iw * sc) / 2, (h - ih * sc) / 2, iw * sc, ih * sc);
+    return;
+  }
+  const grads = {
+    grad_sunset:  ["#ff7e5f", "#feb47b", "#86a8e7"],
+    grad_sky:     ["#56ccf2", "#2f80ed"],
+    grad_cosmic:  ["#1e1b4b", "#6d28d9", "#ec4899"],
+    grad_aurora:  ["#0f2027", "#203a43", "#10b981"],
+    grad_gold:    ["#f59e0b", "#fef08a"],
+    grad_purple:  ["#4f46e5", "#ec4899"],
+    grad_ocean:   ["#0284c7", "#22d3ee"]
+  };
+  if (grads[f]) {
+    const stops = grads[f];
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    stops.forEach((col, idx) => g.addColorStop(idx / Math.max(1, stops.length - 1), col));
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = f;
+  }
+  ctx.fillRect(0, 0, w, h);
+}
+
+let _peStrokeBuf = null;
+function _peDrawCutoutWithStroke(ctx, srcCanvas, w, h) {
+  const st = _PE.strokeStyle || "none";
+  if (st === "none") {
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
+    return;
+  }
+  if (st === "glow" || st === "pink") {
+    ctx.save();
+    ctx.shadowColor = st === "glow" ? "#12d4ea" : "#ec4899";
+    ctx.shadowBlur = Math.max(10, _PE.strokeSize * 2.2);
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
+    ctx.restore();
+    return;
+  }
+  const colMap = { paper: "#ffffff", gold: "#facc15", black: "#0f172a" };
+  const sCol = colMap[st] || "#ffffff";
+  if (!_peStrokeBuf) _peStrokeBuf = document.createElement("canvas");
+  _peStrokeBuf.width = w; _peStrokeBuf.height = h;
+  const sctx = _peStrokeBuf.getContext("2d");
+  sctx.clearRect(0, 0, w, h);
+  sctx.drawImage(srcCanvas, 0, 0, w, h);
+  sctx.globalCompositeOperation = "source-in";
+  sctx.fillStyle = sCol;
+  sctx.fillRect(0, 0, w, h);
+  sctx.globalCompositeOperation = "source-over";
+
+  const rad = Math.max(2, _PE.strokeSize);
+  for (let a = 0; a < 12; a++) {
+    const ang = (a * Math.PI * 2) / 12;
+    ctx.drawImage(_peStrokeBuf, Math.cos(ang) * rad, Math.sin(ang) * rad);
+  }
+  ctx.drawImage(srcCanvas, 0, 0, w, h);
+}
+
 function _peDrawToTarget(ctx, w, h, includeSelection) {
   ctx.clearRect(0, 0, w, h);
-  if (_PE.bgFill && _PE.bgFill !== "transparent") {
-    if (_PE.bgFill === "grad_gold") {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, "#f59e0b"); g.addColorStop(1, "#fef08a");
-      ctx.fillStyle = g;
-    } else if (_PE.bgFill === "grad_purple") {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, "#4f46e5"); g.addColorStop(1, "#ec4899");
-      ctx.fillStyle = g;
-    } else if (_PE.bgFill === "grad_ocean") {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, "#0284c7"); g.addColorStop(1, "#22d3ee");
-      ctx.fillStyle = g;
-    } else {
-      ctx.fillStyle = _PE.bgFill;
-    }
-    ctx.fillRect(0, 0, w, h);
+  if (_PE.compareOrig && _PE.origCanvas) {
+    ctx.drawImage(_PE.origCanvas, 0, 0, w, h);
+    return;
   }
 
+  _peDrawBackground(ctx, w, h);
+
   const a = _PE.adj;
+  const sharpContrast = (a.sharpen || 0) * 0.25;
   const filters = [
     `brightness(${a.brightness}%)`,
-    `contrast(${a.contrast}%)`,
+    `contrast(${Math.round(a.contrast + sharpContrast)}%)`,
     `saturate(${a.saturate}%)`
   ];
   if (a.warmth > 0) filters.push(`sepia(${Math.min(100, a.warmth)}%)`);
   if (a.warmth < 0) filters.push(`hue-rotate(${Math.max(-45, a.warmth)}deg)`);
   if (a.blur > 0) filters.push(`blur(${a.blur}px)`);
+
   ctx.save();
   ctx.filter = filters.join(" ");
-  ctx.drawImage(_PE.baseCanvas, 0, 0, w, h);
+  if (_PE.tiltDeg) {
+    const rad = (_PE.tiltDeg * Math.PI) / 180;
+    const sc = 1 + Math.abs(Math.sin(rad)) * 0.45;
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(rad);
+    ctx.scale(sc, sc);
+    ctx.translate(-w / 2, -h / 2);
+  }
+  _peDrawCutoutWithStroke(ctx, _PE.baseCanvas, w, h);
   ctx.restore();
 
   if (a.vignette > 0) {
@@ -6162,13 +6366,23 @@ function _peDrawToTarget(ctx, w, h, includeSelection) {
 
   _PE.overlays.forEach(ov => {
     ctx.save();
+    if (ov.type === "image" && ov.img) {
+      const iw = ov.w || 160, ih = ov.h || 160;
+      ctx.drawImage(ov.img, ov.x - iw / 2, ov.y - ih / 2, iw, ih);
+      if (includeSelection && ov.id === _PE.selOverlayId) {
+        ctx.strokeStyle = "#12d4ea"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.strokeRect(ov.x - iw / 2 - 4, ov.y - ih / 2 - 4, iw + 8, ih + 8);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     if (ov.type === "sticker") {
       ctx.font = `${ov.size}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
       ctx.fillText(ov.text, ov.x, ov.y);
       if (includeSelection && ov.id === _PE.selOverlayId) {
-        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "#12d4ea"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
         ctx.strokeRect(ov.x - ov.size * 0.65, ov.y - ov.size * 0.65, ov.size * 1.3, ov.size * 1.3);
       }
       ctx.restore();
@@ -6196,7 +6410,7 @@ function _peDrawToTarget(ctx, w, h, includeSelection) {
     lines.forEach((ln, li) => {
       const ly = ov.y - totalH / 2 + lh * (li + 0.5);
       if (ov.style === "neon") {
-        ctx.shadowColor = ov.accent || "#38bdf8";
+        ctx.shadowColor = ov.accent || "#12d4ea";
         ctx.shadowBlur = Math.max(14, ov.size * 0.45);
         ctx.fillStyle = ov.color || "#ffffff";
         ctx.fillText(ln, ov.x, ly);
@@ -6232,7 +6446,7 @@ function _peDrawToTarget(ctx, w, h, includeSelection) {
 
     if (includeSelection && ov.id === _PE.selOverlayId) {
       ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
-      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#12d4ea"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       ctx.strokeRect(ov.x - maxW / 2 - 10, ov.y - totalH / 2 - 8, maxW + 20, totalH + 16);
     }
     ctx.restore();
@@ -6245,14 +6459,24 @@ function peRender() {
   cv.width = _PE.baseCanvas.width;
   cv.height = _PE.baseCanvas.height;
   _peDrawToTarget(cv.getContext("2d"), cv.width, cv.height, true);
-  if (_PE.tab === "crop") _pePositionCropBox();
+  if (_PE.mode === "crop") _pePositionCropBox();
 }
 
-function peSetTab(tab) {
-  _PE.tab = tab;
-  document.querySelectorAll(".pe-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+function peSetMode(mode, skipSnap) {
+  if (!skipSnap && mode !== "home" && _PE.mode === "home" && _PE.baseCanvas) {
+    _PE._subSnap = _peSnapshotObj();
+  }
+  _PE.mode = mode;
+  if (["filters", "enhance", "home", "elements", "removebg"].includes(mode)) {
+    _PE.navCat = mode;
+  } else if (mode === "crop" || mode === "adjust") {
+    _PE.navCat = "home";
+  } else if (mode === "draw" || mode === "sticker") {
+    _PE.navCat = "elements";
+  }
+
   const cb = document.getElementById("pe-crop-box");
-  if (tab === "crop") {
+  if (mode === "crop") {
     _PE.cropRect = null;
     peRender();
     setTimeout(_peInitCropBox, 30);
@@ -6260,7 +6484,88 @@ function peSetTab(tab) {
     if (cb) cb.style.display = "none";
     peRender();
   }
+  peRenderBottomBar();
   peRenderPanel();
+}
+function peSetTab(tab) { peSetMode(tab === "text" ? "elements" : tab); }
+
+function peConfirmSubtool() {
+  if (_PE.mode === "crop") {
+    if (_PE.tiltDeg) _peBakeTilt();
+    peApplyCrop(true);
+  }
+  _PE._subSnap = null;
+  _pePushUndo();
+  peSetMode("home", true);
+}
+
+function peCancelSubtool() {
+  const cb = document.getElementById("pe-crop-box");
+  if (cb) cb.style.display = "none";
+  if (_PE._subSnap) {
+    const snap = _PE._subSnap;
+    _PE._subSnap = null;
+    _PE.mode = "home";
+    _PE.navCat = "home";
+    _peRestoreSnapshot(snap);
+    peRenderBottomBar();
+    return;
+  }
+  peSetMode("home", true);
+}
+
+function peRenderBottomBar() {
+  const bb = document.getElementById("pe-bottom-bar");
+  if (!bb) return;
+  const subTitles = {
+    crop: "Crop",
+    adjust: "Adjust",
+    enhance: "Enhance",
+    filters: "Filters",
+    removebg: "Remove BG",
+    elements: "Text & Elements",
+    draw: "Draw & Blur",
+    sticker: "Stickers"
+  };
+  if (_PE.mode !== "home") {
+    bb.innerHTML = `
+      <div class="pe-confirm-bar">
+        <button type="button" class="pe-cfm-btn" onclick="peCancelSubtool()" title="Cancel">✕</button>
+        <div style="font-size:14px;font-weight:800;color:#ffffff;">${subTitles[_PE.mode] || "Edit"}</div>
+        <button type="button" class="pe-cfm-btn ok" onclick="peConfirmSubtool()" title="Apply">✓</button>
+      </div>`;
+    return;
+  }
+  const cats = [
+    ["filters",  "🎨", "Filters"],
+    ["enhance",  "✨", "Enhance"],
+    ["home",     "🎛️", "Edit"],
+    ["elements", "🔤", "Elements"],
+    ["removebg", "🪄", "Remove BG"]
+  ];
+  bb.innerHTML = `
+    <div class="pe-bottom-nav">
+      ${cats.map(([k, ico, lbl]) => `
+        <button type="button" class="pe-tab ${_PE.navCat===k?'active':''}" onclick="peSetMode('${k}')">
+          <span>${ico}</span><span>${lbl}</span>
+        </button>`).join("")}
+    </div>`;
+}
+
+function _peBakeTilt() {
+  if (!_PE.baseCanvas || !_PE.tiltDeg) return;
+  const w = _PE.baseCanvas.width, h = _PE.baseCanvas.height;
+  const out = document.createElement("canvas");
+  out.width = w; out.height = h;
+  const ctx = out.getContext("2d");
+  const rad = (_PE.tiltDeg * Math.PI) / 180;
+  const sc = 1 + Math.abs(Math.sin(rad)) * 0.45;
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(rad);
+  ctx.scale(sc, sc);
+  ctx.drawImage(_PE.baseCanvas, -w / 2, -h / 2);
+  _PE.baseCanvas = out;
+  _PE.tiltDeg = 0;
 }
 
 function _peInitCropBox() {
@@ -6268,13 +6573,13 @@ function _peInitCropBox() {
   if (!cv) return;
   const r = cv.getBoundingClientRect();
   if (r.width < 10 || r.height < 10) return;
-  const pad = 12;
+  const pad = 10;
   _PE.cropRect = { x: pad, y: pad, w: Math.max(40, r.width - pad * 2), h: Math.max(40, r.height - pad * 2) };
   _pePositionCropBox();
 }
 function _pePositionCropBox() {
   const cb = document.getElementById("pe-crop-box");
-  if (!cb || !_PE.cropRect || _PE.tab !== "crop") return;
+  if (!cb || !_PE.cropRect || _PE.mode !== "crop") return;
   cb.style.display = "block";
   cb.style.left = _PE.cropRect.x + "px";
   cb.style.top = _PE.cropRect.y + "px";
@@ -6288,15 +6593,15 @@ function peSetCropRatio(ratio, isCircle) {
   const r = cv.getBoundingClientRect();
   _PE.cropCircle = !!isCircle;
   if (!ratio) {
-    _PE.cropRect = { x: 10, y: 10, w: Math.max(40, r.width - 20), h: Math.max(40, r.height - 20) };
+    _PE.cropRect = { x: 8, y: 8, w: Math.max(40, r.width - 16), h: Math.max(40, r.height - 16) };
   } else {
-    let cw = r.width * 0.86, ch = cw / ratio;
-    if (ch > r.height * 0.86) { ch = r.height * 0.86; cw = ch * ratio; }
+    let cw = r.width * 0.88, ch = cw / ratio;
+    if (ch > r.height * 0.88) { ch = r.height * 0.88; cw = ch * ratio; }
     _PE.cropRect = { x: (r.width - cw) / 2, y: (r.height - ch) / 2, w: cw, h: ch };
   }
   _pePositionCropBox();
 }
-function peApplyCrop() {
+function peApplyCrop(quiet) {
   const cv = document.getElementById("pe-canvas");
   if (!cv || !_PE.cropRect || !_PE.baseCanvas) return;
   const r = cv.getBoundingClientRect();
@@ -6306,6 +6611,10 @@ function peApplyCrop() {
   const cy = Math.max(0, Math.round(_PE.cropRect.y * sy));
   const cw = Math.max(20, Math.min(_PE.baseCanvas.width - cx, Math.round(_PE.cropRect.w * sx)));
   const ch = Math.max(20, Math.min(_PE.baseCanvas.height - cy, Math.round(_PE.cropRect.h * sy)));
+  // Skip no-op crop if full frame & not circle
+  if (quiet && !_PE.cropCircle && cx <= 3 && cy <= 3 && Math.abs(cw - _PE.baseCanvas.width) <= 6 && Math.abs(ch - _PE.baseCanvas.height) <= 6) {
+    return;
+  }
   const out = document.createElement("canvas");
   out.width = cw; out.height = ch;
   const octx = out.getContext("2d");
@@ -6318,9 +6627,11 @@ function peApplyCrop() {
   _PE.baseCanvas = out;
   _PE.overlays.forEach(ov => { ov.x -= cx; ov.y -= cy; });
   _PE.cropCircle = false;
-  _pePushUndo();
-  peRender();
-  setTimeout(_peInitCropBox, 30);
+  if (!quiet) {
+    _pePushUndo();
+    peRender();
+    setTimeout(_peInitCropBox, 30);
+  }
 }
 function peTransform(mode) {
   if (!_PE.baseCanvas) return;
@@ -6344,7 +6655,23 @@ function peTransform(mode) {
   _PE.baseCanvas = out;
   _pePushUndo();
   peRender();
-  if (_PE.tab === "crop") setTimeout(_peInitCropBox, 30);
+  if (_PE.mode === "crop") setTimeout(_peInitCropBox, 30);
+}
+
+function peApplyEnhancePreset(kind) {
+  if (kind === "auto") {
+    _PE.adj = { brightness: 106, contrast: 116, saturate: 122, warmth: 4, sharpen: 22, blur: 0, vignette: 6 };
+  } else if (kind === "hd") {
+    _PE.adj = { ..._PE.adj, contrast: Math.min(180, _PE.adj.contrast + 12), sharpen: 45, saturate: Math.min(200, _PE.adj.saturate + 8) };
+  } else if (kind === "portrait") {
+    _PE.adj = { brightness: 108, contrast: 108, saturate: 114, warmth: 12, sharpen: 15, blur: 0, vignette: 10 };
+  } else if (kind === "night") {
+    _PE.adj = { brightness: 124, contrast: 114, saturate: 116, warmth: -4, sharpen: 24, blur: 0, vignette: 0 };
+  } else {
+    _PE.adj = { ..._PE_FILTERS.Original };
+  }
+  peRender();
+  peRenderPanel();
 }
 
 function _peFloodRemoveFromSeeds(seeds, tol) {
@@ -6425,6 +6752,86 @@ function peAutoRemoveBg() {
   _peFloodRemoveFromSeeds(seeds, _PE.bgTol);
 }
 
+function peRestoreBgCanvasOnly() {
+  if (!_PE.origCanvas) return;
+  const c = document.createElement("canvas");
+  c.width = _PE.origCanvas.width; c.height = _PE.origCanvas.height;
+  c.getContext("2d").drawImage(_PE.origCanvas, 0, 0);
+  _PE.baseCanvas = c;
+  _PE.strokeStyle = "none";
+  _PE.bgFill = "transparent";
+  _pePushUndo();
+  peRender();
+  peRenderPanel();
+}
+
+function peHandleAddPhotoChosen(input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file || !_PE.baseCanvas) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const targetMax = Math.round(Math.min(_PE.baseCanvas.width, _PE.baseCanvas.height) * 0.48);
+      const sc = targetMax / Math.max(1, im.width, im.height);
+      const ov = {
+        id: "ov_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        type: "image",
+        img: im,
+        x: _PE.baseCanvas.width / 2,
+        y: _PE.baseCanvas.height / 2,
+        w: Math.round(im.width * sc),
+        h: Math.round(im.height * sc)
+      };
+      _PE.overlays.push(ov);
+      _PE.selOverlayId = ov.id;
+      _pePushUndo();
+      peSetMode("elements");
+    };
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function peHandleBgPhotoChosen(input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      _PE.bgImgObj = im;
+      _PE.bgFill = "img";
+      peRender();
+      peRenderPanel();
+    };
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function peApplyTextTemplate(tplId) {
+  const tpl = _PE_TEXT_TEMPLATES.find(t => t.id === tplId);
+  if (!tpl) return;
+  _PE.textTpl = tpl.id;
+  _PE.textStyle = tpl.style;
+  _PE.textFont = tpl.font;
+  _PE.textColor = tpl.color;
+  _PE.textAccent = tpl.accent;
+  _PE.textBold = tpl.bold;
+  _PE.textItalic = tpl.italic;
+  const sel = _PE.overlays.find(o => o.id === _PE.selOverlayId && o.type === "text");
+  if (sel) {
+    peSyncSelectedText();
+  } else {
+    if (!_PE.textDraft || _PE.textDraft === "Hello") _PE.textDraft = tpl.label === "Default" ? "Text" : tpl.label;
+    peAddText();
+  }
+  peRenderPanel();
+}
+
 function peAddText() {
   if (!_PE.baseCanvas) return;
   const txt = (_PE.textDraft || "Text").trim();
@@ -6490,131 +6897,266 @@ function peDeleteSelectedOverlay() {
 function peRenderPanel() {
   const p = document.getElementById("pe-panel");
   if (!p) return;
-  if (_PE.tab === "crop") {
+
+  // 1. HOME / MAIN EDIT CAROUSEL (CapCut Screenshot 1 & 2)
+  if (_PE.mode === "home") {
+    const tools = [
+      ["addphoto", "🖼️+", "Add photo", "document.getElementById('pe-add-photo-picker').click()"],
+      ["enhance",  "🪄",  "Enhance",   "peSetMode('enhance')"],
+      ["crop",     "✂️",  "Crop",      "peSetMode('crop')"],
+      ["adjust",   "🎚️", "Adjust",    "peSetMode('adjust')"],
+      ["removebg", "👤",  "Remove BG", "peSetMode('removebg')"],
+      ["elements", "🔤",  "Text Style","peSetMode('elements')"],
+      ["filters",  "🎨",  "Filters",   "peSetMode('filters')"],
+      ["draw",     "🖌️", "Draw/Blur", "peSetMode('draw')"],
+      ["sticker",  "😀",  "Stickers",  "peSetMode('sticker')"]
+    ];
+    const selImg = _PE.overlays.find(o => o.id === _PE.selOverlayId && o.type === "image");
     p.innerHTML = `
-      <div class="pe-row">
-        <button type="button" class="pe-btn" onclick="peSetCropRatio(0,false)">Free</button>
-        <button type="button" class="pe-btn" onclick="peSetCropRatio(1,false)">1:1</button>
-        <button type="button" class="pe-btn" onclick="peSetCropRatio(4/3,false)">4:3</button>
-        <button type="button" class="pe-btn" onclick="peSetCropRatio(16/9,false)">16:9</button>
-        <button type="button" class="pe-btn" onclick="peSetCropRatio(9/16,false)">9:16</button>
-        <button type="button" class="pe-btn" onclick="peSetCropRatio(1,true)">⭕ Circle</button>
-        <button type="button" class="pe-btn green" onclick="peApplyCrop()">✅ Apply Crop</button>
-      </div>
-      <div class="pe-row">
-        <button type="button" class="pe-btn" onclick="peTransform('rotL')">↺ Rotate -90°</button>
-        <button type="button" class="pe-btn" onclick="peTransform('rotR')">↻ Rotate +90°</button>
-        <button type="button" class="pe-btn" onclick="peTransform('flipH')">⇄ Flip H</button>
-        <button type="button" class="pe-btn" onclick="peTransform('flipV')">⇅ Flip V</button>
+      ${selImg ? `<div class="pe-slider-row"><span>Overlay Size</span><input type="range" min="40" max="700" value="${selImg.w}" oninput="const o=_PE.overlays.find(x=>x.id===_PE.selOverlayId);if(o&&o.img){const r=o.img.height/Math.max(1,o.img.width);o.w=Number(this.value);o.h=Math.round(o.w*r);this.nextElementSibling.textContent=o.w;peRender();}" /><span>${selImg.w}</span></div>` : ""}
+      <div class="pe-cir-strip">
+        ${tools.map(([k, ico, lbl, fn]) => `
+          <button type="button" class="pe-cir-item" onclick="${fn}">
+            <div class="pe-cir-ico">${ico}</div>
+            <span>${lbl}</span>
+          </button>`).join("")}
       </div>`;
     return;
   }
-  if (_PE.tab === "removebg") {
-    const bgs = [
-      ["transparent", "🏁"], ["#ffffff", "#ffffff"], ["#0f172a", "#0f172a"], ["#0284c7", "#0284c7"],
-      ["#ef4444", "#ef4444"], ["#16a34a", "#16a34a"], ["grad_gold", "linear-gradient(135deg,#f59e0b,#fef08a)"],
-      ["grad_purple", "linear-gradient(135deg,#4f46e5,#ec4899)"], ["grad_ocean", "linear-gradient(135deg,#0284c7,#22d3ee)"]
+
+  // 2. ENHANCE (CapCut Screenshot 3)
+  if (_PE.mode === "enhance") {
+    const items = [
+      ["auto",     "🪄", "Auto enhance"],
+      ["hd",       "HD", "Enhance quality"],
+      ["portrait", "✨", "Portrait HD"],
+      ["night",    "🌙", "Bright Night"],
+      ["reset",    "🔄", "Original"]
     ];
     p.innerHTML = `
-      <div class="pe-row">
-        <button type="button" class="pe-btn primary" onclick="peAutoRemoveBg()">⚡ Auto Remove BG</button>
-        <button type="button" class="pe-btn ${_PE.bgTool==='wand'?'active':''}" onclick="_PE.bgTool='wand';peRenderPanel()">🪄 Magic Wand</button>
-        <button type="button" class="pe-btn ${_PE.bgTool==='eraser'?'active':''}" onclick="_PE.bgTool='eraser';peRenderPanel()">🧹 Eraser</button>
-        <button type="button" class="pe-btn ${_PE.bgTool==='restore'?'active':''}" onclick="_PE.bgTool='restore';peRenderPanel()">🖌️ Restore</button>
-      </div>
-      <div class="pe-slider-row">
-        <span>Tolerance</span>
-        <input type="range" min="8" max="90" value="${_PE.bgTol}" oninput="_PE.bgTol=Number(this.value);this.nextElementSibling.textContent=this.value" />
-        <span>${_PE.bgTol}</span>
-      </div>
-      ${(_PE.bgTool==='eraser'||_PE.bgTool==='restore') ? `<div class="pe-slider-row"><span>Brush</span><input type="range" min="6" max="80" value="${_PE.bgBrushSize}" oninput="_PE.bgBrushSize=Number(this.value);this.nextElementSibling.textContent=this.value" /><span>${_PE.bgBrushSize}</span></div>` : ""}
-      <div class="pe-row">
-        <span style="font-size:11.5px;color:#94a3b8;">BG Color:</span>
-        ${bgs.map(([val, sty]) => val === "transparent"
-          ? `<button type="button" class="pe-btn ${_PE.bgFill===val?'active':''}" style="padding:3px 7px;font-size:11px;" onclick="_PE.bgFill='transparent';peRender();peRenderPanel()">Transparent</button>`
-          : `<button type="button" class="pe-swatch ${_PE.bgFill===val?'active':''}" style="background:${sty};" onclick="_PE.bgFill='${val}';peRender();peRenderPanel()"></button>`
-        ).join("")}
-        <input type="color" value="#ffffff" onchange="_PE.bgFill=this.value;peRender();peRenderPanel()" style="width:26px;height:26px;border:none;background:none;cursor:pointer;" title="Custom BG Color" />
+      <div class="pe-cir-strip">
+        ${items.map(([k, ico, lbl]) => `
+          <button type="button" class="pe-cir-item" onclick="peApplyEnhancePreset('${k}')">
+            <div class="pe-cir-ico" style="${ico==='HD'?'font-size:13px;font-weight:900;':''}">${ico}</div>
+            <span>${lbl}</span>
+          </button>`).join("")}
       </div>`;
     return;
   }
-  if (_PE.tab === "text") {
-    const styles = [["clean","Clean"],["outline","Outline"],["neon","Neon"],["pill","Pill Box"],["shadow","3D Shadow"],["gold","Gold"]];
-    const cols = ["#ffffff","#000000","#facc15","#ef4444","#38bdf8","#22c55e","#ec4899","#a855f7"];
+
+  // 3. CROP & STRAIGHTEN RULER (CapCut Screenshot 4)
+  if (_PE.mode === "crop") {
     p.innerHTML = `
-      <div class="pe-row">
-        <input type="text" class="pe-inp" style="flex:1;min-width:130px;" value="${esc(_PE.textDraft)}" placeholder="Type text (Khmer / English)..." oninput="_PE.textDraft=this.value;peSyncSelectedText()" />
-        <button type="button" class="pe-btn primary" onclick="peAddText()">➕ Add Text</button>
-        ${_PE.selOverlayId ? `<button type="button" class="pe-btn" style="background:rgba(239,68,68,0.25);color:#fca5a5;" onclick="peDeleteSelectedOverlay()">🗑️</button>` : ""}
-      </div>
-      <div class="pe-row">
-        ${styles.map(([k, lbl]) => `<button type="button" class="pe-btn ${_PE.textStyle===k?'active':''}" style="padding:4px 9px;font-size:11.5px;" onclick="_PE.textStyle='${k}';peSyncSelectedText();peRenderPanel()">${lbl}</button>`).join("")}
-        <select class="pe-inp" style="padding:4px 7px;font-size:11.5px;" onchange="_PE.textFont=this.value;peSyncSelectedText()">
-          <option value="sans" ${_PE.textFont==='sans'?'selected':''}>Sans</option>
-          <option value="khmer" ${_PE.textFont==='khmer'?'selected':''}>Khmer</option>
-          <option value="impact" ${_PE.textFont==='impact'?'selected':''}>Bold Impact</option>
-          <option value="serif" ${_PE.textFont==='serif'?'selected':''}>Serif</option>
-          <option value="script" ${_PE.textFont==='script'?'selected':''}>Script</option>
-          <option value="mono" ${_PE.textFont==='mono'?'selected':''}>Mono</option>
-        </select>
-        <button type="button" class="pe-btn ${_PE.textBold?'active':''}" style="padding:4px 8px;" onclick="_PE.textBold=!_PE.textBold;peSyncSelectedText();peRenderPanel()"><b>B</b></button>
-        <button type="button" class="pe-btn ${_PE.textItalic?'active':''}" style="padding:4px 8px;" onclick="_PE.textItalic=!_PE.textItalic;peSyncSelectedText();peRenderPanel()"><i>I</i></button>
-      </div>
       <div class="pe-slider-row">
-        <span>Text Size</span>
-        <input type="range" min="18" max="120" value="${_PE.textSize}" oninput="_PE.textSize=Number(this.value);this.nextElementSibling.textContent=this.value;peSyncSelectedText()" />
-        <span>${_PE.textSize}</span>
+        <span>Tilt ${_PE.tiltDeg}°</span>
+        <input type="range" min="-45" max="45" value="${_PE.tiltDeg}" oninput="_PE.tiltDeg=Number(this.value);this.previousElementSibling.textContent='Tilt '+this.value+'°';this.nextElementSibling.textContent=this.value+'°';peRender()" />
+        <span>${_PE.tiltDeg}°</span>
       </div>
-      <div class="pe-row">
-        <span style="font-size:11px;color:#94a3b8;">Color:</span>
-        ${cols.map(c => `<button type="button" class="pe-swatch ${_PE.textColor===c?'active':''}" style="background:${c};" onclick="_PE.textColor='${c}';peSyncSelectedText();peRenderPanel()"></button>`).join("")}
-        <input type="color" value="${_PE.textColor}" onchange="_PE.textColor=this.value;peSyncSelectedText()" style="width:24px;height:24px;border:none;background:none;" title="Text Color" />
-        <span style="font-size:11px;color:#94a3b8;margin-left:6px;">Outline/Box:</span>
-        <input type="color" value="${_PE.textAccent}" onchange="_PE.textAccent=this.value;peSyncSelectedText()" style="width:24px;height:24px;border:none;background:none;" title="Outline / Glow / Box Color" />
+      <div class="pe-cir-strip">
+        <button type="button" class="pe-cir-item" onclick="peTransform('rotL')"><div class="pe-cir-ico">↺</div><span>Rotate -90°</span></button>
+        <button type="button" class="pe-cir-item" onclick="peTransform('rotR')"><div class="pe-cir-ico">↻</div><span>Rotate +90°</span></button>
+        <button type="button" class="pe-cir-item" onclick="peTransform('flipH')"><div class="pe-cir-ico">⇄</div><span>Horizontal</span></button>
+        <button type="button" class="pe-cir-item" onclick="peTransform('flipV')"><div class="pe-cir-ico">⇅</div><span>Vertical</span></button>
+        <button type="button" class="pe-cir-item" onclick="peSetCropRatio(0,false)"><div class="pe-cir-ico">⛶</div><span>Custom</span></button>
+        <button type="button" class="pe-cir-item" onclick="peSetCropRatio(1,false)"><div class="pe-cir-ico">□</div><span>1:1</span></button>
+        <button type="button" class="pe-cir-item" onclick="peSetCropRatio(3/4,false)"><div class="pe-cir-ico">▯</div><span>3:4</span></button>
+        <button type="button" class="pe-cir-item" onclick="peSetCropRatio(4/3,false)"><div class="pe-cir-ico">▭</div><span>4:3</span></button>
+        <button type="button" class="pe-cir-item" onclick="peSetCropRatio(16/9,false)"><div class="pe-cir-ico">🖥️</div><span>16:9</span></button>
+        <button type="button" class="pe-cir-item" onclick="peSetCropRatio(9/16,false)"><div class="pe-cir-ico">📱</div><span>9:16</span></button>
+        <button type="button" class="pe-cir-item" onclick="peSetCropRatio(1,true)"><div class="pe-cir-ico">⭕</div><span>Circle</span></button>
       </div>`;
     return;
   }
-  if (_PE.tab === "draw") {
-    const tools = [["pen","✏️ Pen"],["highlight","🖍️ Highlight"],["arrow","➡️ Arrow"],["rect","▭ Box"],["circle","◯ Circle"],["blur","🌫️ Blur Censor"]];
-    const cols = ["#ef4444","#facc15","#22c55e","#38bdf8","#ffffff","#000000","#ec4899","#a855f7"];
+
+  // 4. ADJUST SINGLE-SLIDER + CIRCULAR ICONS (CapCut Screenshot 5)
+  if (_PE.mode === "adjust") {
+    const specs = {
+      brightness: { lbl: "Brightness", ico: "☀️", min: 40,  max: 180, def: 100 },
+      contrast:   { lbl: "Contrast",   ico: "◐",  min: 40,  max: 180, def: 100 },
+      saturate:   { lbl: "Saturation", ico: "💧", min: 0,   max: 200, def: 100 },
+      warmth:     { lbl: "Brilliance", ico: "🌡️", min: -45, max: 80,  def: 0 },
+      sharpen:    { lbl: "Sharpen",    ico: "🔺", min: 0,   max: 100, def: 0 },
+      blur:       { lbl: "Blur",       ico: "🌫️", min: 0,   max: 12,  def: 0 },
+      vignette:   { lbl: "Vignette",   ico: "⭕", min: 0,   max: 85,  def: 0 }
+    };
+    const cur = specs[_PE.adjTool] || specs.brightness;
+    const val = _PE.adj[_PE.adjTool] ?? cur.def;
     p.innerHTML = `
-      <div class="pe-row">
-        ${tools.map(([k, lbl]) => `<button type="button" class="pe-btn ${_PE.drawTool===k?'active':''}" style="padding:5px 9px;font-size:11.5px;" onclick="_PE.drawTool='${k}';peRenderPanel()">${lbl}</button>`).join("")}
-      </div>
       <div class="pe-slider-row">
-        <span>Brush Size</span>
-        <input type="range" min="2" max="42" value="${_PE.drawSize}" oninput="_PE.drawSize=Number(this.value);this.nextElementSibling.textContent=this.value" />
-        <span>${_PE.drawSize}</span>
+        <span>${cur.lbl}</span>
+        <input type="range" min="${cur.min}" max="${cur.max}" value="${val}" oninput="_PE.adj['${_PE.adjTool}']=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" />
+        <span>${val}</span>
       </div>
-      <div class="pe-row">
-        ${cols.map(c => `<button type="button" class="pe-swatch ${_PE.drawColor===c?'active':''}" style="background:${c};" onclick="_PE.drawColor='${c}';peRenderPanel()"></button>`).join("")}
-        <input type="color" value="${_PE.drawColor}" onchange="_PE.drawColor=this.value" style="width:24px;height:24px;border:none;background:none;" />
+      <div class="pe-cir-strip">
+        <button type="button" class="pe-cir-item" onclick="peApplyEnhancePreset('auto')"><div class="pe-cir-ico">❇️</div><span>Auto adjust</span></button>
+        ${Object.entries(specs).map(([k, s]) => `
+          <button type="button" class="pe-cir-item ${_PE.adjTool===k?'active':''}" onclick="_PE.adjTool='${k}';peRenderPanel()">
+            <div class="pe-cir-ico">${s.ico}</div><span>${s.lbl}</span>
+          </button>`).join("")}
       </div>`;
     return;
   }
-  if (_PE.tab === "adjust") {
-    const a = _PE.adj;
+
+  // 5. FILTERS
+  if (_PE.mode === "filters") {
     p.innerHTML = `
-      <div class="pe-row">
-        ${Object.keys(_PE_FILTERS).map(fn => `<button type="button" class="pe-btn ${_PE.filterName===fn?'active':''}" style="padding:4px 9px;font-size:11.5px;" onclick="_PE.filterName='${fn}';_PE.adj={..._PE_FILTERS['${fn}']};peRender();peRenderPanel()">${fn}</button>`).join("")}
-      </div>
-      <div class="pe-slider-row"><span>Brightness</span><input type="range" min="40" max="180" value="${a.brightness}" oninput="_PE.adj.brightness=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" /><span>${a.brightness}</span></div>
-      <div class="pe-slider-row"><span>Contrast</span><input type="range" min="40" max="180" value="${a.contrast}" oninput="_PE.adj.contrast=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" /><span>${a.contrast}</span></div>
-      <div class="pe-slider-row"><span>Saturation</span><input type="range" min="0" max="200" value="${a.saturate}" oninput="_PE.adj.saturate=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" /><span>${a.saturate}</span></div>
-      <div class="pe-slider-row"><span>Warmth</span><input type="range" min="-45" max="80" value="${a.warmth}" oninput="_PE.adj.warmth=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" /><span>${a.warmth}</span></div>
-      <div class="pe-slider-row"><span>Blur</span><input type="range" min="0" max="12" value="${a.blur}" oninput="_PE.adj.blur=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" /><span>${a.blur}</span></div>
-      <div class="pe-slider-row"><span>Vignette</span><input type="range" min="0" max="85" value="${a.vignette}" oninput="_PE.adj.vignette=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" /><span>${a.vignette}</span></div>`;
+      <div class="pe-cir-strip">
+        ${Object.keys(_PE_FILTERS).map(fn => `
+          <button type="button" class="pe-cir-item ${_PE.filterName===fn?'active':''}" onclick="_PE.filterName='${fn}';_PE.adj={..._PE_FILTERS['${fn}']};peRender();peRenderPanel()">
+            <div class="pe-cir-ico" style="font-size:12px;font-weight:800;">${fn.slice(0, 4)}</div>
+            <span>${fn}</span>
+          </button>`).join("")}
+      </div>`;
     return;
   }
-  if (_PE.tab === "sticker") {
-    const emojis = ["🔥","❤️","😂","👍","⭐","✅","🎉","👑","💎","🚀","💯","😍","🙏","🎯","⚡","🌈"];
-    const sel = _PE.overlays.find(o => o.id === _PE.selOverlayId && o.type === "sticker");
-    p.innerHTML = `
-      <div class="pe-row">
-        ${emojis.map(em => `<button type="button" class="pe-sticker-btn" onclick="peAddSticker('${em}')">${em}</button>`).join("")}
-      </div>
-      ${sel ? `<div class="pe-slider-row"><span>Size</span><input type="range" min="28" max="200" value="${sel.size}" oninput="const o=_PE.overlays.find(x=>x.id===_PE.selOverlayId);if(o){o.size=Number(this.value);this.nextElementSibling.textContent=this.value;peRender();}" /><span>${sel.size}</span></div>
-      <div class="pe-row"><button type="button" class="pe-btn" style="background:rgba(239,68,68,0.25);color:#fca5a5;" onclick="peDeleteSelectedOverlay()">🗑️ Remove Selected Sticker</button></div>` : `<div style="font-size:11.5px;color:#94a3b8;">Tap an emoji to place it, then drag it anywhere on the photo!</div>`}`;
+
+  // 6. REMOVE BG: Remove | Stroke | Background (CapCut Screenshots 6, 7, 8)
+  if (_PE.mode === "removebg") {
+    const subTabsHtml = `
+      <div class="pe-subtabs">
+        <button type="button" class="pe-subtab ${_PE.rmSub==='remove'?'active':''}" onclick="_PE.rmSub='remove';peRenderPanel()">Remove</button>
+        <button type="button" class="pe-subtab ${_PE.rmSub==='stroke'?'active':''}" onclick="_PE.rmSub='stroke';peRenderPanel()">Stroke</button>
+        <button type="button" class="pe-subtab ${_PE.rmSub==='background'?'active':''}" onclick="_PE.rmSub='background';peRenderPanel()">Background</button>
+      </div>`;
+    if (_PE.rmSub === "remove") {
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-cir-strip">
+          <button type="button" class="pe-cir-item" onclick="peAutoRemoveBg()"><div class="pe-cir-ico" style="background:rgba(18,212,234,0.2);color:#12d4ea;">⚡</div><span>Auto removal</span></button>
+          <button type="button" class="pe-cir-item ${_PE.bgTool==='wand'?'active':''}" onclick="_PE.bgTool='wand';peRenderPanel()"><div class="pe-cir-ico">🪄</div><span>Quick brush</span></button>
+          <button type="button" class="pe-cir-item ${_PE.bgTool==='eraser'?'active':''}" onclick="_PE.bgTool='eraser';peRenderPanel()"><div class="pe-cir-ico">🧹</div><span>Erase</span></button>
+          <button type="button" class="pe-cir-item ${_PE.bgTool==='restore'?'active':''}" onclick="_PE.bgTool='restore';peRenderPanel()"><div class="pe-cir-ico">🖌️</div><span>Restore</span></button>
+          <button type="button" class="pe-cir-item" onclick="peRestoreBgCanvasOnly()"><div class="pe-cir-ico">🔄</div><span>Reset BG</span></button>
+        </div>
+        <div class="pe-slider-row">
+          <span>${(_PE.bgTool==='eraser'||_PE.bgTool==='restore')?'Brush Size':'Tolerance'}</span>
+          ${(_PE.bgTool==='eraser'||_PE.bgTool==='restore')
+            ? `<input type="range" min="6" max="80" value="${_PE.bgBrushSize}" oninput="_PE.bgBrushSize=Number(this.value);this.nextElementSibling.textContent=this.value" /><span>${_PE.bgBrushSize}</span>`
+            : `<input type="range" min="8" max="90" value="${_PE.bgTol}" oninput="_PE.bgTol=Number(this.value);this.nextElementSibling.textContent=this.value" /><span>${_PE.bgTol}</span>`}
+        </div>`;
+    } else if (_PE.rmSub === "stroke") {
+      const strokes = [
+        ["none",  "🚫", "None",         "border:1.5px solid #475569;"],
+        ["paper", "✂️", "Paper Stroke", "border:3px solid #ffffff;box-shadow:0 0 0 1px #000;"],
+        ["glow",  "✨", "Luminescence", "border:2px solid #12d4ea;box-shadow:0 0 10px #12d4ea;"],
+        ["pink",  "💖", "Neon Pink",    "border:2px solid #ec4899;box-shadow:0 0 10px #ec4899;"],
+        ["gold",  "👑", "Gold Edge",    "border:3px solid #facc15;"],
+        ["black", "⬛", "Solid Dark",   "border:3px solid #0f172a;background:#334155;"]
+      ];
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-row">
+          ${strokes.map(([k, ico, lbl, sty]) => `
+            <button type="button" class="pe-bg-thumb ${_PE.strokeStyle===k?'active':''}" style="${sty}background:#1e293b;" onclick="_PE.strokeStyle='${k}';peRender();peRenderPanel()">
+              <span style="font-size:17px;">${ico}</span><span style="font-size:9.5px;margin-top:2px;">${lbl}</span>
+            </button>`).join("")}
+        </div>
+        ${_PE.strokeStyle!=='none' ? `<div class="pe-slider-row"><span>Thickness</span><input type="range" min="2" max="24" value="${_PE.strokeSize}" oninput="_PE.strokeSize=Number(this.value);this.nextElementSibling.textContent=this.value;peRender()" /><span>${_PE.strokeSize}</span></div>` : ""}`;
+    } else {
+      const cols = ["#ffffff","#cbd5e1","#64748b","#1e293b","#000000","#facc15","#f97316","#ef4444","#0ea5e9","#22c55e"];
+      const scenes = [
+        ["grad_sunset", "Sunset",  "linear-gradient(135deg,#ff7e5f,#feb47b,#86a8e7)"],
+        ["grad_sky",    "Sky",     "linear-gradient(135deg,#56ccf2,#2f80ed)"],
+        ["grad_cosmic", "Cosmic",  "linear-gradient(135deg,#1e1b4b,#6d28d9,#ec4899)"],
+        ["grad_aurora", "Aurora",  "linear-gradient(135deg,#0f2027,#203a43,#10b981)"],
+        ["grad_gold",   "Gold",    "linear-gradient(135deg,#f59e0b,#fef08a)"],
+        ["grad_ocean",  "Ocean",   "linear-gradient(135deg,#0284c7,#22d3ee)"]
+      ];
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-row">
+          <input type="color" value="#ffffff" onchange="_PE.bgFill=this.value;peRender();peRenderPanel()" style="width:30px;height:30px;border:none;background:none;cursor:pointer;flex-shrink:0;" title="Color Picker" />
+          ${cols.map(c => `<button type="button" class="pe-swatch ${_PE.bgFill===c?'active':''}" style="background:${c};" onclick="_PE.bgFill='${c}';peRender();peRenderPanel()"></button>`).join("")}
+        </div>
+        <div class="pe-row">
+          <button type="button" class="pe-bg-thumb ${_PE.bgFill==='transparent'?'active':''}" style="background:#1e2128;" onclick="_PE.bgFill='transparent';peRender();peRenderPanel()"><span>🏁</span><span>None</span></button>
+          <button type="button" class="pe-bg-thumb ${_PE.bgFill==='img'?'active':''}" style="background:#262b34;" onclick="document.getElementById('pe-bg-photo-picker').click()"><span>🖼️+</span><span>Gallery</span></button>
+          ${scenes.map(([val, lbl, sty]) => `
+            <button type="button" class="pe-bg-thumb ${_PE.bgFill===val?'active':''}" style="background:${sty};" onclick="_PE.bgFill='${val}';peRender();peRenderPanel()"><span>${lbl}</span></button>`).join("")}
+        </div>`;
+    }
+    return;
+  }
+
+  // 7. ELEMENTS / TEXT TEMPLATES / STICKERS / DRAW (CapCut Screenshots 9 & 10)
+  if (_PE.mode === "elements" || _PE.mode === "sticker" || _PE.mode === "draw") {
+    if (_PE.mode === "sticker") _PE.elSub = "stickers";
+    else if (_PE.mode === "draw") _PE.elSub = "draw";
+    const subTabsHtml = `
+      <div class="pe-subtabs">
+        <button type="button" class="pe-subtab ${_PE.elSub==='templates'?'active':''}" onclick="_PE.mode='elements';_PE.elSub='templates';peRenderPanel()">Templates</button>
+        <button type="button" class="pe-subtab ${_PE.elSub==='fonts'?'active':''}" onclick="_PE.mode='elements';_PE.elSub='fonts';peRenderPanel()">Fonts</button>
+        <button type="button" class="pe-subtab ${_PE.elSub==='styles'?'active':''}" onclick="_PE.mode='elements';_PE.elSub='styles';peRenderPanel()">Styles</button>
+        <button type="button" class="pe-subtab ${_PE.elSub==='stickers'?'active':''}" onclick="_PE.elSub='stickers';peRenderPanel()">Stickers</button>
+        <button type="button" class="pe-subtab ${_PE.elSub==='draw'?'active':''}" onclick="_PE.elSub='draw';peRenderPanel()">Draw</button>
+      </div>`;
+
+    if (_PE.elSub === "templates") {
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-row">
+          <input type="text" class="pe-inp" style="flex:1;min-width:120px;" value="${esc(_PE.textDraft)}" placeholder="Enter text..." oninput="_PE.textDraft=this.value;peSyncSelectedText()" />
+          <button type="button" class="pe-btn primary" onclick="peAddText()">+ Add</button>
+          ${_PE.selOverlayId ? `<button type="button" class="pe-btn" style="background:rgba(239,68,68,0.25);color:#fca5a5;" onclick="peDeleteSelectedOverlay()">🗑️</button>` : ""}
+        </div>
+        <div class="pe-card-grid">
+          ${_PE_TEXT_TEMPLATES.map(t => `
+            <button type="button" class="pe-tpl-card ${_PE.textTpl===t.id?'active':''}" onclick="peApplyTextTemplate('${t.id}')">
+              <span style="${t.preview}">${esc(t.label)}</span>
+            </button>`).join("")}
+        </div>`;
+    } else if (_PE.elSub === "fonts") {
+      const fonts = [["sans","Modern Sans"],["khmer","Khmer ខ្មែរ"],["impact","Bold Impact"],["serif","Classic Serif"],["script","Hand Script"],["mono","Monospace"]];
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-row">
+          <input type="text" class="pe-inp" style="flex:1;min-width:120px;" value="${esc(_PE.textDraft)}" placeholder="Enter text..." oninput="_PE.textDraft=this.value;peSyncSelectedText()" />
+          <button type="button" class="pe-btn primary" onclick="peAddText()">+ Add</button>
+        </div>
+        <div class="pe-row wrap">
+          ${fonts.map(([fk, fl]) => `<button type="button" class="pe-btn ${_PE.textFont===fk?'active':''}" style="font-family:${_peFontFamily(fk)};" onclick="_PE.textFont='${fk}';peSyncSelectedText();peRenderPanel()">${fl}</button>`).join("")}
+          <button type="button" class="pe-btn ${_PE.textBold?'active':''}" onclick="_PE.textBold=!_PE.textBold;peSyncSelectedText();peRenderPanel()"><b>B</b></button>
+          <button type="button" class="pe-btn ${_PE.textItalic?'active':''}" onclick="_PE.textItalic=!_PE.textItalic;peSyncSelectedText();peRenderPanel()"><i>I</i></button>
+        </div>`;
+    } else if (_PE.elSub === "styles") {
+      const styles = [["clean","Clean"],["outline","Outline"],["neon","Neon Glow"],["pill","Pill Box"],["shadow","3D Shadow"],["gold","Gold 3D"]];
+      const cols = ["#ffffff","#000000","#facc15","#ef4444","#12d4ea","#22c55e","#ec4899","#a855f7"];
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-row">
+          ${styles.map(([k, lbl]) => `<button type="button" class="pe-btn ${_PE.textStyle===k?'active':''}" onclick="_PE.textStyle='${k}';peSyncSelectedText();peRenderPanel()">${lbl}</button>`).join("")}
+        </div>
+        <div class="pe-slider-row">
+          <span>Size</span>
+          <input type="range" min="18" max="120" value="${_PE.textSize}" oninput="_PE.textSize=Number(this.value);this.nextElementSibling.textContent=this.value;peSyncSelectedText()" />
+          <span>${_PE.textSize}</span>
+        </div>
+        <div class="pe-row">
+          ${cols.map(c => `<button type="button" class="pe-swatch ${_PE.textColor===c?'active':''}" style="background:${c};" onclick="_PE.textColor='${c}';peSyncSelectedText();peRenderPanel()"></button>`).join("")}
+          <input type="color" value="${_PE.textColor}" onchange="_PE.textColor=this.value;peSyncSelectedText()" style="width:28px;height:28px;border:none;background:none;" title="Text Color" />
+          <span style="font-size:11px;color:#94a3b8;">Box/Glow:</span>
+          <input type="color" value="${_PE.textAccent}" onchange="_PE.textAccent=this.value;peSyncSelectedText()" style="width:28px;height:28px;border:none;background:none;" title="Outline / Glow / Box Color" />
+        </div>`;
+    } else if (_PE.elSub === "stickers") {
+      const emojis = ["🔥","❤️","😂","👍","⭐","✅","🎉","👑","💎","🚀","💯","😍","🙏","🎯","⚡","🌈","🌸","🫶"];
+      const sel = _PE.overlays.find(o => o.id === _PE.selOverlayId && o.type === "sticker");
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-row wrap">
+          ${emojis.map(em => `<button type="button" class="pe-sticker-btn" onclick="peAddSticker('${em}')">${em}</button>`).join("")}
+        </div>
+        ${sel ? `<div class="pe-slider-row"><span>Size</span><input type="range" min="28" max="200" value="${sel.size}" oninput="const o=_PE.overlays.find(x=>x.id===_PE.selOverlayId);if(o){o.size=Number(this.value);this.nextElementSibling.textContent=this.value;peRender();}" /><span>${sel.size}</span></div>
+        <div class="pe-row"><button type="button" class="pe-btn" style="background:rgba(239,68,68,0.25);color:#fca5a5;" onclick="peDeleteSelectedOverlay()">🗑️ Remove Sticker</button></div>` : ""}`;
+    } else {
+      const tools = [["pen","✏️ Pen"],["highlight","🖍️ Highlight"],["arrow","➡️ Arrow"],["rect","▭ Box"],["circle","◯ Circle"],["blur","🌫️ Blur Censor"]];
+      const cols = ["#ef4444","#facc15","#22c55e","#12d4ea","#ffffff","#000000","#ec4899","#a855f7"];
+      p.innerHTML = `${subTabsHtml}
+        <div class="pe-row">
+          ${tools.map(([k, lbl]) => `<button type="button" class="pe-btn ${_PE.drawTool===k?'active':''}" onclick="_PE.drawTool='${k}';peRenderPanel()">${lbl}</button>`).join("")}
+        </div>
+        <div class="pe-slider-row">
+          <span>Brush</span>
+          <input type="range" min="2" max="42" value="${_PE.drawSize}" oninput="_PE.drawSize=Number(this.value);this.nextElementSibling.textContent=this.value" />
+          <span>${_PE.drawSize}</span>
+        </div>
+        <div class="pe-row">
+          ${cols.map(c => `<button type="button" class="pe-swatch ${_PE.drawColor===c?'active':''}" style="background:${c};" onclick="_PE.drawColor='${c}';peRenderPanel()"></button>`).join("")}
+          <input type="color" value="${_PE.drawColor}" onchange="_PE.drawColor=this.value" style="width:28px;height:28px;border:none;background:none;" />
+        </div>`;
+    }
   }
 }
 
@@ -6638,9 +7180,14 @@ function peRenderPanel() {
   function _hitOverlay(x, y) {
     for (let i = _PE.overlays.length - 1; i >= 0; i--) {
       const ov = _PE.overlays[i];
-      const hw = ov.type === "sticker" ? ov.size * 0.7 : Math.max(60, ov.text.length * ov.size * 0.34);
-      const hh = ov.type === "sticker" ? ov.size * 0.7 : ov.size * 0.85;
-      if (Math.abs(x - ov.x) <= hw && Math.abs(y - ov.y) <= hh) return ov;
+      if (ov.type === "image") {
+        const hw = (ov.w || 160) / 2, hh = (ov.h || 160) / 2;
+        if (Math.abs(x - ov.x) <= hw && Math.abs(y - ov.y) <= hh) return ov;
+      } else {
+        const hw = ov.type === "sticker" ? ov.size * 0.7 : Math.max(60, ov.text.length * ov.size * 0.34);
+        const hh = ov.type === "sticker" ? ov.size * 0.7 : ov.size * 0.85;
+        if (Math.abs(x - ov.x) <= hw && Math.abs(y - ov.y) <= hh) return ov;
+      }
     }
     return null;
   }
@@ -6687,24 +7234,7 @@ function peRenderPanel() {
   function onDown(e) {
     if (!_PE.baseCanvas) return;
     const p = _pt(e);
-    if (_PE.tab === "text" || _PE.tab === "sticker") {
-      const hit = _hitOverlay(p.x, p.y);
-      if (hit) {
-        _PE.selOverlayId = hit.id;
-        if (hit.type === "text") {
-          _PE.textDraft = hit.text; _PE.textStyle = hit.style; _PE.textFont = hit.font;
-          _PE.textSize = hit.size; _PE.textColor = hit.color; _PE.textAccent = hit.accent;
-          _PE.textBold = hit.bold; _PE.textItalic = hit.italic;
-        }
-        _PE.dragging = { mode: "overlay", ov: hit, ox: p.x - hit.x, oy: p.y - hit.y };
-        peRender(); peRenderPanel();
-      } else {
-        _PE.selOverlayId = null;
-        peRender(); peRenderPanel();
-      }
-      return;
-    }
-    if (_PE.tab === "removebg") {
+    if (_PE.mode === "removebg" && _PE.rmSub === "remove") {
       if (_PE.bgTool === "wand") {
         _peFloodRemoveFromSeeds([[Math.round(p.x), Math.round(p.y)]], _PE.bgTol);
         return;
@@ -6712,10 +7242,10 @@ function peRenderPanel() {
       if (_PE.bgTool === "eraser" || _PE.bgTool === "restore") {
         _PE.dragging = { mode: _PE.bgTool, px: p.x, py: p.y };
         _paintEraserOrRestore(p.x, p.y, p.x, p.y, _PE.bgTool);
+        return;
       }
-      return;
     }
-    if (_PE.tab === "draw") {
+    if ((_PE.mode === "elements" && _PE.elSub === "draw") || _PE.mode === "draw") {
       const bctx = _PE.baseCanvas.getContext("2d");
       if (_PE.drawTool === "arrow" || _PE.drawTool === "rect" || _PE.drawTool === "circle") {
         shapeSnap = bctx.getImageData(0, 0, _PE.baseCanvas.width, _PE.baseCanvas.height);
@@ -6727,6 +7257,22 @@ function peRenderPanel() {
       } else {
         _PE.dragging = { mode: "stroke", px: p.x, py: p.y };
       }
+      return;
+    }
+    // Drag any overlay (text, sticker, or added photo)
+    const hit = _hitOverlay(p.x, p.y);
+    if (hit) {
+      _PE.selOverlayId = hit.id;
+      if (hit.type === "text") {
+        _PE.textDraft = hit.text; _PE.textStyle = hit.style; _PE.textFont = hit.font;
+        _PE.textSize = hit.size; _PE.textColor = hit.color; _PE.textAccent = hit.accent;
+        _PE.textBold = hit.bold; _PE.textItalic = hit.italic;
+      }
+      _PE.dragging = { mode: "overlay", ov: hit, ox: p.x - hit.x, oy: p.y - hit.y };
+      peRender(); peRenderPanel();
+    } else if (_PE.selOverlayId) {
+      _PE.selOverlayId = null;
+      peRender(); peRenderPanel();
     }
   }
   function onMove(e) {
