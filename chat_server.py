@@ -74,8 +74,15 @@ def get_lan_ip() -> str:
             return "127.0.0.1"
 
 
+_APP_TZ = datetime.timezone(datetime.timedelta(hours=int(os.environ.get("TOOL_CHAT_TZ_OFFSET", "7"))))
+
+
+def _now_dt() -> datetime.datetime:
+    return datetime.datetime.now(_APP_TZ)
+
+
 def _now_str() -> str:
-    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return _now_dt().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _time_short(ts_str: str) -> str:
@@ -2378,7 +2385,7 @@ async def admin_backup_user_media(user_id: str, kind: str = "photo"):
         zf.writestr("README_INDEX.txt", "\n".join(manifest_lines).encode("utf-8"))
 
     buf.seek(0)
-    date_tag = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    date_tag = _now_dt().strftime("%Y%m%d_%H%M%S")
     fname = f"ToolChat_{kind_norm}_{u['user_id']}_{date_tag}.zip"
     return StreamingResponse(
         buf,
@@ -2525,7 +2532,7 @@ async def admin_backup_user_sessions(user_id: str, fmt: str = "html"):
     if not report:
         raise HTTPException(status_code=404, detail="User ID not found")
     uid = report["user"]["user_id"]
-    date_tag = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    date_tag = _now_dt().strftime("%Y%m%d_%H%M%S")
     if (fmt or "html").strip().lower() == "json":
         payload = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
         return Response(
@@ -2780,7 +2787,7 @@ def _build_user_full_export_zip(uid: str) -> tuple:
     """
     uid = uid.strip().upper()
     exported_at = _now_str()
-    date_ymd = datetime.datetime.now().strftime("%Y-%m-%d")
+    date_ymd = _now_dt().strftime("%Y-%m-%d")
     root = f"DataExport_{uid}_{date_ymd}"
 
     # 1. Gather all DB records for this user in one fast lock acquisition
