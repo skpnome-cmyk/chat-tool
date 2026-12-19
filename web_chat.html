@@ -314,53 +314,100 @@
     .send-btn:hover { background: var(--accent-dark); }
     .send-btn:active { transform: scale(0.94); }
 
-    /* MESSAGES FEED */
+    /* MESSAGES FEED — TELEGRAM STYLE */
     .messages-area {
       flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
-      padding: 14px 12px; display: flex; flex-direction: column; gap: 8px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;
     }
     .empty-state {
       margin: auto; text-align: center; color: var(--muted); font-size: 14px; padding: 24px;
     }
+    .tg-date-pill {
+      align-self: center; margin: 10px 0 6px; padding: 3px 12px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.56); color: #e2e8f0;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.1px; user-select: none;
+      backdrop-filter: blur(4px);
+    }
+    body.light-mode .tg-date-pill {
+      background: rgba(15, 23, 42, 0.24); color: #ffffff;
+    }
     .msg-row {
-      display: flex; align-items: flex-end; gap: 8px; max-width: 84%;
+      display: flex; align-items: flex-end; gap: 8px; max-width: 82%;
     }
     .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
     .msg-row.other { align-self: flex-start; }
 
     .bubble {
-      background: #fff; color: var(--text); border-radius: 14px; padding: 8px 12px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08); position: relative; min-width: 90px;
+      background: #182533; color: #f1f5f9; border-radius: 14px; padding: 8px 11px 6px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.22); position: relative; min-width: 88px;
       word-break: break-word;
     }
-    .msg-row.me .bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-    .msg-row.other .bubble { background: #ffffff; color: #0f172a; border-bottom-left-radius: 4px; }
-    .bubble-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      font-size: 11px; font-weight: 700; margin-bottom: 3px; opacity: 0.88;
+    .msg-row.me .bubble {
+      background: #2b6482; color: #ffffff; border-bottom-right-radius: 4px;
+    }
+    .msg-row.other .bubble {
+      background: #182533; color: #f1f5f9; border-bottom-left-radius: 4px;
+    }
+    body.light-mode .msg-row.me .bubble {
+      background: #d7effe; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+    }
+    body.light-mode .msg-row.other .bubble {
+      background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+    }
+    .bubble-sender {
+      font-size: 12px; font-weight: 800; margin-bottom: 3px; line-height: 1.25;
     }
     .bubble-menu-btn {
-      border: none; background: transparent; color: inherit; cursor: pointer;
-      font-size: 14px; padding: 0 3px; opacity: 0.7;
+      position: absolute; top: 4px; right: 4px; z-index: 4;
+      border: none; background: rgba(0,0,0,0.28); color: #fff; cursor: pointer;
+      width: 22px; height: 22px; border-radius: 50%; font-size: 13px; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.14s;
     }
-    .bubble-menu-btn:hover { opacity: 1; }
+    .bubble:hover .bubble-menu-btn { opacity: 0.9; }
+    .bubble-menu-btn:hover { opacity: 1 !important; background: rgba(0,0,0,0.55); }
     .quote-box {
-      background: rgba(0,0,0,0.14); border-left: 3px solid #7dd3fc;
-      padding: 4px 7px; border-radius: 5px; font-size: 11.5px; margin-bottom: 5px;
+      background: rgba(56,189,248,0.14); border-left: 3px solid #38bdf8;
+      padding: 4px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 5px;
     }
     .bubble-text { font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
-    .bubble-img { max-width: 240px; max-height: 240px; border-radius: 8px; cursor: pointer; display: block; margin-top: 4px; }
-    .bubble-video { max-width: 260px; max-height: 220px; border-radius: 8px; display: block; margin-top: 4px; background: #000; }
-    .album-count-pill {
-      font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
-      background: rgba(0,0,0,0.16); color: inherit; margin-left: auto; margin-right: 4px;
+    .bubble-text a { color: #67d2ff; text-decoration: none; word-break: break-all; }
+    .bubble-text a:hover { text-decoration: underline; }
+    body.light-mode .bubble-text a { color: #0284c7; }
+
+    /* BORDERLESS TELEGRAM PHOTO & ALBUM BUBBLES */
+    .bubble.tg-media-bubble {
+      padding: 0 !important; overflow: hidden; background: #0f172a !important;
+      border-radius: 14px !important; box-shadow: 0 2px 8px rgba(0,0,0,0.28);
+    }
+    .bubble.tg-media-bubble .bubble-sender {
+      padding: 6px 10px 4px; background: rgba(24,37,51,0.92); color: #7dd3fc; margin: 0;
+    }
+    .tg-single-img {
+      display: block; max-width: min(330px, 76vw); max-height: 360px; width: auto; height: auto;
+      object-fit: cover; cursor: pointer;
+    }
+    .tg-single-video {
+      display: block; max-width: min(330px, 76vw); max-height: 320px; background: #000;
+    }
+    .tg-media-time {
+      position: absolute; right: 7px; bottom: 7px; z-index: 3;
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.54); color: #ffffff;
+      font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;
+      pointer-events: none; backdrop-filter: blur(2px);
     }
     .album-grid {
-      display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px;
-      width: min(272px, 68vw); margin-top: 4px; border-radius: 8px; overflow: hidden;
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px;
+      width: min(350px, 78vw); background: #0f172a;
     }
+    .album-grid.alb-three {
+      grid-template-columns: 1.18fr 1fr; grid-template-rows: 146px 146px; gap: 2px;
+    }
+    .album-grid.alb-three .album-tile:first-child { grid-row: span 2; height: 100% !important; }
+    .album-grid.alb-three .album-tile { height: 100% !important; }
     .album-tile {
-      position: relative; cursor: pointer; overflow: hidden; border-radius: 6px;
+      position: relative; cursor: pointer; overflow: hidden;
       background: #0f172a; user-select: none;
     }
     .album-tile img, .album-tile video {
@@ -368,29 +415,117 @@
     }
     .album-play-badge {
       position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-      background: rgba(0,0,0,0.28);
+      background: rgba(0,0,0,0.24);
     }
     .album-play-badge span {
-      width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,0.72);
-      border: 2px solid rgba(255,255,255,0.9); color: #fff; font-size: 14px;
+      width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,0.62);
+      border: 2px solid rgba(255,255,255,0.92); color: #fff; font-size: 15px;
       display: flex; align-items: center; justify-content: center; padding-left: 2px;
     }
     .album-vid-tag {
-      position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,0.75);
-      color: #fff; font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+      position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,0.68);
+      color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
     }
-    .bubble-audio { width: 225px; max-width: 100%; height: 38px; margin-top: 4px; display: block; }
+
+    /* TELEGRAM WAVEFORM VOICE MESSAGE BUBBLE */
+    .tg-voice-box {
+      display: flex; align-items: center; gap: 11px;
+      min-width: 245px; max-width: min(335px, 74vw); padding: 2px 2px 1px;
+    }
+    .tg-voice-play {
+      width: 44px; height: 44px; border-radius: 50%; border: none; flex-shrink: 0;
+      background: #42c5f4; color: #ffffff; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(66,197,244,0.35); transition: transform 0.12s;
+    }
+    .tg-voice-play:active { transform: scale(0.93); }
+    .tg-voice-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .tg-voice-top { display: flex; align-items: center; gap: 7px; }
+    .tg-waveform {
+      flex: 1; height: 26px; display: flex; align-items: center; gap: 2px; cursor: pointer; user-select: none;
+    }
+    .tg-wf-bar {
+      flex: 1; min-width: 2px; border-radius: 99px;
+      background: rgba(148, 197, 224, 0.42); transition: background 0.08s;
+    }
+    .tg-wf-bar.played { background: #67d7ff; }
+    .msg-row.me .tg-wf-bar { background: rgba(255,255,255,0.38); }
+    .msg-row.me .tg-wf-bar.played { background: #ffffff; }
+    body.light-mode .tg-wf-bar { background: rgba(2,132,199,0.28); }
+    body.light-mode .tg-wf-bar.played { background: #0284c7; }
+    .tg-voice-spd {
+      padding: 2px 6px; border-radius: 6px; border: none; flex-shrink: 0;
+      background: rgba(56,189,248,0.22); color: #7dd3fc;
+      font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+    body.light-mode .tg-voice-spd { background: rgba(2,132,199,0.14); color: #0284c7; }
+    .tg-voice-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 11px; opacity: 0.82;
+    }
+
+    /* TELEGRAM CALL LOG CARD */
+    .tg-call-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      min-width: 220px; padding: 2px 2px 1px; cursor: pointer;
+    }
+    .tg-call-title { font-size: 14px; font-weight: 700; line-height: 1.3; }
+    .tg-call-sub {
+      font-size: 12px; opacity: 0.78; margin-top: 2px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .tg-call-arr { font-weight: 900; font-size: 13px; }
+    .tg-call-arr.miss { color: #f87171; }
+    .tg-call-arr.in { color: #38bdf8; }
+    .tg-call-arr.out { color: #7dd3fc; }
+    body.light-mode .tg-call-arr.out { color: #0284c7; }
+    .tg-call-ico {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #42c5f4; background: rgba(66,197,244,0.12);
+    }
+    body.light-mode .tg-call-ico { color: #0284c7; background: rgba(2,132,199,0.1); }
+
+    /* TELEGRAM LINK & YOUTUBE PREVIEW CARD */
+    .tg-link-card {
+      margin-top: 6px; padding: 7px 9px; border-radius: 8px;
+      border-left: 3px solid #42c5f4; background: rgba(56, 189, 248, 0.14);
+      cursor: pointer; max-width: min(330px, 74vw);
+    }
+    body.light-mode .tg-link-card { background: rgba(2, 132, 199, 0.08); border-left-color: #0284c7; }
+    .tg-lc-site { font-size: 12px; font-weight: 800; color: #67d2ff; }
+    body.light-mode .tg-lc-site { color: #0284c7; }
+    .tg-lc-title { font-size: 13px; font-weight: 700; margin-top: 2px; line-height: 1.35; }
+    .tg-lc-desc { font-size: 12px; opacity: 0.82; margin-top: 2px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .tg-lc-thumb-wrap {
+      position: relative; margin-top: 6px; border-radius: 8px; overflow: hidden; background: #000;
+    }
+    .tg-lc-thumb { width: 100%; max-height: 190px; object-fit: cover; display: block; }
+    .tg-lc-play {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.22);
+    }
+    .tg-lc-play span {
+      width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,0.66);
+      color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; padding-left: 3px;
+    }
+
     .bubble-file {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
-      border-radius: 8px; background: rgba(0,0,0,0.1); color: inherit;
-      text-decoration: none; font-weight: 700; font-size: 13px; margin-top: 4px;
+      display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px;
+      border-radius: 10px; background: rgba(56,189,248,0.12); color: inherit;
+      text-decoration: none; font-weight: 700; font-size: 13px; margin-top: 2px;
+    }
+    .bubble-file-ico {
+      width: 38px; height: 38px; border-radius: 50%; background: #42c5f4; color: #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;
     }
     .bubble-foot {
-      display: flex; align-items: center; justify-content: flex-end; gap: 6px;
-      margin-top: 4px; font-size: 10.5px; opacity: 0.85;
+      display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+      margin-top: 3px; font-size: 11px; opacity: 0.78;
     }
-    .seen-badge { font-weight: 800; }
-    .seen-badge.seen { color: #a7f3d0; }
+    .seen-badge { font-weight: 800; font-size: 12px; letter-spacing: -1px; }
+    .seen-badge.seen { color: #7dd3fc; }
+    body.light-mode .seen-badge.seen { color: #0284c7; }
     .msg-row.other .seen-badge { display: none; }
 
     /* REPLY & RECORDING BANNERS */
@@ -3368,6 +3503,7 @@ async function openChat(c) {
   if (activeTarget && (activeTarget.type !== c.type || activeTarget.id !== c.id)) {
     sendChatActivity("idle");
   }
+  if (typeof _tgStopVoicePlayer === "function") _tgStopVoicePlayer();
   activeTarget = c;
   _scrollUnreadCount = 0;
   const gsb = document.getElementById("btn-group-sidebar");
@@ -3447,6 +3583,210 @@ function computeAlbumRows(n) {
 }
 
 let _renderedAlbumMap = {};
+let _tgVoiceAudio = null;
+let _tgVoiceMsgId = null;
+let _tgVoiceSpeed = 1;
+const _tgLinkPreviewCache = {};
+
+function _tgDatePillLabel(ts) {
+  if (!ts) return "";
+  const dt = new Date(String(ts).replace(" ", "T"));
+  if (Number.isNaN(dt.getTime())) return String(ts).slice(0, 10);
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const now = new Date();
+  const base = `${months[dt.getMonth()]} ${dt.getDate()}`;
+  return dt.getFullYear() === now.getFullYear() ? base : `${base}, ${dt.getFullYear()}`;
+}
+function _tgFmtSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+function _tgSenderColor(uid) {
+  const cols = ["#f87171","#4ade80","#fbbf24","#38bdf8","#c084fc","#f472b6","#2dd4bf","#fb923c"];
+  let h = 0;
+  for (let i = 0; i < String(uid || "").length; i++) h = (h * 31 + String(uid).charCodeAt(i)) % cols.length;
+  return cols[Math.abs(h) % cols.length];
+}
+function _tgWaveformHtml(msgId) {
+  let seed = Number(msgId) || 17;
+  let html = "";
+  for (let i = 0; i < 38; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const pct = 20 + (seed % 76);
+    html += `<span class="tg-wf-bar" style="height:${pct}%;"></span>`;
+  }
+  return html;
+}
+function _tgUpdateVoiceBars(msgId, ratio) {
+  const wf = document.getElementById(`tg-wf-${msgId}`);
+  if (!wf) return;
+  const bars = wf.children;
+  const lit = Math.round(Math.max(0, Math.min(1, ratio)) * bars.length);
+  for (let i = 0; i < bars.length; i++) {
+    bars[i].classList.toggle("played", i < lit);
+  }
+}
+function _tgStopVoicePlayer() {
+  if (_tgVoiceAudio) {
+    try { _tgVoiceAudio.pause(); } catch (_) {}
+    _tgVoiceAudio = null;
+  }
+  if (_tgVoiceMsgId != null) {
+    const btn = document.getElementById(`tg-vp-${_tgVoiceMsgId}`);
+    if (btn) btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+    _tgVoiceMsgId = null;
+  }
+}
+function tgToggleVoice(msgId, url, seekRatio) {
+  if (_tgVoiceMsgId === msgId && _tgVoiceAudio) {
+    if (typeof seekRatio === "number" && _tgVoiceAudio.duration) {
+      _tgVoiceAudio.currentTime = seekRatio * _tgVoiceAudio.duration;
+      _tgUpdateVoiceBars(msgId, seekRatio);
+      return;
+    }
+    if (_tgVoiceAudio.paused) {
+      _tgVoiceAudio.play().catch(() => {});
+      const btn = document.getElementById(`tg-vp-${msgId}`);
+      if (btn) btn.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+    } else {
+      _tgVoiceAudio.pause();
+      const btn = document.getElementById(`tg-vp-${msgId}`);
+      if (btn) btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+    }
+    return;
+  }
+  _tgStopVoicePlayer();
+  const audio = new Audio(url);
+  audio.playbackRate = _tgVoiceSpeed;
+  audio.volume = (typeof getSavedMediaVol === "function") ? (getSavedMediaVol() / 100.0) : 1.0;
+  _tgVoiceAudio = audio;
+  _tgVoiceMsgId = msgId;
+  const btn = document.getElementById(`tg-vp-${msgId}`);
+  const durEl = document.getElementById(`tg-vdur-${msgId}`);
+  const origDur = durEl ? (durEl.dataset.orig || durEl.textContent) : "";
+  if (btn) btn.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+  audio.onloadedmetadata = () => {
+    if (typeof seekRatio === "number" && audio.duration) {
+      audio.currentTime = seekRatio * audio.duration;
+    }
+  };
+  audio.ontimeupdate = () => {
+    if (!audio.duration) return;
+    _tgUpdateVoiceBars(msgId, audio.currentTime / audio.duration);
+    if (durEl) {
+      const sz = durEl.dataset.size ? `, ${durEl.dataset.size}` : "";
+      durEl.textContent = `${fmtSec(audio.currentTime)}${sz}`;
+    }
+  };
+  audio.onended = () => {
+    _tgUpdateVoiceBars(msgId, 0);
+    if (durEl && origDur) durEl.textContent = origDur;
+    _tgStopVoicePlayer();
+  };
+  audio.onerror = () => { _tgStopVoicePlayer(); };
+  audio.play().catch(() => { _tgStopVoicePlayer(); });
+}
+function tgSeekVoice(evt, msgId, url) {
+  evt.stopPropagation();
+  const wf = evt.currentTarget;
+  const r = wf.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (evt.clientX - r.left) / Math.max(1, r.width)));
+  tgToggleVoice(msgId, url, ratio);
+}
+function tgCycleVoiceSpeed(btn, msgId) {
+  _tgVoiceSpeed = _tgVoiceSpeed === 1 ? 1.5 : (_tgVoiceSpeed === 1.5 ? 2 : 1);
+  if (_tgVoiceAudio) _tgVoiceAudio.playbackRate = _tgVoiceSpeed;
+  document.querySelectorAll(".tg-voice-spd").forEach(b => { b.textContent = _tgVoiceSpeed + "x"; });
+}
+
+function _tgLinkifyText(txt) {
+  const re = /(https?:\/\/[^\s<>'"()]+|www\.[^\s<>'"()]+)/ig;
+  let out = "", last = 0, m;
+  while ((m = re.exec(txt)) !== null) {
+    out += esc(txt.slice(last, m.index));
+    const raw = m[0];
+    const clean = raw.replace(/[.,;:!?)\]}"']+$/, "");
+    const trail = raw.slice(clean.length);
+    const href = /^https?:\/\//i.test(clean) ? clean : ("https://" + clean);
+    out += `<a href="${esc(href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(clean)}</a>${esc(trail)}`;
+    last = m.index + raw.length;
+  }
+  out += esc(txt.slice(last));
+  return out;
+}
+function _tgParseYoutubeId(url) {
+  const m = String(url || "").match(/(?:youtube\.com\/(?:watch\?[^#\s]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+  return m ? m[1] : "";
+}
+function _tgHydrateLinkPreview(cardId, url) {
+  const renderCard = (d) => {
+    const el = document.getElementById(cardId);
+    if (!el) return;
+    if (!d || !d.ok) {
+      if (!_tgParseYoutubeId(url)) el.style.display = "none";
+      return;
+    }
+    el.style.display = "block";
+    const thumb = d.thumbnail
+      ? `<div class="tg-lc-thumb-wrap"><img class="tg-lc-thumb" src="${esc(d.thumbnail)}" loading="lazy" alt=""/>${d.is_youtube ? `<div class="tg-lc-play"><span>▶</span></div>` : ""}</div>`
+      : "";
+    el.innerHTML = `
+      <div class="tg-lc-site">${esc(d.site_name || "Link")}</div>
+      ${d.title ? `<div class="tg-lc-title">${esc(d.title)}</div>` : ""}
+      ${d.description ? `<div class="tg-lc-desc">${esc(d.description)}</div>` : ""}
+      ${thumb}
+    `;
+  };
+  if (_tgLinkPreviewCache[url]) {
+    renderCard(_tgLinkPreviewCache[url]);
+    return;
+  }
+  fetch(`/api/link_preview?url=${encodeURIComponent(url)}`)
+    .then(r => r.ok ? r.json() : null)
+    .then(d => {
+      if (d) _tgLinkPreviewCache[url] = d;
+      renderCard(d);
+    })
+    .catch(() => {});
+}
+function _tgFormatCallDuration(raw) {
+  const m = String(raw || "").match(/(\d+):(\d+)/);
+  if (!m) return "";
+  const mins = parseInt(m[1], 10) || 0;
+  const secs = parseInt(m[2], 10) || 0;
+  if (mins > 0) return `${mins} min ${secs} s`;
+  return `${secs} seconds`;
+}
+function _tgRenderCallCard(m, isMe) {
+  const txt = String(m.content || "");
+  const isVideo = /video/i.test(txt);
+  const isGroup = /group/i.test(txt);
+  const isMiss = /missed|declined|no\s*answer|busy/i.test(txt);
+  let title = "";
+  if (isGroup) title = isVideo ? "Group video call" : "Group voice call";
+  else if (isMiss) title = isVideo ? "Missed video call" : "Missed call";
+  else if (isMe) title = isVideo ? "Outgoing video call" : "Outgoing call";
+  else title = isVideo ? "Incoming video call" : "Incoming call";
+
+  const dur = _tgFormatCallDuration(txt);
+  const arrChar = isMe ? "↗" : "↙";
+  const arrCls = isMiss ? "miss" : (isMe ? "out" : "in");
+  const sub = `${esc(m.time_short || "")}${dur ? ", " + esc(dur) : ""}`;
+  const icoSvg = isVideo
+    ? `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56a.977.977 0 0 0-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/></svg>`;
+  const callMode = isVideo ? "video" : "voice";
+  return `<div class="tg-call-card" onclick="startCall('${callMode}')" title="Click to call back">
+    <div>
+      <div class="tg-call-title">${esc(title)}</div>
+      <div class="tg-call-sub"><span class="tg-call-arr ${arrCls}">${arrChar}</span><span>${sub}</span></div>
+    </div>
+    <div class="tg-call-ico">${icoSvg}</div>
+  </div>`;
+}
 
 function renderMessages(preserveScroll) {
   const area = document.getElementById("messages-area");
@@ -3457,7 +3797,7 @@ function renderMessages(preserveScroll) {
     return;
   }
 
-  // Group consecutive multi-photo/video batches into compact albums matching exact count sent
+  const isGroupChat = !!(activeTarget && activeTarget.type === "group");
   const groups = [];
   messages.forEach(m => {
     if (groups.length && canMergeAlbum(groups[groups.length - 1], m)) {
@@ -3467,17 +3807,53 @@ function renderMessages(preserveScroll) {
     }
   });
 
+  let lastDayKey = "";
+  const pendingPreviews = [];
+
   groups.forEach((grp, gIdx) => {
     const m = grp[grp.length - 1];
+    const dayKey = String(m.created_at || "").slice(0, 10);
+    if (dayKey && dayKey !== lastDayKey) {
+      lastDayKey = dayKey;
+      const pill = document.createElement("div");
+      pill.className = "tg-date-pill";
+      pill.textContent = _tgDatePillLabel(m.created_at);
+      area.appendChild(pill);
+    }
+
     const isMe = m.sender_id === currentUser.user_id;
     const row = document.createElement("div");
     row.className = "msg-row " + (isMe ? "me" : "other");
 
     const seenList = (m.seen_by || []).filter(u => u !== m.sender_id);
     const isSeen = seenList.length > 0;
-    const seenHtml = isMe ? `<span class="seen-badge ${isSeen ? 'seen' : ''}">${isSeen ? '✓✓ Seen' : '✓ Sent'}</span>` : "";
-    const avatarHtml = renderAvatarHtml(m.sender_name || m.sender_id, m.sender_avatar, true);
+    const seenHtml = isMe ? `<span class="seen-badge ${isSeen ? 'seen' : ''}">${isSeen ? '✓✓' : '✓'}</span>` : "";
+    const avatarHtml = (!isMe && isGroupChat) ? renderAvatarHtml(m.sender_name || m.sender_id, m.sender_avatar, true) : "";
+    const senderNameHtml = (!isMe && isGroupChat)
+      ? `<div class="bubble-sender" style="color:${_tgSenderColor(m.sender_id)};">${esc(m.sender_name || m.sender_id)}</div>`
+      : "";
 
+    // Attach mobile long-press helper for context menu
+    const bindBubbleMenu = (bubbleEl, getTargetMsg) => {
+      const mBtn = row.querySelector(".bubble-menu-btn");
+      if (mBtn) mBtn.onclick = (e) => { e.stopPropagation(); showMsgMenu(getTargetMsg(e), e.clientX, e.clientY); };
+      bubbleEl.oncontextmenu = (e) => { e.preventDefault(); showMsgMenu(getTargetMsg(e), e.clientX, e.clientY); };
+      let lpT = null;
+      bubbleEl.addEventListener("touchstart", (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
+        lpT = setTimeout(() => {
+          if (navigator.vibrate) try { navigator.vibrate(20); } catch(_){}
+          showMsgMenu(getTargetMsg(e), tx, ty);
+        }, 520);
+      }, { passive: true });
+      const clr = () => { if (lpT) { clearTimeout(lpT); lpT = null; } };
+      bubbleEl.addEventListener("touchmove", clr, { passive: true });
+      bubbleEl.addEventListener("touchend", clr, { passive: true });
+      bubbleEl.addEventListener("touchcancel", clr, { passive: true });
+    };
+
+    // 1. MULTI-PHOTO / VIDEO ALBUM (BORDERLESS TELEGRAM COLLAGE)
     if (grp.length >= 2) {
       const albKey = "alb_" + gIdx;
       const albItems = grp.map(it => ({
@@ -3488,91 +3864,159 @@ function renderMessages(preserveScroll) {
       }));
       _renderedAlbumMap[albKey] = albItems;
 
-      const imgCnt = albItems.filter(x => x.kind === "image").length;
-      const vidCnt = albItems.filter(x => x.kind === "video").length;
-      const countParts = [];
-      if (imgCnt) countParts.push(`🖼️ ${imgCnt}`);
-      if (vidCnt) countParts.push(`🎬 ${vidCnt}`);
-
-      const rowsSpec = computeAlbumRows(albItems.length);
+      let gridCls = "album-grid";
       let tileHtml = "";
-      let tIdx = 0;
-      rowsSpec.forEach(colsInRow => {
-        const span = 6 / colsInRow;
-        const hPx = colsInRow === 1 ? 148 : (colsInRow === 2 ? (rowsSpec.length <= 2 ? 128 : 112) : 90);
-        for (let c = 0; c < colsInRow && tIdx < albItems.length; c++, tIdx++) {
-          const it = albItems[tIdx];
-          if (it.kind === "video") {
-            tileHtml += `
-              <div class="album-tile" data-msg-id="${it.id}" style="grid-column:span ${span};height:${hPx}px;" onclick="openAlbumLightbox('${albKey}', ${tIdx})">
-                <video muted playsinline preload="metadata" src="${esc(it.url)}#t=0.1"></video>
-                <div class="album-play-badge"><span>▶</span></div>
-                <div class="album-vid-tag">🎬</div>
-              </div>`;
-          } else {
-            tileHtml += `
-              <div class="album-tile" data-msg-id="${it.id}" style="grid-column:span ${span};height:${hPx}px;" onclick="openAlbumLightbox('${albKey}', ${tIdx})">
-                <img src="${esc(it.url)}" loading="lazy" alt="" />
-              </div>`;
+      if (albItems.length === 3) {
+        gridCls = "album-grid alb-three";
+        tileHtml = albItems.map((it, tIdx) => it.kind === "video"
+          ? `<div class="album-tile" data-msg-id="${it.id}" onclick="openAlbumLightbox('${albKey}', ${tIdx})"><video muted playsinline preload="metadata" src="${esc(it.url)}#t=0.1"></video><div class="album-play-badge"><span>▶</span></div></div>`
+          : `<div class="album-tile" data-msg-id="${it.id}" onclick="openAlbumLightbox('${albKey}', ${tIdx})"><img src="${esc(it.url)}" loading="lazy" alt="" /></div>`
+        ).join("");
+      } else {
+        const rowsSpec = (albItems.length >= 5)
+          ? (albItems.length % 3 === 0 ? [1, 2, ...Array((albItems.length - 3) / 3).fill(3)] : computeAlbumRows(albItems.length))
+          : computeAlbumRows(albItems.length);
+        let tIdx = 0;
+        rowsSpec.forEach(colsInRow => {
+          const span = 6 / colsInRow;
+          const hPx = colsInRow === 1 ? 180 : (colsInRow === 2 ? 136 : 96);
+          for (let c = 0; c < colsInRow && tIdx < albItems.length; c++, tIdx++) {
+            const it = albItems[tIdx];
+            if (it.kind === "video") {
+              tileHtml += `<div class="album-tile" data-msg-id="${it.id}" style="grid-column:span ${span};height:${hPx}px;" onclick="openAlbumLightbox('${albKey}', ${tIdx})"><video muted playsinline preload="metadata" src="${esc(it.url)}#t=0.1"></video><div class="album-play-badge"><span>▶</span></div><div class="album-vid-tag">▶ Video</div></div>`;
+            } else {
+              tileHtml += `<div class="album-tile" data-msg-id="${it.id}" style="grid-column:span ${span};height:${hPx}px;" onclick="openAlbumLightbox('${albKey}', ${tIdx})"><img src="${esc(it.url)}" loading="lazy" alt="" /></div>`;
+            }
           }
-        }
-      });
+        });
+      }
 
       row.dataset.msgId = String(m.id);
-    row.innerHTML = `
+      row.innerHTML = `
         ${avatarHtml}
-        <div class="bubble">
-          <div class="bubble-head">
-            <span>${esc(m.sender_name || m.sender_id)}</span>
-            <span class="album-count-pill">${countParts.join(" • ")}</span>
-            <button class="bubble-menu-btn" title="Options">⋮</button>
-          </div>
-          <div class="album-grid">${tileHtml}</div>
-          <div class="bubble-foot">
-            <span>${esc(m.time_short || "")}</span>
-            ${seenHtml}
-          </div>
+        <div class="bubble tg-media-bubble">
+          ${senderNameHtml}
+          <button class="bubble-menu-btn" title="Options">⋮</button>
+          <div class="${gridCls}">${tileHtml}</div>
+          <div class="tg-media-time"><span>${esc(m.time_short || "")}</span>${seenHtml}</div>
         </div>
       `;
-      const bubble = row.querySelector(".bubble");
-      row.querySelector(".bubble-menu-btn").onclick = (e) => { e.stopPropagation(); showMsgMenu(m, e.clientX, e.clientY); };
-      bubble.oncontextmenu = (e) => {
-        e.preventDefault();
-        const tile = e.target.closest(".album-tile");
-        const targetMsg = tile ? (grp.find(x => String(x.id) === tile.dataset.msgId) || m) : m;
-        showMsgMenu(targetMsg, e.clientX, e.clientY);
-      };
+      bindBubbleMenu(row.querySelector(".bubble"), (e) => {
+        const tile = e.target && e.target.closest ? e.target.closest(".album-tile") : null;
+        return tile ? (grp.find(x => String(x.id) === tile.dataset.msgId) || m) : m;
+      });
       area.appendChild(row);
       return;
     }
 
-    let body = "";
     const mt = m.msg_type || "text";
-    if (mt === "image" && m.file_url) {
-      body = `<img class="bubble-img" src="${esc(m.file_url)}" onclick="openLightbox('${esc(m.file_url)}')" />`;
-    } else if (mt === "video" && m.file_url) {
-      body = `<video class="bubble-video" controls playsinline preload="metadata" src="${esc(m.file_url)}"></video>`;
-    } else if (mt === "voice" && m.file_url) {
-      body = `<audio class="bubble-audio" controls playsinline preload="metadata" src="${esc(m.file_url)}"></audio>`;
-    } else if (mt === "file" && m.file_url) {
-      body = `<a class="bubble-file" href="${esc(m.file_url)}" download="${esc(m.file_name)}">📎 ${esc(m.file_name || 'Download')}</a>`;
-    } else if (mt === "call") {
-      const isMiss = (m.content || "").includes("Missed") || (m.content || "").includes("Declined");
-      const bg = isMiss ? (isMe ? "rgba(239,68,68,0.28)" : "#fee2e2") : (isMe ? "rgba(255,255,255,0.18)" : "#e0f2fe");
-      const fg = isMiss ? (isMe ? "#fecaca" : "#dc2626") : (isMe ? "#ffffff" : "#0369a1");
-      body = `<div style="background:${bg};color:${fg};padding:7px 11px;border-radius:9px;font-weight:800;font-size:13.5px;margin-top:3px;">${esc(m.content || "📞 Call")}</div>`;
+
+    // 2. SINGLE BORDERLESS PHOTO OR VIDEO
+    if ((mt === "image" || mt === "video") && m.file_url) {
+      row.dataset.msgId = String(m.id);
+      const mediaTag = mt === "image"
+        ? `<img class="tg-single-img" src="${esc(m.file_url)}" loading="lazy" onclick="openLightbox('${esc(m.file_url)}')" alt="" />`
+        : `<video class="tg-single-video" controls playsinline preload="metadata" src="${esc(m.file_url)}"></video>`;
+      row.innerHTML = `
+        ${avatarHtml}
+        <div class="bubble tg-media-bubble">
+          ${senderNameHtml}
+          <button class="bubble-menu-btn" title="Options">⋮</button>
+          ${mediaTag}
+          <div class="tg-media-time"><span>${esc(m.time_short || "")}</span>${seenHtml}</div>
+        </div>
+      `;
+      bindBubbleMenu(row.querySelector(".bubble"), () => m);
+      area.appendChild(row);
+      return;
+    }
+
+    // 3. TELEGRAM WAVEFORM VOICE MESSAGE
+    if (mt === "voice" && m.file_url) {
+      const durTxt = (m.content && /\d+:\d+/.test(m.content)) ? m.content : "00:00";
+      const szTxt = _tgFmtSize(m.file_size);
+      const durMeta = szTxt ? `${durTxt}, ${szTxt}` : durTxt;
+      row.dataset.msgId = String(m.id);
+      row.innerHTML = `
+        ${avatarHtml}
+        <div class="bubble">
+          ${senderNameHtml}
+          <button class="bubble-menu-btn" title="Options">⋮</button>
+          <div class="tg-voice-box">
+            <button type="button" class="tg-voice-play" id="tg-vp-${m.id}" onclick="tgToggleVoice(${m.id}, '${esc(m.file_url)}')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+            <div class="tg-voice-mid">
+              <div class="tg-voice-top">
+                <div class="tg-waveform" id="tg-wf-${m.id}" onclick="tgSeekVoice(event, ${m.id}, '${esc(m.file_url)}')">${_tgWaveformHtml(m.id)}</div>
+                <button type="button" class="tg-voice-spd" onclick="event.stopPropagation();tgCycleVoiceSpeed(this, ${m.id})" title="Playback speed">${_tgVoiceSpeed}x</button>
+              </div>
+              <div class="tg-voice-meta">
+                <span id="tg-vdur-${m.id}" data-orig="${esc(durMeta)}" data-size="${esc(szTxt)}">${esc(durMeta)}</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><span>${esc(m.time_short || "")}</span>${seenHtml}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      bindBubbleMenu(row.querySelector(".bubble"), () => m);
+      area.appendChild(row);
+      return;
+    }
+
+    // 4. TELEGRAM CALL LOG CARD
+    if (mt === "call") {
+      row.dataset.msgId = String(m.id);
+      row.innerHTML = `
+        ${avatarHtml}
+        <div class="bubble">
+          ${senderNameHtml}
+          <button class="bubble-menu-btn" title="Options">⋮</button>
+          ${_tgRenderCallCard(m, isMe)}
+        </div>
+      `;
+      bindBubbleMenu(row.querySelector(".bubble"), () => m);
+      area.appendChild(row);
+      return;
+    }
+
+    // 5. FILE / LOCATION / TEXT (+ RICH YOUTUBE & LINK PREVIEW)
+    let body = "";
+    if (mt === "file" && m.file_url) {
+      const sz = _tgFmtSize(m.file_size);
+      body = `<a class="bubble-file" href="${esc(m.file_url)}" download="${esc(m.file_name)}">
+        <span class="bubble-file-ico">↓</span>
+        <span><div style="word-break:break-all;">${esc(m.file_name || "Download")}</div>${sz ? `<div style="font-size:11px;opacity:0.75;font-weight:500;">${esc(sz)}</div>` : ""}</span>
+      </a>`;
     } else if (mt === "location") {
       const link = m.content.startsWith("http") ? m.content : `https://www.google.com/maps/search/${encodeURIComponent(m.content)}`;
-      body = `<a class="bubble-file" href="${esc(link)}" target="_blank">📍 ${esc(m.content)}</a>`;
+      body = `<a class="bubble-file" href="${esc(link)}" target="_blank"><span class="bubble-file-ico" style="background:#ef4444;">📍</span><span>${esc(m.content)}</span></a>`;
     } else {
       let txt = m.content || "";
+      let mainTxt = txt;
       if (txt.startsWith("↩ ") || txt.startsWith("↪ ")) {
         const idx = txt.indexOf("\n");
         const q = idx > 0 ? txt.slice(0, idx) : txt;
-        const rest = idx > 0 ? txt.slice(idx + 1) : "";
-        body = `<div class="quote-box">${esc(q)}</div><div class="bubble-text">${esc(rest)}</div>`;
+        mainTxt = idx > 0 ? txt.slice(idx + 1) : "";
+        body = `<div class="quote-box">${esc(q)}</div><div class="bubble-text">${_tgLinkifyText(mainTxt)}</div>`;
       } else {
-        body = `<div class="bubble-text">${esc(txt)}</div>`;
+        body = `<div class="bubble-text">${_tgLinkifyText(txt)}</div>`;
+      }
+      const urlMatch = mainTxt.match(/(https?:\/\/[^\s<>'"()]+|www\.[^\s<>'"()]+)/i);
+      if (urlMatch) {
+        const rawU = urlMatch[0].replace(/[.,;:!?)\]}"']+$/, "");
+        const fullU = /^https?:\/\//i.test(rawU) ? rawU : ("https://" + rawU);
+        const ytId = _tgParseYoutubeId(fullU);
+        const cardId = `tg-lp-${m.id}`;
+        if (ytId) {
+          body += `<div class="tg-link-card" id="${cardId}" onclick="window.open('${esc(fullU)}','_blank')">
+            <div class="tg-lc-site">YouTube</div>
+            <div class="tg-lc-thumb-wrap"><img class="tg-lc-thumb" src="https://i.ytimg.com/vi/${esc(ytId)}/hqdefault.jpg" loading="lazy" alt=""/><div class="tg-lc-play"><span>▶</span></div></div>
+          </div>`;
+        } else {
+          body += `<div class="tg-link-card" id="${cardId}" style="display:none;" onclick="window.open('${esc(fullU)}','_blank')"></div>`;
+        }
+        pendingPreviews.push({ cardId, url: fullU });
       }
     }
 
@@ -3580,10 +4024,8 @@ function renderMessages(preserveScroll) {
     row.innerHTML = `
       ${avatarHtml}
       <div class="bubble">
-        <div class="bubble-head">
-          <span>${esc(m.sender_name || m.sender_id)}</span>
-          <button class="bubble-menu-btn" title="Options">⋮</button>
-        </div>
+        ${senderNameHtml}
+        <button class="bubble-menu-btn" title="Options">⋮</button>
         ${body}
         <div class="bubble-foot">
           <span>${esc(m.time_short || "")}</span>
@@ -3591,16 +4033,16 @@ function renderMessages(preserveScroll) {
         </div>
       </div>
     `;
-    const bubble = row.querySelector(".bubble");
-    row.querySelector(".bubble-menu-btn").onclick = (e) => { e.stopPropagation(); showMsgMenu(m, e.clientX, e.clientY); };
-    bubble.oncontextmenu = (e) => { e.preventDefault(); showMsgMenu(m, e.clientX, e.clientY); };
+    bindBubbleMenu(row.querySelector(".bubble"), () => m);
     area.appendChild(row);
   });
+
   if (!preserveScroll) {
     area.scrollTop = area.scrollHeight;
     _scrollUnreadCount = 0;
   }
   updateScrollDownBtn();
+  pendingPreviews.forEach(p => _tgHydrateLinkPreview(p.cardId, p.url));
 }
 
 function showMsgMenu(m, x, y) {

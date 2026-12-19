@@ -4749,6 +4749,124 @@ async def delete_chat(req: DeleteChatReq):
     return {"ok": True}
 
 
+def _file_size_for_url(file_url: str) -> int:
+    if not file_url:
+        return 0
+    try:
+        p = os.path.join(UPLOAD_DIR, os.path.basename(file_url))
+        if os.path.isfile(p):
+            return os.path.getsize(p)
+    except Exception:
+        pass
+    return 0
+
+
+_LINK_PREVIEW_CACHE: Dict[str, dict] = {}
+_YT_ID_RE = re.compile(
+    r"(?:youtube\.com/(?:watch\?[^#\s]*v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})",
+    re.IGNORECASE,
+)
+
+
+def _fetch_link_preview_sync(raw_url: str) -> dict:
+    url = (raw_url or "").strip()
+    if not url:
+        return {"ok": False}
+    if not url.lower().startswith(("http://", "https://")):
+        url = "https://" + url
+    if url in _LINK_PREVIEW_CACHE:
+        return _LINK_PREVIEW_CACHE[url]
+
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if not host or host in ("localhost",):
+        return {"ok": False}
+    try:
+        ipaddress.ip_address(host)
+        if _is_private_ip(host):
+            return {"ok": False}
+    except ValueError:
+        pass
+
+    res = {
+        "ok": False,
+        "url": url,
+        "site_name": host.replace("www.", "").replace("m.", ""),
+        "title": "",
+        "description": "",
+        "thumbnail": "",
+        "is_youtube": False,
+        "youtube_id": "",
+    }
+
+    yt_m = _YT_ID_RE.search(url)
+    if yt_m:
+        vid = yt_m.group(1)
+        res["is_youtube"] = True
+        res["youtube_id"] = vid
+        res["site_name"] = "YouTube"
+        res["thumbnail"] = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+        res["ok"] = True
+        try:
+            oembed_url = f"https://www.youtube.com/oembed?url={urllib.parse.quote(f'https://www.youtube.com/watch?v={vid}', safe='')}&format=json"
+            req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0 ToolChat/1.0"})
+            with urllib.request.urlopen(req, timeout=3.5) as resp:
+                od = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                res["title"] = (od.get("title") or "").strip()
+                author = (od.get("author_name") or "").strip()
+                if author:
+                    res["description"] = author
+                if od.get("thumbnail_url"):
+                    res["thumbnail"] = od["thumbnail_url"]
+        except Exception:
+            pass
+    else:
+        try:
+            ip_check = socket.gethostbyname(host)
+            if _is_private_ip(ip_check):
+                return {"ok": False}
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ToolChat/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=3.0) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").lower()
+                if "text/html" in ctype:
+                    chunk = resp.read(65536).decode("utf-8", errors="ignore")
+                    def _og(prop):
+                        m1 = re.search(rf'<meta[^>]+(?:property|name)=["\']{prop}["\'][^>]+content=["\']([^"\']+)["\']', chunk, re.I)
+                        if not m1:
+                            m1 = re.search(rf'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']{prop}["\']', chunk, re.I)
+                        return _html.unescape(m1.group(1).strip()) if m1 else ""
+                    title = _og("og:title") or _og("twitter:title")
+                    if not title:
+                        mt = re.search(r"<title[^>]*>(.*?)</title>", chunk, re.I | re.S)
+                        title = _html.unescape(re.sub(r"\s+", " ", mt.group(1)).strip()) if mt else ""
+                    desc = _og("og:description") or _og("description") or _og("twitter:description")
+                    img = _og("og:image") or _og("twitter:image")
+                    site = _og("og:site_name") or res["site_name"]
+                    if img and img.startswith("/"):
+                        img = f"{parsed.scheme}://{parsed.netloc}{img}"
+                    if title or desc or img:
+                        res["ok"] = True
+                        res["site_name"] = site[:60]
+                        res["title"] = title[:160]
+                        res["description"] = desc[:220]
+                        res["thumbnail"] = img if img.startswith(("http://", "https://")) else ""
+        except Exception:
+            pass
+
+    if len(_LINK_PREVIEW_CACHE) > 250:
+        _LINK_PREVIEW_CACHE.clear()
+    _LINK_PREVIEW_CACHE[url] = res
+    return res
+
+
+@app.get("/api/link_preview")
+async def get_link_preview(url: str):
+    return await asyncio.to_thread(_fetch_link_preview_sync, url)
+
+
 @app.get("/api/messages")
 async def get_messages(user_id: str, target_type: str, target_id: str, limit: int = 200):
     uid = user_id.strip().upper()
@@ -4794,6 +4912,7 @@ async def get_messages(user_id: str, target_type: str, target_id: str, limit: in
             "content": r["content"],
             "file_url": r["file_url"],
             "file_name": r["file_name"],
+            "file_size": _file_size_for_url(r["file_url"]),
             "album_id": r["album_id"] if "album_id" in r.keys() else "",
             "seen_by": _parse_seen_by(r["seen_by"]),
             "created_at": r["created_at"],
