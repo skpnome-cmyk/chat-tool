@@ -22,6 +22,7 @@
       --online: #22c55e;
       --danger: #ef4444;
       --app-h: 100dvh;
+      --vv-top: 0px;
       --sat: env(safe-area-inset-top, 0px);
       --sab: env(safe-area-inset-bottom, 0px);
       --sal: env(safe-area-inset-left, 0px);
@@ -30,16 +31,17 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     button, a { touch-action: manipulation; }
     html, body {
-      margin: 0; padding: 0; height: 100%; height: var(--app-h); width: 100%;
-      position: fixed; inset: 0; overscroll-behavior: none;
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      overscroll-behavior: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Khmer OS Siemreap", sans-serif;
       background: var(--primary); color: var(--text); overflow: hidden;
     }
 
     /* LOGIN SCREEN */
     #login-screen {
+      position: fixed; inset: 0;
       display: flex; align-items: center; justify-content: center;
-      height: 100%; overflow-y: auto;
+      overflow-y: auto;
       padding: calc(20px + var(--sat)) 20px calc(20px + var(--sab));
       background: linear-gradient(145deg, #003d5c 0%, #00557f 55%, #008dce 100%);
     }
@@ -128,10 +130,17 @@
 
     /* MAIN APP SHELL */
     #app-screen {
-      display: none; height: 100%; width: 100%; background: var(--primary);
+      display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      width: 100%; background: var(--primary);
       padding-top: var(--sat); padding-left: var(--sal); padding-right: var(--sar);
+      overflow: hidden;
     }
-    .app-layout { display: flex; height: 100%; width: 100%; background: var(--bg); }
+    body.kb-open #app-screen {
+      top: var(--vv-top, 0px);
+      bottom: auto;
+      height: var(--app-h);
+    }
+    .app-layout { display: flex; height: 100%; min-height: 0; width: 100%; background: var(--bg); }
 
     /* SIDEBAR */
     .sidebar {
@@ -369,7 +378,8 @@
     /* CHAT PANEL */
     .chat-panel {
       position: relative;
-      flex: 1; display: flex; flex-direction: column; min-width: 0; background: #e8eef5;
+      flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%;
+      overflow: hidden; background: #e8eef5;
     }
     .chat-header {
       display: flex; align-items: center; gap: 8px; padding: 8px 10px;
@@ -888,6 +898,7 @@
       display: flex; align-items: center; gap: 5px; padding: 8px 8px;
       background: #fff; border-top: 1px solid #cbd5e1;
       padding-bottom: max(10px, var(--sab));
+      flex-shrink: 0;
     }
     body.kb-open .composer { padding-bottom: 8px; }
     .composer input[type="text"] {
@@ -11537,16 +11548,54 @@ function scrollMessagesToBottom(smooth) {
 // IPHONE / MOBILE VIEWPORT & SAFE-AREA FIX (NOTCH / DYNAMIC ISLAND / KEYBOARD)
 // ==============================================================================
 (function initMobileSafeArea() {
+  let _baseViewportH = Math.max(
+    window.innerHeight || 0,
+    document.documentElement.clientHeight || 0,
+    (window.visualViewport && window.visualViewport.height) || 0
+  );
+  let _wasKbOpen = false;
+
   function syncViewport() {
     const vv = window.visualViewport;
-    const kbOpen = !!(vv && (window.innerHeight - vv.height) > 120);
+    const focusedInput = document.activeElement &&
+      (document.activeElement.tagName === "INPUT" ||
+       document.activeElement.tagName === "TEXTAREA" ||
+       document.activeElement.isContentEditable);
+
+    if (!focusedInput && vv && vv.height > 300) {
+      _baseViewportH = Math.max(_baseViewportH, Math.round(vv.height), window.innerHeight || 0);
+    }
+
+    const vvH = vv ? Math.round(vv.height) : window.innerHeight;
+    const refH = Math.max(_baseViewportH, window.innerHeight || 0, document.documentElement.clientHeight || 0);
+    const kbOpen = !!(vv && ((refH - vvH) > 100 || (focusedInput && vvH < refH - 60)));
+
     document.body.classList.toggle("kb-open", kbOpen);
     if (kbOpen && vv) {
-      document.documentElement.style.setProperty("--app-h", Math.round(vv.height) + "px");
+      try { window.scrollTo(0, 0); } catch (_) {}
+      const postTop = Math.max(0, Math.round(vv.offsetTop || 0));
+      const postH = Math.round(vv.height || vvH);
+      document.documentElement.style.setProperty("--app-h", postH + "px");
+      document.documentElement.style.setProperty("--vv-top", postTop + "px");
+      if (!_wasKbOpen) {
+        setTimeout(() => {
+          const area = document.getElementById("messages-area");
+          if (area) area.scrollTop = area.scrollHeight;
+        }, 60);
+      }
     } else {
-      document.documentElement.style.setProperty("--app-h", "100%");
+      document.documentElement.style.setProperty("--app-h", "100dvh");
+      document.documentElement.style.setProperty("--vv-top", "0px");
+      try { if (vv && vv.offsetTop > 0) window.scrollTo(0, 0); } catch (_) {}
     }
-    if (vv && vv.offsetTop > 0) window.scrollTo(0, 0);
+    _wasKbOpen = kbOpen;
+  }
+
+  function scheduleSync() {
+    syncViewport();
+    setTimeout(syncViewport, 60);
+    setTimeout(syncViewport, 180);
+    setTimeout(syncViewport, 360);
   }
 
   function verifyIosStandaloneSafeArea() {
@@ -11568,21 +11617,24 @@ function scrollMessagesToBottom(smooth) {
       document.documentElement.style.setProperty("--sat", "54px");
     }
     if (sab < 5 && window.screen && Math.max(window.screen.width, window.screen.height) >= 812) {
-      document.documentElement.style.setProperty("--sab", "20px");
+      document.documentElement.style.setProperty("--sab", "22px");
     }
   }
 
   syncViewport();
   verifyIosStandaloneSafeArea();
+  document.addEventListener("focusin", scheduleSync, true);
+  document.addEventListener("focusout", scheduleSync, true);
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", syncViewport);
     window.visualViewport.addEventListener("scroll", syncViewport);
   }
   window.addEventListener("resize", syncViewport);
   window.addEventListener("orientationchange", () => setTimeout(() => {
+    _baseViewportH = Math.max(window.innerHeight || 0, (window.visualViewport && window.visualViewport.height) || 0);
     syncViewport();
     verifyIosStandaloneSafeArea();
-  }, 150));
+  }, 180));
 })();
 </script>
 </body>
