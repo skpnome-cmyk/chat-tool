@@ -566,6 +566,23 @@
       font-size: 10.5px; font-weight: 800; cursor: pointer;
     }
     body.light-mode .tg-voice-spd { background: rgba(2,132,199,0.14); color: #0284c7; }
+    .tg-voice-stt-btn {
+      padding: 2px 6px; border-radius: 6px; border: none; flex-shrink: 0;
+      background: rgba(56,189,248,0.22); color: #7dd3fc;
+      font-size: 10.5px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 2px;
+    }
+    .tg-voice-stt-btn.open { background: #38bdf8; color: #0f172a; }
+    body.light-mode .tg-voice-stt-btn { background: rgba(2,132,199,0.14); color: #0284c7; }
+    body.light-mode .tg-voice-stt-btn.open { background: #0284c7; color: #ffffff; }
+    .tg-voice-transcript {
+      margin-top: 6px; padding: 6px 9px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.22); border-left: 2.5px solid #38bdf8;
+      font-size: 13px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+    }
+    body.light-mode .tg-voice-transcript {
+      background: rgba(2, 132, 199, 0.08); color: #0f172a;
+    }
     .tg-voice-meta {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       font-size: 11px; opacity: 0.82;
@@ -643,17 +660,228 @@
     }
     #reply-bar button { border: none; background: transparent; font-size: 16px; cursor: pointer; color: #0369a1; }
 
+    /* TELEGRAM VOICE RECORDING + VOICE-TO-TEXT DOCK */
     #voice-rec-bar {
-      display: none; align-items: center; justify-content: space-between; gap: 10px;
-      background: #fef2f2; border-top: 2px solid var(--danger);
-      padding: 8px 12px; font-size: 13px; color: #b91c1c; font-weight: 700;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      padding: 6px 10px calc(10px + var(--sab));
+      background: transparent;
+      z-index: 25;
+      flex-shrink: 0;
     }
-    #voice-rec-bar .vr-btns { display: flex; gap: 8px; }
-    #voice-rec-bar button {
-      border: none; border-radius: 7px; padding: 6px 12px; font-weight: 700; cursor: pointer; font-size: 12.5px;
+    body.kb-open #voice-rec-bar { padding-bottom: 8px; }
+    .vr-stt-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 46px;
+      margin: 0 58px 8px 0;
+      padding: 6px 6px 6px 10px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(24, 52, 86, 0.76), rgba(15, 23, 42, 0.84));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(96, 165, 250, 0.55);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255,255,255,0.22);
+      color: #ffffff;
     }
-    .vr-send { background: #16a34a; color: #fff; }
-    .vr-cancel { background: #64748b; color: #fff; }
+    body.light-mode .vr-stt-card {
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      border-color: #60a5fa;
+      box-shadow: 0 4px 18px rgba(2, 132, 199, 0.18);
+    }
+    .vr-stt-lang {
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.12);
+      color: inherit;
+      border-radius: 999px;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    body.light-mode .vr-stt-lang {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+    .vr-stt-text-wrap {
+      flex: 1;
+      min-width: 0;
+      max-height: 84px;
+      overflow-y: auto;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 2px;
+      padding: 2px 4px;
+    }
+    .vr-stt-text {
+      flex: 1;
+      min-width: 0;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.38;
+      outline: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .vr-stt-text:empty::before {
+      content: attr(data-placeholder);
+      color: rgba(226, 232, 240, 0.62);
+    }
+    body.light-mode .vr-stt-text:empty::before { color: #64748b; }
+    .vr-stt-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 18px;
+      border-radius: 2px;
+      background: #38bdf8;
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: vrCursorBlink 1s infinite;
+    }
+    @keyframes vrCursorBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+    .vr-stt-mini {
+      border: none;
+      background: rgba(255,255,255,0.14);
+      color: #e2e8f0;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    body.light-mode .vr-stt-mini { background: #e2e8f0; color: #0f172a; }
+    .vr-stt-action {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #ffffff;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.45);
+      transition: transform 0.12s;
+    }
+    .vr-stt-action:active { transform: scale(0.92); }
+    .vr-bottom-row {
+      display: flex;
+      align-items: center;
+      position: relative;
+      height: 52px;
+    }
+    .vr-rec-pill {
+      flex: 1;
+      height: 46px;
+      margin-right: 28px;
+      padding: 0 38px 0 14px;
+      border-radius: 999px;
+      background: rgba(24, 28, 36, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.32);
+    }
+    body.light-mode .vr-rec-pill {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+    }
+    .vr-pill-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .vr-rec-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #f43f5e; flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(244, 63, 94, 0.8);
+      animation: vrDotPulse 1s infinite;
+    }
+    .vr-rec-dot.paused { background: #f59e0b; box-shadow: none; animation: none; }
+    @keyframes vrDotPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+    #voice-rec-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      min-width: 66px;
+    }
+    .vr-pill-actions { display: flex; align-items: center; gap: 10px; }
+    .vr-cancel-txt {
+      background: none;
+      border: none;
+      color: #3b82f6;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+    .vr-pause-btn {
+      border: none;
+      background: rgba(255,255,255,0.12);
+      color: #e2e8f0;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    body.light-mode .vr-pause-btn { background: #f1f5f9; color: #334155; }
+    .vr-fab-wrap {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .vr-halo-1, .vr-halo-2 {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      transition: transform 0.08s ease-out;
+    }
+    .vr-halo-1 { background: rgba(59, 130, 246, 0.24); transform: scale(1.22); }
+    .vr-halo-2 { background: rgba(59, 130, 246, 0.14); transform: scale(1.42); }
+    .vr-send-fab {
+      position: relative;
+      z-index: 2;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 18px rgba(37, 99, 235, 0.55);
+      transition: transform 0.12s;
+    }
+    .vr-send-fab:active { transform: scale(0.93); }
 
     /* COMPOSER */
     .composer {
@@ -2324,10 +2552,35 @@
         </div>
 
         <div id="voice-rec-bar">
-          <span id="voice-rec-timer">🔴 កំពុងថតសំឡេង 00:00...</span>
-          <div class="vr-btns">
-            <button class="vr-send" onclick="stopAndSendVoice()">✅ ផ្ញើ (Send)</button>
-            <button class="vr-cancel" onclick="cancelVoiceRec()">✕ បោះបង់</button>
+          <div class="vr-stt-card" id="vr-stt-card">
+            <button type="button" class="vr-stt-lang" id="vr-stt-lang-btn" onclick="cycleSttLang()" title="Change Speech Language">🇰🇭 KM</button>
+            <div class="vr-stt-text-wrap" onclick="focusSttText()">
+              <span id="vr-stt-text" class="vr-stt-text" contenteditable="true" data-placeholder="Listening..." oninput="onSttManualEdit()"></span><span id="vr-stt-cursor" class="vr-stt-cursor"></span>
+            </div>
+            <button type="button" class="vr-stt-mini" id="vr-stt-dictate-btn" onclick="switchToDictateOnly()" title="Voice-to-Text Mode" style="display:none;">🎙️</button>
+            <button type="button" class="vr-stt-mini" id="vr-stt-to-box-btn" onclick="copySttToComposer()" title="Insert into Message Box" style="display:none;">✎</button>
+            <button type="button" class="vr-stt-action" id="vr-stt-action-btn" onclick="onSttCardAction()" title="Pause / Send Text">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="3.5" height="14" rx="1.7"/><rect x="10.25" y="3" width="3.5" height="18" rx="1.7"/><rect x="14.5" y="7" width="3.5" height="10" rx="1.7"/></svg>
+            </button>
+          </div>
+          <div class="vr-bottom-row">
+            <div class="vr-rec-pill">
+              <div class="vr-pill-left">
+                <span class="vr-rec-dot" id="vr-rec-dot"></span>
+                <span id="voice-rec-timer">0:00,00</span>
+              </div>
+              <div class="vr-pill-actions">
+                <button type="button" class="vr-cancel-txt" onclick="cancelVoiceRec()">Cancel</button>
+                <button type="button" class="vr-pause-btn" id="vr-pause-btn" onclick="toggleVoicePause()" title="Pause / Resume">⏸</button>
+              </div>
+            </div>
+            <div class="vr-fab-wrap">
+              <div class="vr-halo-2" id="vr-halo-2"></div>
+              <div class="vr-halo-1" id="vr-halo-1"></div>
+              <button type="button" class="vr-send-fab" id="vr-send-fab" onclick="stopAndSendVoice()" title="Send Voice Message">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -4446,6 +4699,7 @@ function renderMessages(preserveScroll) {
       const durTxt = (m.content && /\d+:\d+/.test(m.content)) ? m.content : "00:00";
       const szTxt = _tgFmtSize(m.file_size);
       const durMeta = szTxt ? `${durTxt}, ${szTxt}` : durTxt;
+      const hasTr = !!(m.transcript && String(m.transcript).trim());
       row.dataset.msgId = String(m.id);
       row.innerHTML = `
         ${avatarHtml}
@@ -4460,6 +4714,7 @@ function renderMessages(preserveScroll) {
               <div class="tg-voice-top">
                 <div class="tg-waveform" id="tg-wf-${m.id}" onclick="tgSeekVoice(event, ${m.id}, '${esc(m.file_url)}')">${_tgWaveformHtml(m.id)}</div>
                 <button type="button" class="tg-voice-spd" onclick="event.stopPropagation();tgCycleVoiceSpeed(this, ${m.id})" title="Playback speed">${_tgVoiceSpeed}x</button>
+                <button type="button" class="tg-voice-stt-btn" id="tg-vstt-btn-${m.id}" onclick="event.stopPropagation();tgToggleVoiceTranscript(${m.id})" title="Voice to Text">→A</button>
               </div>
               <div class="tg-voice-meta">
                 <span id="tg-vdur-${m.id}" data-orig="${esc(durMeta)}" data-size="${esc(szTxt)}">${esc(durMeta)}</span>
@@ -4467,6 +4722,7 @@ function renderMessages(preserveScroll) {
               </div>
             </div>
           </div>
+          <div class="tg-voice-transcript" id="tg-vtr-${m.id}" style="display:none;">${hasTr ? esc(m.transcript) : "<span style='opacity:0.7;'>No voice transcript recorded</span>"}</div>
         </div>
       `;
       bindBubbleMenu(row.querySelector(".bubble"), () => m);
@@ -4841,14 +5097,255 @@ function handleFileChosen(input) {
 }
 
 // =============================================================================
-// UNIVERSAL VOICE MESSAGE RECORDER (WAV 16kHz PCM — WORKS ON IPHONE, ANDROID & PC!)
+// TELEGRAM-STYLE VOICE CHAT RECORDER + LIVE VOICE-TO-TEXT (KH / EN / ZH)
 // =============================================================================
+const _STT_LANGS = [
+  { code: "km-KH", label: "🇰🇭 KM" },
+  { code: "en-US", label: "🇺🇸 EN" },
+  { code: "zh-CN", label: "🇨🇳 中文" },
+];
+let _sttLangIdx = Math.max(0, _STT_LANGS.findIndex(x => x.code === (localStorage.getItem("tc_stt_lang") || "km-KH")));
+let _sttRec = null;
+let _sttFinalText = "";
+let _sttInterimText = "";
+let _sttManualEdited = false;
+let _sttDictateOnly = false;
+let isRecPaused = false;
+let recAccumMs = 0;
+
+function _fmtRecCentisec(ms) {
+  const totalCs = Math.max(0, Math.floor(ms / 10));
+  const cs = totalCs % 100;
+  const totalSec = Math.floor(totalCs / 100);
+  const s = totalSec % 60;
+  const m = Math.floor(totalSec / 60);
+  return `${m}:${String(s).padStart(2, "0")},${String(cs).padStart(2, "0")}`;
+}
+
+function _getRecElapsedMs() {
+  if (!isRecordingVoice) return 0;
+  return recAccumMs + (isRecPaused ? 0 : Math.max(0, Date.now() - recStartTs));
+}
+
+function _updateSttCardControls() {
+  const txtEl = document.getElementById("vr-stt-text");
+  const curEl = document.getElementById("vr-stt-cursor");
+  const actBtn = document.getElementById("vr-stt-action-btn");
+  const toBoxBtn = document.getElementById("vr-stt-to-box-btn");
+  const txt = (txtEl ? txtEl.innerText : "").trim();
+  if (curEl) curEl.style.display = (isRecordingVoice && !isRecPaused) ? "inline-block" : "none";
+  if (toBoxBtn) toBoxBtn.style.display = txt ? "inline-flex" : "none";
+  if (actBtn) {
+    if (txt) {
+      actBtn.title = "Send Voice-to-Text Message";
+      actBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="margin-left:1px;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`;
+    } else if (isRecPaused) {
+      actBtn.title = "Resume Listening";
+      actBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+    } else {
+      actBtn.title = "Pause / Listen";
+      actBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="3.5" height="14" rx="1.7"/><rect x="10.25" y="3" width="3.5" height="18" rx="1.7"/><rect x="14.5" y="7" width="3.5" height="10" rx="1.7"/></svg>`;
+    }
+  }
+}
+
+function _renderSttText() {
+  const txtEl = document.getElementById("vr-stt-text");
+  if (!txtEl) return;
+  if (!_sttManualEdited) {
+    const combined = (_sttFinalText + (_sttInterimText ? (_sttFinalText ? " " : "") + _sttInterimText : "")).trim();
+    txtEl.textContent = combined;
+  }
+  const wrap = txtEl.parentElement;
+  if (wrap) wrap.scrollTop = wrap.scrollHeight;
+  _updateSttCardControls();
+}
+
+function onSttManualEdit() {
+  _sttManualEdited = true;
+  const txtEl = document.getElementById("vr-stt-text");
+  _sttFinalText = txtEl ? txtEl.innerText : "";
+  _sttInterimText = "";
+  _updateSttCardControls();
+}
+
+function focusSttText() {
+  const txtEl = document.getElementById("vr-stt-text");
+  if (txtEl && txtEl.innerText.trim()) txtEl.focus();
+}
+
+function cycleSttLang() {
+  _sttLangIdx = (_sttLangIdx + 1) % _STT_LANGS.length;
+  const cur = _STT_LANGS[_sttLangIdx];
+  localStorage.setItem("tc_stt_lang", cur.code);
+  const btn = document.getElementById("vr-stt-lang-btn");
+  if (btn) btn.textContent = cur.label;
+  if (isRecordingVoice && !isRecPaused) {
+    _stopStt();
+    setTimeout(() => _startStt(), 120);
+  }
+}
+
+function _startStt() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const txtEl = document.getElementById("vr-stt-text");
+  const dictBtn = document.getElementById("vr-stt-dictate-btn");
+  if (!SR) {
+    if (txtEl) txtEl.setAttribute("data-placeholder", "Voice recording (STT unavailable on this browser)");
+    if (dictBtn) dictBtn.style.display = "none";
+    return;
+  }
+  if (txtEl) txtEl.setAttribute("data-placeholder", "Listening...");
+  if (_sttRec) {
+    try { _sttRec.onend = null; _sttRec.stop(); } catch(_){}
+    _sttRec = null;
+  }
+  try {
+    const rec = new SR();
+    rec.lang = _STT_LANGS[_sttLangIdx].code;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = (ev) => {
+      let finAdd = "";
+      let interim = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const tr = ev.results[i][0] ? ev.results[i][0].transcript : "";
+        if (ev.results[i].isFinal) finAdd += tr;
+        else interim += tr;
+      }
+      if (finAdd) {
+        _sttManualEdited = false;
+        _sttFinalText = (_sttFinalText + (_sttFinalText ? " " : "") + finAdd.trim()).trim();
+      }
+      _sttInterimText = interim.trim();
+      if (!_sttManualEdited) _renderSttText();
+      else _updateSttCardControls();
+    };
+    rec.onerror = (ev) => {
+      const err = ev && ev.error ? ev.error : "";
+      if ((err === "audio-capture" || err === "not-allowed" || err === "aborted") && !_sttDictateOnly) {
+        if (txtEl) txtEl.setAttribute("data-placeholder", "Tap 🎙️ for Voice-to-Text");
+        if (dictBtn) dictBtn.style.display = "inline-flex";
+      }
+    };
+    rec.onend = () => {
+      if (isRecordingVoice && !isRecPaused && _sttRec === rec) {
+        setTimeout(() => {
+          if (isRecordingVoice && !isRecPaused) _startStt();
+        }, 160);
+      }
+    };
+    _sttRec = rec;
+    rec.start();
+  } catch (_) {}
+}
+
+function _stopStt() {
+  if (_sttRec) {
+    try { _sttRec.onend = null; _sttRec.stop(); } catch(_){}
+    _sttRec = null;
+  }
+}
+
+function switchToDictateOnly() {
+  if (!isRecordingVoice) return;
+  _sttDictateOnly = true;
+  // Release getUserMedia audio stream so mobile OS gives SpeechRecognition exclusive mic access
+  try { if (recNode) recNode.disconnect(); } catch(e){}
+  try { if (recSource) recSource.disconnect(); } catch(e){}
+  try { if (recStream) recStream.getTracks().forEach(t => t.stop()); } catch(e){}
+  try { if (recCtx) recCtx.close(); } catch(e){}
+  recNode = recSource = recStream = recCtx = null;
+  const dictBtn = document.getElementById("vr-stt-dictate-btn");
+  if (dictBtn) dictBtn.style.display = "none";
+  const txtEl = document.getElementById("vr-stt-text");
+  if (txtEl) txtEl.setAttribute("data-placeholder", "Listening (Voice-to-Text)...");
+  _startStt();
+}
+
+function toggleVoicePause() {
+  if (!isRecordingVoice) return;
+  const dot = document.getElementById("vr-rec-dot");
+  const pBtn = document.getElementById("vr-pause-btn");
+  if (!isRecPaused) {
+    recAccumMs += Math.max(0, Date.now() - recStartTs);
+    isRecPaused = true;
+    _stopStt();
+    sendChatActivity("idle");
+    if (dot) dot.classList.add("paused");
+    if (pBtn) pBtn.textContent = "▶";
+    _setVoiceHaloLevel(0);
+  } else {
+    isRecPaused = false;
+    recStartTs = Date.now();
+    sendChatActivity("recording_voice");
+    if (dot) dot.classList.remove("paused");
+    if (pBtn) pBtn.textContent = "⏸";
+    _startStt();
+  }
+  _updateSttCardControls();
+}
+
+function onSttCardAction() {
+  const txt = (document.getElementById("vr-stt-text")?.innerText || "").trim();
+  if (txt) {
+    sendVoiceSttText();
+  } else {
+    toggleVoicePause();
+  }
+}
+
+function copySttToComposer() {
+  const txt = (document.getElementById("vr-stt-text")?.innerText || "").trim();
+  if (!txt) return;
+  cancelVoiceRec();
+  const inp = document.getElementById("msg-input");
+  if (inp) {
+    inp.value = (inp.value ? inp.value + " " : "") + txt;
+    inp.focus();
+  }
+}
+
+async function sendVoiceSttText() {
+  const txt = (document.getElementById("vr-stt-text")?.innerText || "").trim();
+  if (!txt) {
+    await appAlert("សូមនិយាយ ឬបញ្ចូលអក្សរជាមុនសិន!");
+    return;
+  }
+  if (!activeTarget) return;
+  cancelVoiceRec();
+  const inp = document.getElementById("msg-input");
+  if (inp) {
+    inp.value = txt;
+    await sendText();
+  }
+}
+
+function tgToggleVoiceTranscript(msgId) {
+  const box = document.getElementById("tg-vtr-" + msgId);
+  const btn = document.getElementById("tg-vstt-btn-" + msgId);
+  if (!box) return;
+  const open = box.style.display === "none";
+  box.style.display = open ? "block" : "none";
+  if (btn) btn.classList.toggle("open", open);
+}
+
+function _setVoiceHaloLevel(rms) {
+  const h1 = document.getElementById("vr-halo-1");
+  const h2 = document.getElementById("vr-halo-2");
+  if (!h1 || !h2) return;
+  const lv = Math.min(1, Math.max(0, rms * 6.5));
+  h1.style.transform = `scale(${(1.16 + lv * 0.28).toFixed(3)})`;
+  h2.style.transform = `scale(${(1.32 + lv * 0.52).toFixed(3)})`;
+}
+
 async function toggleVoiceRecord() {
-  if (!activeTarget) { alert("សូមជ្រើសរើសអ្នកជជែកជាមុនសិន!"); return; }
+  if (!activeTarget) { appAlert("សូមជ្រើសរើសអ្នកជជែកជាមុនសិន!"); return; }
   if (isRecordingVoice) { stopAndSendVoice(); return; }
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert(
+    appAlert(
       "⚠️ Browser មិនអនុញ្ញាតឱ្យបើក Microphone លើ HTTP ធម្មតាទេ!\n\n" +
       "👉 សូមបើកតាម Link HTTPS (https://chat.bongpechchat.site) ដើម្បីថត Voice និង Call លើទូរស័ព្ទ!"
     );
@@ -4863,26 +5360,53 @@ async function toggleVoiceRecord() {
     recNode = recCtx.createScriptProcessor(4096, 1, 1);
     recPcmChunks = [];
     recNode.onaudioprocess = (e) => {
-      if (!isRecordingVoice) return;
+      if (!isRecordingVoice || isRecPaused) return;
       const input = e.inputBuffer.getChannelData(0);
       recPcmChunks.push(downsampleToInt16(input, recCtx.sampleRate, 16000));
+      let sum = 0;
+      for (let i = 0; i < input.length; i += 16) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / Math.max(1, input.length / 16));
+      _setVoiceHaloLevel(rms);
     };
     recSource.connect(recNode);
     recNode.connect(recCtx.destination);
 
     isRecordingVoice = true;
+    isRecPaused = false;
+    _sttDictateOnly = false;
+    _sttFinalText = "";
+    _sttInterimText = "";
+    _sttManualEdited = false;
+    recAccumMs = 0;
     recStartTs = Date.now();
     sendChatActivity("recording_voice");
     if (_voiceActInt) clearInterval(_voiceActInt);
-    _voiceActInt = setInterval(() => { if (isRecordingVoice) sendChatActivity("recording_voice"); }, 2200);
+    _voiceActInt = setInterval(() => { if (isRecordingVoice && !isRecPaused) sendChatActivity("recording_voice"); }, 2200);
+
+    const comp = document.querySelector(".composer");
+    if (comp) comp.style.display = "none";
     document.getElementById("voice-btn").classList.add("recording");
     document.getElementById("voice-rec-bar").style.display = "flex";
-    document.getElementById("voice-rec-timer").textContent = "🔴 កំពុងថតសំឡេង 00:00...";
+    const langBtn = document.getElementById("vr-stt-lang-btn");
+    if (langBtn) langBtn.textContent = _STT_LANGS[_sttLangIdx].label;
+    const dictBtn = document.getElementById("vr-stt-dictate-btn");
+    if (dictBtn) dictBtn.style.display = "none";
+    const dot = document.getElementById("vr-rec-dot");
+    if (dot) dot.classList.remove("paused");
+    const pBtn = document.getElementById("vr-pause-btn");
+    if (pBtn) pBtn.textContent = "⏸";
+    const txtEl = document.getElementById("vr-stt-text");
+    if (txtEl) txtEl.textContent = "";
+    _updateSttCardControls();
+
+    document.getElementById("voice-rec-timer").textContent = "0:00,00";
     recTimerInt = setInterval(() => {
-      document.getElementById("voice-rec-timer").textContent = `🔴 កំពុងថតសំឡេង ${fmtSec((Date.now() - recStartTs) / 1000)}...`;
-    }, 300);
+      document.getElementById("voice-rec-timer").textContent = _fmtRecCentisec(_getRecElapsedMs());
+    }, 55);
+
+    _startStt();
   } catch (e) {
-    alert("⚠️ មិនអាចបើក Microphone បានទេ (" + e.message + ")\nសូមចុច Allow Microphone ឬបើកតាម Link HTTPS!");
+    appAlert("⚠️ មិនអាចបើក Microphone បានទេ (" + e.message + ")\nសូមចុច Allow Microphone ឬបើកតាម Link HTTPS!");
     cleanupVoiceRec();
   }
 }
@@ -4890,6 +5414,9 @@ async function toggleVoiceRecord() {
 function cleanupVoiceRec() {
   const wasRec = isRecordingVoice;
   isRecordingVoice = false;
+  isRecPaused = false;
+  _sttDictateOnly = false;
+  _stopStt();
   if (_voiceActInt) { clearInterval(_voiceActInt); _voiceActInt = null; }
   if (wasRec) sendChatActivity("idle");
   if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = null; }
@@ -4898,22 +5425,32 @@ function cleanupVoiceRec() {
   try { if (recStream) recStream.getTracks().forEach(t => t.stop()); } catch(e){}
   try { if (recCtx) recCtx.close(); } catch(e){}
   recNode = recSource = recStream = recCtx = null;
+  _setVoiceHaloLevel(0);
   document.getElementById("voice-btn").classList.remove("recording");
   document.getElementById("voice-rec-bar").style.display = "none";
+  const comp = document.querySelector(".composer");
+  if (comp) comp.style.display = "flex";
 }
 
 function cancelVoiceRec() {
   recPcmChunks = [];
+  _sttFinalText = "";
+  _sttInterimText = "";
   cleanupVoiceRec();
 }
 
 async function stopAndSendVoice() {
   if (!isRecordingVoice) return;
-  const elapsed = Math.max(1, Math.round((Date.now() - recStartTs) / 1000));
+  if (_sttDictateOnly) {
+    await sendVoiceSttText();
+    return;
+  }
+  const transcript = (document.getElementById("vr-stt-text")?.innerText || "").trim();
+  const elapsed = Math.max(1, Math.round(_getRecElapsedMs() / 1000));
   const chunks = recPcmChunks.slice();
   cleanupVoiceRec();
 
-  if (!chunks.length) { alert("សំឡេងខ្លីពេក សូមថតម្តងទៀត!"); return; }
+  if (!chunks.length) { appAlert("សំឡេងខ្លីពេក សូមថតម្តងទៀត!"); return; }
   const wavBlob = encodeWavBlob(chunks, 16000);
   const fd = new FormData();
   fd.append("file", wavBlob, `voice_${Date.now()}.wav`);
@@ -4923,13 +5460,14 @@ async function stopAndSendVoice() {
       const info = await res.json();
       ws.send(JSON.stringify({
         action: "send_message", target_type: activeTarget.type, target_id: activeTarget.id,
-        msg_type: "voice", content: fmtSec(elapsed), file_url: info.file_url, file_name: info.file_name
+        msg_type: "voice", content: fmtSec(elapsed), file_url: info.file_url, file_name: info.file_name,
+        transcript
       }));
     } else {
-      alert("Upload voice failed!");
+      appAlert("Upload voice failed!");
     }
   } catch (e) {
-    alert("Voice upload error: " + e.message);
+    appAlert("Voice upload error: " + e.message);
   }
 }
 

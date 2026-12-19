@@ -265,6 +265,8 @@ def init_db():
             cur.execute("ALTER TABLE messages ADD COLUMN seen_by TEXT DEFAULT '[]'")
         if "album_id" not in msg_cols:
             cur.execute("ALTER TABLE messages ADD COLUMN album_id TEXT DEFAULT ''")
+        if "transcript" not in msg_cols:
+            cur.execute("ALTER TABLE messages ADD COLUMN transcript TEXT DEFAULT ''")
 
         user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
         for col_name, col_def in (
@@ -4920,6 +4922,7 @@ async def get_messages(user_id: str, target_type: str, target_id: str, limit: in
             "file_name": r["file_name"],
             "file_size": _file_size_for_url(r["file_url"]),
             "album_id": r["album_id"] if "album_id" in r.keys() else "",
+            "transcript": r["transcript"] if "transcript" in r.keys() else "",
             "seen_by": _parse_seen_by(r["seen_by"]),
             "created_at": r["created_at"],
             "time_short": _time_short(r["created_at"]),
@@ -5628,6 +5631,7 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                 file_url = str(data.get("file_url", ""))
                 file_name = str(data.get("file_name", ""))
                 album_id = str(data.get("album_id", "") or "").strip()[:64]
+                transcript = str(data.get("transcript", "") or "").strip()[:2000]
                 if not t_id:
                     continue
 
@@ -5665,10 +5669,10 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                     cur = conn.cursor()
                     cur.execute(
                         """
-                        INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, album_id, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, album_id, transcript, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (uid, t_type, t_id, msg_type, content, file_url, file_name, album_id, now),
+                        (uid, t_type, t_id, msg_type, content, file_url, file_name, album_id, transcript, now),
                     )
                     msg_id = cur.lastrowid
                     s_row = cur.execute(
@@ -5715,6 +5719,7 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                         "file_url": file_url,
                         "file_name": file_name,
                         "album_id": album_id,
+                        "transcript": transcript,
                         "seen_by": [],
                         "created_at": now,
                         "time_short": _time_short(now),
