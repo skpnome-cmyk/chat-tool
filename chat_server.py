@@ -4362,6 +4362,81 @@ async def create_group(req: CreateGroupReq):
     return {"ok": True, "group_id": gid, "name": name, "members": list(members_clean)}
 
 
+def _build_contact_last_preview(conn, last_msg, target_type: str, uid: str, peer_id: str, default_text: str = ""):
+    if not last_msg:
+        return {
+            "last_msg": default_text,
+            "last_msg_type": "text",
+            "last_sender_id": "",
+            "last_sender_name": "",
+            "last_time": "",
+            "last_seen": False,
+            "last_media_thumbs": [],
+            "last_media_count": 0,
+        }
+    sort_ts = last_msg["created_at"]
+    t_short = _time_short(sort_ts)
+    last_sender_id = str(last_msg["sender_id"] or "").upper()
+    s_row = conn.execute("SELECT username FROM users WHERE user_id = ?", (last_sender_id,)).fetchone()
+    last_sender_name = (s_row["username"] or last_sender_id) if s_row else last_sender_id
+    readers = [u for u in _parse_seen_by(last_msg["seen_by"]) if u != last_sender_id]
+    last_seen = len(readers) > 0
+    mt = (last_msg["msg_type"] or "text").lower()
+    alb_id = (last_msg["album_id"] if "album_id" in last_msg.keys() else "") or ""
+    thumbs = []
+    media_cnt = 0
+
+    if mt in ("image", "video"):
+        if alb_id:
+            if target_type == "group":
+                alb_rows = conn.execute(
+                    "SELECT msg_type, file_url FROM messages WHERE target_type='group' AND target_id=? AND album_id=? ORDER BY id ASC",
+                    (peer_id, alb_id),
+                ).fetchall()
+            else:
+                alb_rows = conn.execute(
+                    "SELECT msg_type, file_url FROM messages WHERE target_type='user' AND album_id=? AND ((sender_id=? AND target_id=?) OR (sender_id=? AND target_id=?)) ORDER BY id ASC",
+                    (alb_id, uid, peer_id, peer_id, uid),
+                ).fetchall()
+            media_cnt = len(alb_rows)
+            for ar in alb_rows[:2]:
+                if ar["file_url"]:
+                    thumbs.append({"kind": ar["msg_type"], "url": ar["file_url"]})
+        if not thumbs and last_msg["file_url"]:
+            thumbs.append({"kind": mt, "url": last_msg["file_url"]})
+            media_cnt = 1
+
+        if media_cnt >= 2:
+            all_img = all(t["kind"] == "image" for t in thumbs)
+            all_vid = all(t["kind"] == "video" for t in thumbs)
+            lbl = f"{media_cnt} Photos" if all_img else (f"{media_cnt} Videos" if all_vid else f"{media_cnt} Media")
+        else:
+            lbl = "Photo" if mt == "image" else "Video"
+    elif mt == "voice":
+        lbl = "Voice Message"
+    elif mt == "file":
+        lbl = last_msg["file_name"] or "File"
+    elif mt == "location":
+        lbl = "Location"
+    elif mt == "call":
+        lbl = last_msg["content"] or "Call"
+    else:
+        lbl = last_msg["content"] or ""
+
+    preview = f"{last_sender_name}: {lbl}" if (target_type == "group" and last_sender_name and mt == "text") else lbl
+    return {
+        "last_msg": preview,
+        "last_msg_type": mt,
+        "last_sender_id": last_sender_id,
+        "last_sender_name": last_sender_name,
+        "last_time": t_short,
+        "last_seen": last_seen,
+        "sort_ts": sort_ts,
+        "last_media_thumbs": thumbs,
+        "last_media_count": media_cnt,
+    }
+
+
 @app.get("/api/contacts/{user_id}")
 async def get_contacts(user_id: str):
     uid = user_id.strip().upper()
@@ -4410,7 +4485,7 @@ async def get_contacts(user_id: str):
                 continue
             last_msg = conn.execute(
                 """
-                SELECT sender_id, content, msg_type, file_name, seen_by, created_at
+                SELECT id, sender_id, content, msg_type, file_url, file_name, COALESCE(album_id,'') AS album_id, seen_by, created_at
                 FROM messages
                 WHERE target_type = 'user'
                   AND ((sender_id = ? AND target_id = ?) OR (sender_id = ? AND target_id = ?))
@@ -4418,32 +4493,12 @@ async def get_contacts(user_id: str):
                 """,
                 (uid, fid, fid, uid),
             ).fetchone()
-            preview = ""
-            t_short = ""
-            sort_ts = ""
-            last_sender_id = ""
-            last_seen = False
-            if last_msg:
-                sort_ts = last_msg["created_at"]
-                t_short = _time_short(sort_ts)
-                last_sender_id = str(last_msg["sender_id"] or "").upper()
-                readers = [u for u in _parse_seen_by(last_msg["seen_by"]) if u != last_sender_id]
-                last_seen = len(readers) > 0
-                mt = last_msg["msg_type"]
-                if mt == "image":
-                    preview = "[Image]"
-                elif mt == "video":
-                    preview = f"[Video] {last_msg['file_name']}"
-                elif mt == "voice":
-                    preview = f"🎤 Voice ({last_msg['content'] or 'audio'})"
-                elif mt == "file":
-                    preview = f"[File] {last_msg['file_name']}"
-                elif mt == "location":
-                    preview = "[Location]"
-                elif mt == "call":
-                    preview = last_msg["content"] or "📞 Call"
-                else:
-                    preview = last_msg["content"] or ""
+            pinfo = _build_contact_last_preview(conn, last_msg, "user", uid, fid, "")
+            preview = pinfo["last_msg"]
+            t_short = pinfo["last_time"]
+            sort_ts = pinfo.get("sort_ts", "")
+            last_sender_id = pinfo["last_sender_id"]
+            last_seen = pinfo["last_seen"]
             # Count unread messages from this friend to uid
             unread_rows = conn.execute(
                 "SELECT seen_by FROM messages WHERE target_type = 'user' AND sender_id = ? AND target_id = ?",
@@ -4464,6 +4519,10 @@ async def get_contacts(user_id: str):
                     "avatar_url": fr["avatar_url"] or "",
                     "online": manager.is_online(fid),
                     "last_msg": preview,
+                    "last_msg_type": pinfo["last_msg_type"],
+                    "last_sender_name": pinfo["last_sender_name"],
+                    "last_media_thumbs": pinfo["last_media_thumbs"],
+                    "last_media_count": pinfo["last_media_count"],
                     "last_time": t_short,
                     "last_sender_id": last_sender_id,
                     "last_seen": last_seen,
@@ -4504,35 +4563,19 @@ async def get_contacts(user_id: str):
             online_others = sum(1 for mid in member_ids if mid != uid and manager.is_online(mid))
             last_msg = conn.execute(
                 """
-                SELECT sender_id, content, msg_type, file_name, seen_by, created_at
+                SELECT id, sender_id, content, msg_type, file_url, file_name, COALESCE(album_id,'') AS album_id, seen_by, created_at
                 FROM messages
                 WHERE target_type = 'group' AND target_id = ?
                 ORDER BY id DESC LIMIT 1
                 """,
                 (gid,),
             ).fetchone()
-            preview = f"{cnt} members"
-            t_short = ""
-            sort_ts = gr["created_at"]
-            last_sender_id = ""
-            last_seen = False
-            if last_msg:
-                sort_ts = last_msg["created_at"]
-                t_short = _time_short(sort_ts)
-                last_sender_id = str(last_msg["sender_id"] or "").upper()
-                readers = [u for u in _parse_seen_by(last_msg["seen_by"]) if u != last_sender_id]
-                last_seen = len(readers) > 0
-                mt = last_msg["msg_type"]
-                if mt == "image":
-                    preview = f"{last_msg['sender_id']}: [Image]"
-                elif mt == "video":
-                    preview = f"{last_msg['sender_id']}: [Video] {last_msg['file_name']}"
-                elif mt == "voice":
-                    preview = f"{last_msg['sender_id']}: 🎤 Voice"
-                elif mt == "file":
-                    preview = f"{last_msg['sender_id']}: [File] {last_msg['file_name']}"
-                else:
-                    preview = f"{last_msg['sender_id']}: {last_msg['content']}"
+            pinfo = _build_contact_last_preview(conn, last_msg, "group", uid, gid, f"{cnt} members")
+            preview = pinfo["last_msg"]
+            t_short = pinfo["last_time"]
+            sort_ts = pinfo.get("sort_ts") or gr["created_at"]
+            last_sender_id = pinfo["last_sender_id"]
+            last_seen = pinfo["last_seen"]
             unread_rows = conn.execute(
                 "SELECT seen_by FROM messages WHERE target_type = 'group' AND target_id = ? AND sender_id != ?",
                 (gid, uid),
@@ -4552,6 +4595,10 @@ async def get_contacts(user_id: str):
                     "online": online_others > 0,
                     "online_count": online_total,
                     "last_msg": preview,
+                    "last_msg_type": pinfo["last_msg_type"],
+                    "last_sender_name": pinfo["last_sender_name"],
+                    "last_media_thumbs": pinfo["last_media_thumbs"],
+                    "last_media_count": pinfo["last_media_count"],
                     "last_time": t_short,
                     "last_sender_id": last_sender_id,
                     "last_seen": last_seen,

@@ -319,7 +319,22 @@
     .c-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .c-time { font-size: 11px; color: #cbd5e1; flex-shrink: 0; }
     .c-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px; }
-    .c-preview { font-size: 12px; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .c-preview {
+      font-size: 12.5px; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .prev-thumbs { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+    .prev-thumb {
+      position: relative; width: 17px; height: 17px; border-radius: 4px; overflow: hidden;
+      background: rgba(15, 23, 42, 0.45); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .prev-thumb img, .prev-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .prev-thumb-play {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 7px; color: #fff; background: rgba(0,0,0,0.28);
+    }
+    .prev-ico { width: 14px; height: 14px; flex-shrink: 0; opacity: 0.9; }
+    .prev-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .unread-badge {
       background: #ef4444; color: #fff; font-size: 11px; font-weight: 800;
       padding: 1px 7px; border-radius: 999px; flex-shrink: 0;
@@ -4336,6 +4351,35 @@ async function quickAddFriendById(fid) {
   }
 }
 
+function _renderContactPreviewHtml(c) {
+  const mt = c.last_msg_type || "text";
+  const thumbs = c.last_media_thumbs || [];
+  const rawTxt = c.last_msg || ("ID: " + c.id);
+  const sPrefix = (c.type === "group" && c.last_sender_name && mt !== "text" && mt !== "call")
+    ? `<span style="opacity:0.9;font-weight:600;flex-shrink:0;">${esc(c.last_sender_name)}:</span>`
+    : "";
+
+  if ((mt === "image" || mt === "video") && thumbs.length) {
+    const tHtml = thumbs.map(t => t.kind === "video"
+      ? `<span class="prev-thumb"><video muted playsinline preload="metadata" src="${esc(t.url)}#t=0.1"></video><span class="prev-thumb-play">▶</span></span>`
+      : `<span class="prev-thumb"><img src="${esc(t.url)}" loading="lazy" alt="" /></span>`
+    ).join("");
+    return `${sPrefix}<span class="prev-thumbs">${tHtml}</span><span class="prev-txt">${esc(rawTxt)}</span>`;
+  }
+  if (mt === "voice") {
+    const micSvg = `<svg class="prev-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/></svg>`;
+    return `${sPrefix}${micSvg}<span class="prev-txt">${esc(rawTxt)}</span>`;
+  }
+  if (mt === "file") {
+    const docSvg = `<svg class="prev-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`;
+    return `${sPrefix}${docSvg}<span class="prev-txt">${esc(rawTxt)}</span>`;
+  }
+  if (mt === "location") {
+    return `${sPrefix}<span class="prev-txt">📍 ${esc(rawTxt)}</span>`;
+  }
+  return `<span class="prev-txt">${esc(rawTxt)}</span>`;
+}
+
 function renderLiveOnlineBar() {
   const strip = document.getElementById("live-online-strip");
   if (!strip) return;
@@ -4450,7 +4494,7 @@ function renderContacts() {
     const actInfo = _chatActivityMap[`${c.type}:${c.id}`];
     const previewHtml = actInfo
       ? _renderActivityHtml(actInfo, c.type === "group")
-      : esc(c.last_msg || ("ID: " + c.id));
+      : _renderContactPreviewHtml(c);
     div.innerHTML = `
       ${avHtml}
       <div class="c-body">
@@ -5551,6 +5595,9 @@ function _fwdAllTargets() {
       avatar_url: c.avatar_url || "",
       online: !!c.online,
       last_msg: c.last_msg || "",
+      last_msg_type: c.last_msg_type || "text",
+      last_sender_name: c.last_sender_name || "",
+      last_media_thumbs: c.last_media_thumbs || [],
       last_time: c.last_time || "",
       pinned: !!c.pinned,
       muted: !!c.muted,
@@ -5648,7 +5695,7 @@ function renderForwardList() {
           <div class="fwd-name">${esc(t.name)}${icons}</div>
           <div class="fwd-time">${esc(t.last_time || "")}</div>
         </div>
-        <div class="fwd-sub">${esc(t.last_msg || ("ID: " + t.id))}</div>
+        <div class="fwd-sub" style="display:flex;align-items:center;gap:5px;">${t.isSaved ? esc(t.last_msg) : _renderContactPreviewHtml(t)}</div>
       </div>
       ${chkHtml}
     `;
