@@ -135,6 +135,16 @@
       padding-top: var(--sat); padding-left: var(--sal); padding-right: var(--sar);
       overflow: hidden;
     }
+    html.ios-standalone, html.ios-standalone body {
+      height: 100lvh;
+      height: var(--ios-full-h, 100lvh);
+    }
+    html.ios-standalone body:not(.kb-open) #app-screen {
+      top: 0;
+      bottom: auto;
+      height: 100lvh;
+      height: var(--ios-full-h, 100lvh);
+    }
     body.kb-open #app-screen {
       top: var(--vv-top, 0px);
       bottom: auto;
@@ -11601,9 +11611,23 @@ function scrollMessagesToBottom(smooth) {
   function verifyIosStandaloneSafeArea() {
     const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const physH = window.innerWidth > window.innerHeight
+      ? Math.min(window.screen.width || 0, window.screen.height || 0)
+      : Math.max(window.screen.width || 0, window.screen.height || 0);
     const isStandalone = window.navigator.standalone === true ||
-      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+      (window.matchMedia && (
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: fullscreen)").matches
+      )) ||
+      (isIos && physH >= 667 && (physH - (window.innerHeight || 0)) < 90);
+
+    document.documentElement.classList.toggle("ios-standalone", !!(isIos && isStandalone));
     if (!isIos || !isStandalone) return;
+
+    if (physH > 0) {
+      document.documentElement.style.setProperty("--ios-full-h", physH + "px");
+      _baseViewportH = Math.max(_baseViewportH, physH);
+    }
 
     const probe = document.createElement("div");
     probe.style.cssText = "position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);";
@@ -11616,8 +11640,8 @@ function scrollMessagesToBottom(smooth) {
     if (sat < 10) {
       document.documentElement.style.setProperty("--sat", "54px");
     }
-    if (sab < 5 && window.screen && Math.max(window.screen.width, window.screen.height) >= 812) {
-      document.documentElement.style.setProperty("--sab", "22px");
+    if (sab < 5 && physH >= 812) {
+      document.documentElement.style.setProperty("--sab", "26px");
     }
   }
 
