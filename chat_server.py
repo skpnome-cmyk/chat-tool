@@ -267,6 +267,10 @@ def init_db():
             cur.execute("ALTER TABLE messages ADD COLUMN album_id TEXT DEFAULT ''")
         if "transcript" not in msg_cols:
             cur.execute("ALTER TABLE messages ADD COLUMN transcript TEXT DEFAULT ''")
+        if "edited" not in msg_cols:
+            cur.execute("ALTER TABLE messages ADD COLUMN edited INTEGER DEFAULT 0")
+        if "is_pinned" not in msg_cols:
+            cur.execute("ALTER TABLE messages ADD COLUMN is_pinned INTEGER DEFAULT 0")
 
         user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
         for col_name, col_def in (
@@ -1175,6 +1179,21 @@ class GroupCallEndHttpReq(BaseModel):
 class VoiceTranscribeReq(BaseModel):
     lang: Optional[str] = "km-KH"
     force: Optional[bool] = False
+
+
+class MessageEditReq(BaseModel):
+    requester_id: str
+    content: str
+
+
+class MessagePinReq(BaseModel):
+    requester_id: str
+    pinned: Optional[bool] = None
+
+
+class BatchDeleteReq(BaseModel):
+    requester_id: str
+    msg_ids: List[int]
 
 
 _android_poll_seen: Dict[str, float] = {}
@@ -4928,6 +4947,8 @@ async def get_messages(user_id: str, target_type: str, target_id: str, limit: in
             "file_size": _file_size_for_url(r["file_url"]),
             "album_id": r["album_id"] if "album_id" in r.keys() else "",
             "transcript": r["transcript"] if "transcript" in r.keys() else "",
+            "edited": bool(r["edited"]) if "edited" in r.keys() else False,
+            "is_pinned": bool(r["is_pinned"]) if "is_pinned" in r.keys() else False,
             "seen_by": _parse_seen_by(r["seen_by"]),
             "created_at": r["created_at"],
             "time_short": _time_short(r["created_at"]),
@@ -5085,6 +5106,121 @@ async def delete_message(msg_id: int, requester_id: str = "ADMIN"):
     for r_uid in recipients:
         await manager.send_to_user(r_uid, ev)
     return {"ok": True, "msg_id": msg_id}
+
+
+@app.post("/api/messages/{msg_id}/edit")
+async def edit_message_api(msg_id: int, req: MessageEditReq):
+    req_uid = req.requester_id.strip().upper()
+    new_content = (req.content or "").strip()
+    if not new_content:
+        raise HTTPException(status_code=400, detail="Message text cannot be empty")
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (msg_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Message not found")
+        if req_uid != "ADMIN" and row["sender_id"].upper() != req_uid:
+            conn.close()
+            raise HTTPException(status_code=403, detail="You can only edit your own messages")
+        t_type = row["target_type"]
+        t_id = row["target_id"]
+        sender_id = row["sender_id"]
+        conn.execute("UPDATE messages SET content = ?, edited = 1 WHERE id = ?", (new_content, msg_id))
+        if t_type == "group":
+            m_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (t_id,)).fetchall()
+            recipients = {r["user_id"] for r in m_rows} | {sender_id, req_uid}
+        else:
+            recipients = {sender_id, t_id, req_uid}
+        conn.commit()
+        conn.close()
+
+    ev = {
+        "event": "message_edited",
+        "msg_id": msg_id,
+        "content": new_content,
+        "edited": True,
+        "target_type": t_type,
+        "target_id": t_id,
+    }
+    for r_uid in recipients:
+        await manager.send_to_user(r_uid, ev)
+    return {"ok": True, "msg_id": msg_id, "content": new_content}
+
+
+@app.post("/api/messages/{msg_id}/pin")
+async def pin_message_api(msg_id: int, req: MessagePinReq):
+    req_uid = req.requester_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (msg_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Message not found")
+        t_type = row["target_type"]
+        t_id = row["target_id"]
+        sender_id = row["sender_id"]
+        cur_pinned = bool(row["is_pinned"]) if "is_pinned" in row.keys() else False
+        new_pinned = (not cur_pinned) if req.pinned is None else bool(req.pinned)
+        if t_type == "group":
+            conn.execute("UPDATE messages SET is_pinned = 0 WHERE target_type = 'group' AND target_id = ?", (t_id,))
+            m_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (t_id,)).fetchall()
+            recipients = {r["user_id"] for r in m_rows} | {sender_id, req_uid}
+        else:
+            conn.execute(
+                "UPDATE messages SET is_pinned = 0 WHERE target_type = 'user' AND ((sender_id = ? AND target_id = ?) OR (sender_id = ? AND target_id = ?))",
+                (sender_id, t_id, t_id, sender_id),
+            )
+            recipients = {sender_id, t_id, req_uid}
+        conn.execute("UPDATE messages SET is_pinned = ? WHERE id = ?", (1 if new_pinned else 0, msg_id))
+        conn.commit()
+        conn.close()
+
+    ev = {
+        "event": "message_pinned",
+        "msg_id": msg_id,
+        "is_pinned": new_pinned,
+        "target_type": t_type,
+        "target_id": t_id,
+    }
+    for r_uid in recipients:
+        await manager.send_to_user(r_uid, ev)
+    return {"ok": True, "msg_id": msg_id, "is_pinned": new_pinned}
+
+
+@app.post("/api/messages/batch_delete")
+async def batch_delete_messages_api(req: BatchDeleteReq):
+    req_uid = req.requester_id.strip().upper()
+    ids = [int(x) for x in (req.msg_ids or []) if int(x) > 0]
+    if not ids:
+        return {"ok": True, "deleted_ids": []}
+    deleted_events = []
+    with _db_lock:
+        conn = _get_conn()
+        for mid in ids:
+            row = conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone()
+            if not row:
+                continue
+            if req_uid != "ADMIN" and row["sender_id"].upper() != req_uid:
+                continue
+            t_type = row["target_type"]
+            t_id = row["target_id"]
+            sender_id = row["sender_id"]
+            conn.execute("DELETE FROM messages WHERE id = ?", (mid,))
+            if t_type == "group":
+                m_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (t_id,)).fetchall()
+                recipients = {r["user_id"] for r in m_rows} | {sender_id, req_uid}
+            else:
+                recipients = {sender_id, t_id, req_uid}
+            deleted_events.append((mid, t_type, t_id, recipients))
+        conn.commit()
+        conn.close()
+
+    for mid, t_type, t_id, recipients in deleted_events:
+        ev = {"event": "message_deleted", "msg_id": mid, "target_type": t_type, "target_id": t_id}
+        for r_uid in recipients:
+            await manager.send_to_user(r_uid, ev)
+    return {"ok": True, "deleted_ids": [x[0] for x in deleted_events]}
 
 
 @app.post("/api/messages/clear")
