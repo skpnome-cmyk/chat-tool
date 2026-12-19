@@ -2144,9 +2144,51 @@ document.addEventListener("click", (e) => {
 });
 
 let fpMode = "admin";
-const savedRemember = localStorage.getItem("tool_chat_remember") === "1";
-const savedId = localStorage.getItem("tool_chat_uid") || "";
-const savedToken = localStorage.getItem("tool_chat_token") || "";
+function _setAuthCookie(name, val, days) {
+  try {
+    const maxAge = days > 0 ? Math.floor(days * 86400) : 0;
+    const sec = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${name}=${encodeURIComponent(val || "")}; path=/; max-age=${maxAge}; SameSite=Lax${sec}`;
+  } catch (_) {}
+}
+function _getAuthCookie(name) {
+  try {
+    const m = document.cookie.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : "";
+  } catch (_) { return ""; }
+}
+function _saveRememberSession(uid, token) {
+  if (!uid || !token) return;
+  try {
+    localStorage.setItem("tool_chat_remember", "1");
+    localStorage.setItem("tool_chat_uid", uid);
+    localStorage.setItem("tool_chat_token", token);
+  } catch (_) {}
+  _setAuthCookie("tc_rem", "1", 365);
+  _setAuthCookie("tc_uid", uid, 365);
+  _setAuthCookie("tc_tok", token, 365);
+}
+function _clearRememberSession(keepUid) {
+  try {
+    localStorage.removeItem("tool_chat_token");
+    if (!keepUid) {
+      localStorage.removeItem("tool_chat_remember");
+      localStorage.removeItem("tool_chat_uid");
+    }
+  } catch (_) {}
+  _setAuthCookie("tc_tok", "", 0);
+  if (!keepUid) {
+    _setAuthCookie("tc_rem", "", 0);
+    _setAuthCookie("tc_uid", "", 0);
+  }
+}
+
+const savedId = (localStorage.getItem("tool_chat_uid") || _getAuthCookie("tc_uid") || "").trim().toUpperCase();
+const savedToken = (localStorage.getItem("tool_chat_token") || _getAuthCookie("tc_tok") || "").trim();
+const savedRemember = (localStorage.getItem("tool_chat_remember") === "1") || (_getAuthCookie("tc_rem") === "1") || !!(savedId && savedToken);
+if (savedId && savedToken && savedRemember) {
+  _saveRememberSession(savedId, savedToken);
+}
 if (savedId) document.getElementById("login-id-input").value = savedId;
 document.getElementById("chk-remember").checked = savedRemember || !savedId;
 
@@ -2210,7 +2252,8 @@ if (_urlAutoLogin === "admin_local") {
     } catch(e){}
   })();
 } else if (savedRemember && savedId && savedToken) {
-  (async function autoLogin() {
+  (async function autoLogin(attempt) {
+    const errEl = document.getElementById("login-error");
     try {
       const res = await fetch("/api/login", {
         method: "POST", headers: {"Content-Type":"application/json"},
@@ -2219,13 +2262,25 @@ if (_urlAutoLogin === "admin_local") {
       if (res.ok) {
         const data = await res.json();
         currentUser = data.user;
-        if (data.token) localStorage.setItem("tool_chat_token", data.token);
+        _saveRememberSession(currentUser.user_id, data.token || savedToken);
+        if (errEl) errEl.textContent = "";
         enterApp();
-      } else {
-        localStorage.removeItem("tool_chat_token");
+      } else if (res.status === 401 || res.status === 403 || res.status === 404) {
+        // Real auth failure (revoked / password changed / banned) -> clear saved token only
+        _clearRememberSession(true);
+      } else if ((attempt || 0) < 6) {
+        // Server restarting (502/503/504) -> NEVER clear token! Retry automatically!
+        if (errEl) errEl.textContent = "🔄 Server updating... reconnecting automatically...";
+        setTimeout(() => autoLogin((attempt || 0) + 1), 1500);
       }
-    } catch(e){}
-  })();
+    } catch (e) {
+      // Transient network hiccup -> keep token & retry automatically
+      if ((attempt || 0) < 6) {
+        if (errEl) errEl.textContent = "🔄 Reconnecting...";
+        setTimeout(() => autoLogin((attempt || 0) + 1), 1500);
+      }
+    }
+  })(0);
 }
 
 function esc(s) {
@@ -2383,13 +2438,9 @@ async function doLogin() {
     if (!res.ok) { errEl.textContent = data.detail || "Login failed"; return; }
     currentUser = data.user;
     if (remember) {
-      localStorage.setItem("tool_chat_remember", "1");
-      localStorage.setItem("tool_chat_uid", currentUser.user_id);
-      if (data.token) localStorage.setItem("tool_chat_token", data.token);
+      _saveRememberSession(currentUser.user_id, data.token || "");
     } else {
-      localStorage.removeItem("tool_chat_remember");
-      localStorage.removeItem("tool_chat_uid");
-      localStorage.removeItem("tool_chat_token");
+      _clearRememberSession(false);
     }
     document.getElementById("login-pw-input").value = "";
     enterApp();
@@ -2405,7 +2456,7 @@ async function doLogout() {
     try { AndroidBridge.clearUser(); } catch(_){}
   }
   await disablePushNotifications(true);
-  localStorage.removeItem("tool_chat_token");
+  _clearRememberSession(true);
   if (ws) { try { ws.close(); } catch(e){} ws = null; }
   currentUser = null;
   activeTarget = null;

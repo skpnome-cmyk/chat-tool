@@ -658,7 +658,7 @@ def _record_user_session(
     ua_val = (user_agent or "").strip()[:360]
     device_label, platform = _parse_user_agent(ua_val)
     now = _now_str()
-    tok_hint = (session_token[:12] + "...") if session_token and len(session_token) > 12 else (session_token or "")
+    tok_hint = (session_token or "").strip()
     try:
         with _db_lock:
             conn = _get_conn()
@@ -752,7 +752,12 @@ def _get_user_sessions_report(uid: str):
         conn.close()
 
     user_info = dict(u_row)
-    sessions = [dict(r) for r in sess_rows]
+    sessions = []
+    for r in sess_rows:
+        d = dict(r)
+        st_tok = d.get("session_token") or ""
+        d["session_token"] = (st_tok[:8] + "...") if len(st_tok) > 8 else st_tok
+        sessions.append(d)
     # Fallback legacy record if user logged in before user_sessions table existed
     if not sessions and (user_info.get("last_ip") or user_info.get("last_loc_at")):
         sessions.append(
@@ -2168,11 +2173,18 @@ async def login_by_id(req: LoginReq, request: Request):
         stored_tok = row["session_token"] or ""
 
         authed = False
-        # 1. Remembered Session Token login
+        # 1. Remembered Session Token login (supports BOTH primary users.session_token AND multi-device user_sessions tokens!)
         if tok:
             if stored_tok and hmac.compare_digest(tok, stored_tok):
                 authed = True
-            elif not pw:
+            else:
+                sess_match = conn.execute(
+                    "SELECT id FROM user_sessions WHERE user_id = ? AND session_token = ? AND status = 'active' LIMIT 1",
+                    (uid, tok),
+                ).fetchone()
+                if sess_match:
+                    authed = True
+            if not authed and not pw:
                 conn.close()
                 raise HTTPException(
                     status_code=401,
@@ -2201,9 +2213,14 @@ async def login_by_id(req: LoginReq, request: Request):
                 detail="Password មិនត្រឹមត្រូវទេ! (បើភ្លេច Password សូមចុច Forgot Password)",
             )
 
-        # Keep existing token or issue a new secure session token for Remember Account
-        new_tok = stored_tok if (tok and stored_tok) else secrets.token_urlsafe(32)
-        if new_tok != stored_tok:
+        # Keep primary token stable across multi-device logins (ONLY issue new primary if empty)
+        # so logging in on Device B never logs out Device A!
+        if tok and authed:
+            new_tok = tok
+        elif stored_tok:
+            new_tok = stored_tok
+        else:
+            new_tok = secrets.token_urlsafe(32)
             conn.execute("UPDATE users SET session_token = ? WHERE user_id = ?", (new_tok, uid))
         conn.commit()
         conn.close()
@@ -3546,6 +3563,7 @@ async def forgot_password(req: ForgotPasswordReq):
                 "UPDATE users SET password_hash = ?, reset_requested = 0, reset_note = '', session_token = '' WHERE user_id = ?",
                 (_hash_secret(new_pw), uid),
             )
+            conn.execute("UPDATE user_sessions SET status = 'revoked' WHERE user_id = ? AND status = 'active'", (uid,))
             conn.commit()
             conn.close()
             return {"ok": True, "mode": "self_reset", "message": "✅ ប្តូរ Password ថ្មីជោគជ័យ! អ្នកអាច Login ឥឡូវនេះបាន។"}
