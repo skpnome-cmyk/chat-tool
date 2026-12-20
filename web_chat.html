@@ -10151,6 +10151,13 @@ async function toggleActiveChatMute() {
     if (c) c.muted = nextMuted;
     updateMuteButtonLabels();
     renderContacts();
+    appAlert(nextMuted ? "🔇 Notifications muted for this chat." : "🔔 Notifications unmuted for this chat.");
+  } catch (e) {
+    appAlert("Mute error: " + e.message);
+  }
+}
+function updateBlockButtonLabels() {
+  if (!activeTarget) return;
   const l1 = document.getElementById("fpm-block-label");
   const l2 = document.getElementById("fpm-more-block-label");
   if (activeTarget.type === "group") {
