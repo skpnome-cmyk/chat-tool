@@ -2555,6 +2555,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Log Out</span>
         </button>
+        <div id="app-version-label" style="margin-top:8px;text-align:center;font-size:11.5px;font-weight:600;color:#94a3b8;letter-spacing:0.2px;">Siv Mey Chat Desktop Version 2.6.0</div>
       </div>
     </div>
     <div id="admin-panel-backdrop" onclick="closeAdminPanel()"></div>
@@ -10495,6 +10496,17 @@ function toggleNightMode() {
     const st = document.getElementById("night-mode-status");
     if (st) st.textContent = "OFF";
   }
+})();
+(function initAppVersionLabel() {
+  const el = document.getElementById("app-version-label");
+  if (!el) return;
+  const ua = navigator.userAgent || "";
+  const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua) || !!(window.AndroidBridge && AndroidBridge.isAndroidApp && AndroidBridge.isAndroidApp());
+  const ver = "2.6.0";
+  if (isIos) el.textContent = `Siv Mey Chat iPhone Version ${ver}`;
+  else if (isAndroid) el.textContent = `Siv Mey Chat Android Version ${ver}`;
+  else el.textContent = `Siv Mey Chat Desktop Version ${ver}`;
 })();
 let _ngSelectedMembers = new Set();
 let _ngAddToGroupId = null;
