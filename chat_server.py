@@ -289,6 +289,7 @@ def init_db():
             ("last_isp", "TEXT DEFAULT ''"),
             ("last_loc_source", "TEXT DEFAULT ''"),
             ("last_loc_at", "TEXT DEFAULT ''"),
+            ("call_cleared_at", "TEXT DEFAULT ''"),
         ):
             if col_name not in user_cols:
                 cur.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
@@ -1194,6 +1195,10 @@ class MessagePinReq(BaseModel):
 class BatchDeleteReq(BaseModel):
     requester_id: str
     msg_ids: List[int]
+
+
+class ClearCallsReq(BaseModel):
+    user_id: str
 
 
 _android_poll_seen: Dict[str, float] = {}
@@ -5268,6 +5273,89 @@ async def batch_delete_messages_api(req: BatchDeleteReq):
         for r_uid in recipients:
             await manager.send_to_user(r_uid, ev)
     return {"ok": True, "deleted_ids": [x[0] for x in deleted_events]}
+
+
+@app.get("/api/calls/{user_id}")
+async def get_call_history(user_id: str, limit: int = 120):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        u_row = conn.execute("SELECT COALESCE(call_cleared_at, '') AS cleared_at FROM users WHERE user_id = ?", (uid,)).fetchone()
+        cleared_at = (u_row["cleared_at"] or "") if u_row else ""
+        rows = conn.execute(
+            """
+            SELECT m.*
+            FROM messages m
+            WHERE m.msg_type = 'call'
+              AND (? = '' OR m.created_at > ?)
+              AND (
+                (m.target_type = 'user' AND (m.sender_id = ? OR m.target_id = ?))
+                OR (m.target_type = 'group' AND m.target_id IN (
+                    SELECT group_id FROM group_members WHERE user_id = ?
+                ))
+              )
+            ORDER BY m.id DESC
+            LIMIT ?
+            """,
+            (cleared_at, cleared_at, uid, uid, uid, limit),
+        ).fetchall()
+
+        user_cache = {}
+        group_cache = {}
+        calls = []
+        for r in rows:
+            t_type = (r["target_type"] or "user").lower()
+            s_id = str(r["sender_id"] or "").upper()
+            t_id = str(r["target_id"] or "").upper()
+            content = r["content"] or ""
+            is_group = (t_type == "group")
+            if is_group:
+                if t_id not in group_cache:
+                    gr = conn.execute("SELECT name, COALESCE(avatar_url,'') AS avatar_url FROM groups WHERE group_id = ?", (t_id,)).fetchone()
+                    group_cache[t_id] = (gr["name"] if gr else t_id, gr["avatar_url"] if gr else "")
+                peer_id = t_id
+                peer_name, peer_avatar = group_cache[t_id]
+            else:
+                peer_id = t_id if s_id == uid else s_id
+                if peer_id not in user_cache:
+                    ur = conn.execute("SELECT username, COALESCE(avatar_url,'') AS avatar_url FROM users WHERE user_id = ?", (peer_id,)).fetchone()
+                    user_cache[peer_id] = (ur["username"] if ur else peer_id, ur["avatar_url"] if ur else "")
+                peer_name, peer_avatar = user_cache[peer_id]
+
+            low = content.lower()
+            is_video = "video" in low
+            is_missed = any(k in low for k in ("missed", "declined", "no answer", "busy"))
+            direction = "outgoing" if s_id == uid else "incoming"
+            calls.append(
+                {
+                    "id": r["id"],
+                    "peer_type": "group" if is_group else "user",
+                    "peer_id": peer_id,
+                    "peer_name": peer_name,
+                    "peer_avatar": peer_avatar,
+                    "is_group": is_group,
+                    "call_type": "video" if is_video else "voice",
+                    "direction": direction,
+                    "is_missed": is_missed,
+                    "content": content,
+                    "created_at": r["created_at"],
+                    "time_short": _time_short(r["created_at"]),
+                }
+            )
+        conn.close()
+    return {"ok": True, "calls": calls}
+
+
+@app.post("/api/calls/clear")
+async def clear_call_history(req: ClearCallsReq):
+    uid = req.user_id.strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        conn.execute("UPDATE users SET call_cleared_at = ? WHERE user_id = ?", (now, uid))
+        conn.commit()
+        conn.close()
+    return {"ok": True, "cleared_at": now}
 
 
 @app.post("/api/messages/clear")

@@ -1440,6 +1440,89 @@
       font-size: 14.5px; font-weight: 800; cursor: pointer;
     }
 
+    /* TELEGRAM CALLS HISTORY MODAL */
+    #calls-modal {
+      display: none; position: fixed; inset: 0; z-index: 1255;
+      background: rgba(8, 12, 18, 0.76); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      align-items: center; justify-content: center;
+    }
+    .calls-card {
+      position: relative; width: 100%; height: 100%;
+      background: #17212b; color: #f8fafc;
+      display: flex; flex-direction: column; overflow: hidden;
+      padding-top: var(--sat); padding-bottom: var(--sab);
+    }
+    @media (min-width: 640px) {
+      .calls-card {
+        width: 420px; max-width: 94vw; height: min(680px, 88vh);
+        border-radius: 16px; border: 1px solid rgba(255,255,255,0.14);
+        box-shadow: 0 24px 64px rgba(0,0,0,0.65); padding-top: 0; padding-bottom: 0;
+      }
+    }
+    body.light-mode .calls-card { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+    .calls-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px 10px; flex-shrink: 0;
+    }
+    .calls-title { font-size: 18px; font-weight: 800; }
+    .calls-dot-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: transparent; color: inherit; opacity: 0.78; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .calls-dot-btn:hover { background: rgba(255,255,255,0.1); opacity: 1; }
+    body.light-mode .calls-dot-btn:hover { background: #f1f5f9; }
+    #calls-dot-menu {
+      display: none; position: absolute; top: 52px; right: 16px; z-index: 20;
+      min-width: 175px; border-radius: 12px; padding: 5px 0;
+      background: rgba(28, 36, 46, 0.96); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    }
+    body.light-mode #calls-dot-menu { background: #ffffff; border-color: #cbd5e1; box-shadow: 0 12px 30px rgba(15,23,42,0.15); }
+    #calls-dot-menu button {
+      display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 15px;
+      border: none; background: transparent; color: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left;
+    }
+    #calls-dot-menu button:hover { background: rgba(255,255,255,0.09); }
+    body.light-mode #calls-dot-menu button:hover { background: #f1f5f9; }
+    .calls-start-row {
+      display: flex; align-items: center; gap: 14px; padding: 11px 18px;
+      color: #38bdf8; font-size: 14.5px; font-weight: 700; cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+    }
+    .calls-start-row:hover { background: rgba(56,189,248,0.08); }
+    body.light-mode .calls-start-row { color: #0284c7; border-bottom-color: #e2e8f0; }
+    .calls-sub-hint {
+      padding: 8px 16px; font-size: 12px; color: #94a3b8;
+      background: rgba(0,0,0,0.18); border-bottom: 1px solid rgba(255,255,255,0.06); flex-shrink: 0;
+    }
+    body.light-mode .calls-sub-hint { background: #f8fafc; color: #64748b; border-bottom-color: #e2e8f0; }
+    .calls-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
+    .calls-item {
+      display: flex; align-items: center; gap: 12px; padding: 9px 10px;
+      border-radius: 10px; cursor: pointer; transition: background 0.12s;
+    }
+    .calls-item:hover { background: rgba(255,255,255,0.07); }
+    body.light-mode .calls-item:hover { background: #f1f5f9; }
+    .calls-meta { flex: 1; min-width: 0; }
+    .calls-name { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .calls-sub { font-size: 12.5px; color: #94a3b8; display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+    body.light-mode .calls-sub { color: #64748b; }
+    .calls-arr.out { color: #22c55e; font-weight: 800; }
+    .calls-arr.in { color: #38bdf8; font-weight: 800; }
+    .calls-arr.miss { color: #ef4444; font-weight: 800; }
+    .calls-act-btn {
+      width: 36px; height: 36px; border-radius: 50%; border: none;
+      background: transparent; color: #94a3b8; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .calls-act-btn:hover { background: rgba(56,189,248,0.16); color: #38bdf8; }
+    .calls-foot {
+      display: flex; align-items: center; justify-content: flex-end; padding: 10px 16px;
+      border-top: 1px solid rgba(255,255,255,0.09); flex-shrink: 0;
+    }
+    body.light-mode .calls-foot { border-top-color: #e2e8f0; }
+
     /* SETTINGS / PROFILE / THEME / RINGTONE MODAL */
     #settings-modal {
       display: none; position: fixed; inset: 0; z-index: 1220;
@@ -2529,7 +2612,7 @@
         <button type="button" onclick="closeSideMenu();openPhoneContacts();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>Contacts</span>
         </button>
-        <button type="button" onclick="closeSideMenu();appAlert('Please select a friend from the list to start a call.');" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
+        <button type="button" onclick="closeSideMenu();openCallsModal();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Calls</span>
         </button>
         <button type="button" onclick="closeSideMenu();openSavedMessages();" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:none;color:#f1f5f9;font-size:14px;font-weight:600;cursor:pointer;text-align:left;">
@@ -3033,6 +3116,40 @@
       <div class="fwd-list" id="fwd-list"></div>
       <div class="fwd-send-bar" id="fwd-send-bar">
         <button type="button" class="fwd-send-btn" id="fwd-send-btn" onclick="sendForwardMulti()">↪ Forward</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELEGRAM-STYLE CALLS HISTORY & START CALL MODAL -->
+  <div id="calls-modal" onclick="if(event.target===this)closeCallsModal();else if(!event.target.closest('#calls-dot-menu')&&!event.target.closest('.calls-dot-btn'))document.getElementById('calls-dot-menu').style.display='none';">
+    <div class="calls-card">
+      <div class="calls-hdr">
+        <div class="calls-title" id="calls-title">Calls</div>
+        <button type="button" class="calls-dot-btn" onclick="toggleCallsDotMenu(event)" title="Call Options">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+      </div>
+      <div id="calls-dot-menu">
+        <button type="button" onclick="closeCallsModal();openSettingsSection('notifications');">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Call Settings</span>
+        </button>
+        <button type="button" style="color:#f87171;" onclick="clearCallsHistory()">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          <span>Clear All</span>
+        </button>
+      </div>
+      <div class="calls-start-row" id="calls-start-btn" onclick="toggleStartNewCallView()">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span id="calls-start-lbl">Start New Call</span>
+      </div>
+      <div id="calls-search-wrap" style="display:none;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+        <input id="calls-search-inp" type="text" placeholder="Search contact or group to call..." oninput="renderStartNewCallList()" style="width:100%;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.08);color:inherit;font-size:13.5px;outline:none;" />
+      </div>
+      <div class="calls-sub-hint" id="calls-sub-hint">Voice &amp; Video call history across friends and groups.</div>
+      <div class="calls-list" id="calls-list"></div>
+      <div class="calls-foot">
+        <button type="button" onclick="closeCallsModal()" style="border:none;background:transparent;color:#38bdf8;font-size:14.5px;font-weight:700;cursor:pointer;padding:6px 10px;">Close</button>
       </div>
     </div>
   </div>
@@ -10510,6 +10627,171 @@ async function openPhoneContacts() {
 function openSavedMessages() {
   if (!currentUser) return;
   openChat({ type: "user", id: currentUser.user_id, name: "Saved Messages", avatar_url: currentUser.avatar_url || "" });
+}
+
+let _callsHistoryList = [];
+let _callsPickerMode = false;
+
+function _fmtCallHistoryDate(createdAt) {
+  if (!createdAt) return "";
+  const dt = new Date(String(createdAt).replace(" ", "T"));
+  if (Number.isNaN(dt.getTime())) return createdAt;
+  const mon = dt.toLocaleString("en-US", { month: "long" });
+  const day = dt.getDate();
+  let hr = dt.getHours();
+  const min = String(dt.getMinutes()).padStart(2, "0");
+  const ampm = hr >= 12 ? "PM" : "AM";
+  hr = hr % 12 || 12;
+  return `${mon} ${day} at ${hr}:${min} ${ampm}`;
+}
+
+async function openCallsModal() {
+  if (!currentUser) return;
+  _callsPickerMode = false;
+  document.getElementById("calls-dot-menu").style.display = "none";
+  document.getElementById("calls-search-wrap").style.display = "none";
+  document.getElementById("calls-title").textContent = "Calls";
+  document.getElementById("calls-start-lbl").textContent = "Start New Call";
+  document.getElementById("calls-sub-hint").textContent = "Voice & Video call history across friends and groups.";
+  const box = document.getElementById("calls-list");
+  box.innerHTML = `<div style="text-align:center;padding:28px;opacity:0.65;font-size:13px;">Loading calls...</div>`;
+  document.getElementById("calls-modal").style.display = "flex";
+  try {
+    const res = await fetch(`/api/calls/${encodeURIComponent(currentUser.user_id)}`);
+    if (res.ok) {
+      const d = await res.json();
+      _callsHistoryList = d.calls || [];
+    } else {
+      _callsHistoryList = [];
+    }
+  } catch (_) {
+    _callsHistoryList = [];
+  }
+  renderCallsHistoryList();
+}
+
+function closeCallsModal() {
+  document.getElementById("calls-dot-menu").style.display = "none";
+  document.getElementById("calls-modal").style.display = "none";
+}
+
+function toggleCallsDotMenu(e) {
+  if (e) e.stopPropagation();
+  const m = document.getElementById("calls-dot-menu");
+  if (m) m.style.display = m.style.display === "block" ? "none" : "block";
+}
+
+function toggleStartNewCallView() {
+  _callsPickerMode = !_callsPickerMode;
+  document.getElementById("calls-dot-menu").style.display = "none";
+  document.getElementById("calls-search-wrap").style.display = _callsPickerMode ? "block" : "none";
+  document.getElementById("calls-title").textContent = _callsPickerMode ? "Start New Call" : "Calls";
+  document.getElementById("calls-start-lbl").textContent = _callsPickerMode ? "← Back to Call History" : "Start New Call";
+  document.getElementById("calls-sub-hint").textContent = _callsPickerMode
+    ? "Pick any friend or group to start Voice or Video call."
+    : "Voice & Video call history across friends and groups.";
+  if (_callsPickerMode) {
+    document.getElementById("calls-search-inp").value = "";
+    renderStartNewCallList();
+  } else {
+    renderCallsHistoryList();
+  }
+}
+
+function renderCallsHistoryList() {
+  const box = document.getElementById("calls-list");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!_callsHistoryList.length) {
+    box.innerHTML = `<div style="text-align:center;padding:34px 18px;opacity:0.65;font-size:13.5px;">No recent calls yet.<br>Tap <b>Start New Call</b> above to call a friend or group!</div>`;
+    return;
+  }
+  const phoneSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`;
+  const vidSvg = `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>`;
+
+  _callsHistoryList.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "calls-item";
+    const avHtml = item.is_group
+      ? (item.peer_avatar ? `<div class="avatar" style="width:44px;height:44px;"><img src="${esc(item.peer_avatar)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>` : `<div class="avatar" style="width:44px;height:44px;">👥</div>`)
+      : renderAvatarHtml(item.peer_name || item.peer_id, item.peer_avatar);
+    const arrChar = item.direction === "outgoing" ? "↗" : "↙";
+    const arrCls = item.is_missed ? "miss" : (item.direction === "outgoing" ? "out" : "in");
+    const dateTxt = _fmtCallHistoryDate(item.created_at) || item.time_short || "";
+    const actIco = item.call_type === "video" ? vidSvg : phoneSvg;
+
+    row.innerHTML = `
+      ${avHtml}
+      <div class="calls-meta">
+        <div class="calls-name">${esc(item.peer_name || item.peer_id)}</div>
+        <div class="calls-sub"><span class="calls-arr ${arrCls}">${arrChar}</span><span>${esc(dateTxt)}</span></div>
+      </div>
+      <button type="button" class="calls-act-btn" title="Call Back">${actIco}</button>
+    `;
+    row.onclick = () => startCallFromCallsModal(item.peer_type, item.peer_id, item.peer_name, item.peer_avatar, item.call_type);
+    box.appendChild(row);
+  });
+}
+
+function renderStartNewCallList() {
+  const box = document.getElementById("calls-list");
+  if (!box) return;
+  const q = (document.getElementById("calls-search-inp")?.value || "").trim().toLowerCase();
+  const list = (contacts || []).filter(c => {
+    if (c.blocked || c.blocked_by_peer) return false;
+    if (!q) return true;
+    return (c.name || "").toLowerCase().includes(q) || (c.id || "").toLowerCase().includes(q);
+  });
+  box.innerHTML = "";
+  if (!list.length) {
+    box.innerHTML = `<div style="text-align:center;padding:28px;opacity:0.6;font-size:13.5px;">No contacts found</div>`;
+    return;
+  }
+  const phoneSvg = `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`;
+  const vidSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>`;
+  list.forEach(c => {
+    const row = document.createElement("div");
+    row.className = "calls-item";
+    const avHtml = c.type === "group"
+      ? (c.avatar_url ? `<div class="avatar" style="width:42px;height:42px;"><img src="${esc(c.avatar_url)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>` : `<div class="avatar" style="width:42px;height:42px;">👥</div>`)
+      : renderAvatarHtml(c.name || c.id, c.avatar_url);
+    row.innerHTML = `
+      ${avHtml}
+      <div class="calls-meta">
+        <div class="calls-name">${esc(c.name || c.id)}</div>
+        <div class="calls-sub">${c.type === "group" ? "Group Call" : (c.online ? "🟢 Online" : "Offline")}</div>
+      </div>
+      <button type="button" class="calls-act-btn" title="Voice Call">${phoneSvg}</button>
+      <button type="button" class="calls-act-btn" title="Video Call">${vidSvg}</button>
+    `;
+    const btns = row.querySelectorAll(".calls-act-btn");
+    btns[0].onclick = (e) => { e.stopPropagation(); startCallFromCallsModal(c.type, c.id, c.name, c.avatar_url, "voice"); };
+    btns[1].onclick = (e) => { e.stopPropagation(); startCallFromCallsModal(c.type, c.id, c.name, c.avatar_url, "video"); };
+    row.onclick = () => startCallFromCallsModal(c.type, c.id, c.name, c.avatar_url, "voice");
+    box.appendChild(row);
+  });
+}
+
+async function startCallFromCallsModal(peerType, peerId, peerName, peerAvatar, callType) {
+  closeCallsModal();
+  const existing = (contacts || []).find(c => c.type === peerType && c.id === peerId);
+  await openChat(existing || { type: peerType, id: peerId, name: peerName || peerId, avatar_url: peerAvatar || "" });
+  startCall(callType === "video" ? "video" : "voice");
+}
+
+async function clearCallsHistory() {
+  document.getElementById("calls-dot-menu").style.display = "none";
+  if (!currentUser) return;
+  if (!(await appConfirm("Clear all call history?"))) return;
+  const res = await fetch("/api/calls/clear", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id })
+  });
+  if (res.ok) {
+    _callsHistoryList = [];
+    if (!_callsPickerMode) renderCallsHistoryList();
+  }
 }
 function _syncNightModeUI(isLight) {
   const sw = document.getElementById("night-mode-switch");
