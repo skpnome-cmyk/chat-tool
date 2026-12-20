@@ -1653,16 +1653,24 @@ def _find_download_file(filename: str) -> str:
 @app.get("/api/download/info")
 async def download_info():
     apk_p = _find_download_file("Tool_Chat.apk")
+    setup_p = _find_download_file("Siv_Mey_Chat_Setup.exe")
     exe_p = _find_download_file("Tool_Chat_Agent.exe")
+    win_p = setup_p or exe_p
+    win_url = "/download/Siv_Mey_Chat_Setup.exe" if setup_p else "/download/Tool_Chat_Agent.exe"
     return {
         "ok": True,
         "ios_profile_url": "/download/Tool_Chat.mobileconfig",
         "android_apk_available": bool(apk_p),
         "android_apk_url": "/download/Tool_Chat.apk",
         "android_apk_kb": round(os.path.getsize(apk_p) / 1024.0, 1) if apk_p else 0,
-        "windows_exe_available": bool(exe_p),
-        "windows_exe_url": "/download/Tool_Chat_Agent.exe",
-        "windows_exe_mb": round(os.path.getsize(exe_p) / (1024.0 * 1024.0), 2) if exe_p else 0,
+        "windows_setup_available": bool(setup_p),
+        "windows_setup_url": "/download/Siv_Mey_Chat_Setup.exe",
+        "windows_setup_mb": round(os.path.getsize(setup_p) / (1024.0 * 1024.0), 2) if setup_p else 0,
+        "windows_exe_available": bool(win_p),
+        "windows_exe_url": win_url,
+        "windows_exe_mb": round(os.path.getsize(win_p) / (1024.0 * 1024.0), 2) if win_p else 0,
+        "windows_agent_available": bool(exe_p),
+        "windows_agent_mb": round(os.path.getsize(exe_p) / (1024.0 * 1024.0), 2) if exe_p else 0,
     }
 
 
@@ -1759,9 +1767,22 @@ async def download_android_apk():
     )
 
 
+@app.get("/download/Siv_Mey_Chat_Setup.exe")
+async def download_windows_setup_exe():
+    setup_p = _find_download_file("Siv_Mey_Chat_Setup.exe") or _find_download_file("Tool_Chat_Agent.exe")
+    if not setup_p:
+        raise HTTPException(status_code=404, detail="Siv_Mey_Chat_Setup.exe not found on server")
+    return FileResponse(
+        setup_p,
+        media_type="application/octet-stream",
+        filename=os.path.basename(setup_p),
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
 @app.get("/download/Tool_Chat_Agent.exe")
 async def download_windows_exe():
-    exe_p = _find_download_file("Tool_Chat_Agent.exe")
+    exe_p = _find_download_file("Tool_Chat_Agent.exe") or _find_download_file("Siv_Mey_Chat_Setup.exe")
     if not exe_p:
         raise HTTPException(status_code=404, detail="Tool_Chat_Agent.exe not found on server")
     return FileResponse(

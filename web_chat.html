@@ -2124,7 +2124,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="#22c55e"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-2.86-1.21-6.08-1.21-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
             <span>Android</span>
           </a>
-          <a href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+          <a href="/download/Siv_Mey_Chat_Setup.exe" download="Siv_Mey_Chat_Setup.exe" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
             <svg width="14" height="14" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9" fill="#38bdf8"/><rect x="13" y="2" width="9" height="9" fill="#6366f1"/><rect x="2" y="13" width="9" height="9" fill="#3b82f6"/><rect x="13" y="13" width="9" height="9" fill="#7c3aed"/></svg>
             <span>Window</span>
           </a>
@@ -2523,7 +2523,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="#22c55e"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-2.86-1.21-6.08-1.21-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
             <span>Android</span>
           </a>
-          <a href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
+          <a href="/download/Siv_Mey_Chat_Setup.exe" download="Siv_Mey_Chat_Setup.exe" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;background:#004e7c;color:#fff;text-decoration:none;font-size:13px;font-weight:700;border-radius:4px;">
             <svg width="14" height="14" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9" fill="#38bdf8"/><rect x="13" y="2" width="9" height="9" fill="#6366f1"/><rect x="2" y="13" width="9" height="9" fill="#3b82f6"/><rect x="13" y="13" width="9" height="9" fill="#7c3aed"/></svg>
             <span>Window</span>
           </a>
@@ -3224,12 +3224,13 @@
       <div class="set-sec" data-sec="install">
         <div class="set-sec-title">📲 Install App (Windows • Apple • Android)</div>
         <div class="set-row" style="margin-bottom:6px;">
-          <a href="/download/Tool_Chat_Agent.exe" download="Tool_Chat_Agent.exe" class="set-btn" style="background:#173c73;text-decoration:none;">💻 WINDOW</a>
+          <a href="/download/Siv_Mey_Chat_Setup.exe" download="Siv_Mey_Chat_Setup.exe" class="set-btn" style="background:#173c73;text-decoration:none;">💻 WINDOW</a>
           <a href="/download/Tool_Chat.mobileconfig" onclick="showIosProfileTip()" class="set-btn" style="background:#0d1626;text-decoration:none;">🍎 APPLE</a>
           <a href="/download/Tool_Chat.apk" download="Tool_Chat.apk" class="set-btn green" style="text-decoration:none;">🤖 ANDROID</a>
         </div>
         <div style="font-size:11px;color:#64748b;line-height:1.45;">
           🍎 <b>iPhone:</b> ចុច Download → Allow → <b>Settings → Profile Downloaded → Install</b> <i>(បើចង់បាន Lock-Screen Notification សូមប្រើ Share → Add to Home Screen)</i><br>
+          💻 <b>Windows:</b> ចុច Download <b>Siv_Mey_Chat_Setup.exe</b> → បើកដំឡើង (Inno Setup)<br>
           🤖 <b>Android:</b> ចុច Download <b>Tool_Chat.apk</b> → បើកដំឡើងផ្ទាល់បានភ្លាម!
         </div>
       </div>
@@ -10052,196 +10053,6 @@ function openFriendReqChat(uid) {
     return;
   }
   const rq = (_pendingFriendRequests || []).find(r => String(r.user_id).toUpperCase() === String(uid).toUpperCase());
-  openChat({
-    type: "user",
-    id: uid,
-    name: rq ? (rq.username || uid) : uid,
-    avatar_url: rq ? (rq.avatar_url || "") : "",
-    online: rq ? !!rq.online : false,
-    pending_request: true
-  });
-}
-function updateChatConfirmBar() {
-  const bar = document.getElementById("chat-confirm-bar");
-  const txt = document.getElementById("chat-confirm-text");
-  if (!bar) return;
-  if (!activeTarget || activeTarget.type !== "user") {
-    bar.style.display = "none";
-    return;
-  }
-  const aid = String(activeTarget.id || "").toUpperCase();
-  const match = (_pendingFriendRequests || []).find(r => String(r.user_id).toUpperCase() === aid);
-  if (match) {
-    if (txt) txt.textContent = `👋 ${match.username || match.user_id} sent you a friend request`;
-    bar.style.display = "flex";
-  } else {
-    bar.style.display = "none";
-  }
-}
-async function confirmActiveChatFriend() {
-  if (!activeTarget || activeTarget.type !== "user") return;
-  await confirmFriendRequest(activeTarget.id);
-}
-async function declineActiveChatFriend() {
-  if (!activeTarget || activeTarget.type !== "user") return;
-  await rejectFriendRequest(activeTarget.id);
-  refreshContacts();
-  backToList();
-}
-async function refreshFriendRequests() {
-  if (!currentUser) return;
-  try {
-    const res = await fetch(`/api/friends/requests/${encodeURIComponent(currentUser.user_id)}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    const reqs = data.requests || [];
-    _pendingFriendRequests = reqs;
-    updateChatConfirmBar();
-    const badge = document.getElementById("notif-badge");
-    if (badge) {
-      if (reqs.length > 0) {
-        badge.textContent = reqs.length;
-        badge.style.display = "inline-block";
-      } else {
-        badge.style.display = "none";
-      }
-    }
-    const oldBox = document.getElementById("friend-requests-box");
-    if (oldBox) { oldBox.style.display = "none"; oldBox.innerHTML = ""; }
-    renderFriendNotifModalList();
-  } catch(e) {}
-}
-function renderFriendNotifModalList() {
-  const list = document.getElementById("friend-notif-list");
-  if (!list) return;
-  const reqs = _pendingFriendRequests || [];
-  if (!reqs.length) {
-    list.innerHTML = `<div style="padding:26px 18px;text-align:center;opacity:0.65;font-size:13.5px;">No new friend requests.</div>`;
-    return;
-  }
-  list.innerHTML = reqs.map(r => {
-    const name = (r.username || r.user_id).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
-    const uid = (r.user_id || "").replace(/[<>&"']/g, "");
-    const av = r.avatar_url
-      ? `<img src="${r.avatar_url}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;">`
-      : `<div style="width:38px;height:38px;border-radius:50%;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${name.charAt(0).toUpperCase()}</div>`;
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,0.06);">
-      <div onclick="closeFriendNotifModal();openFriendReqChat('${uid}');" style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;cursor:pointer;" title="Open Chat">
-        ${av}
-        <div style="min-width:0;">
-          <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
-          <div style="font-size:11.5px;opacity:0.7;">ID: ${uid}</div>
-        </div>
-      </div>
-      <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button type="button" onclick="confirmFriendRequest('${uid}')" style="padding:5px 10px;border:none;border-radius:6px;background:#10b981;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Confirm</button>
-        <button type="button" onclick="rejectFriendRequest('${uid}')" style="padding:5px 10px;border:none;border-radius:6px;background:#ef4444;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Decline</button>
-      </div>
-    </div>`;
-  }).join("");
-}
-function closeFriendNotifModal() {
-  const m = document.getElementById("friend-notif-modal");
-  if (m) m.style.display = "none";
-}
-async function confirmFriendRequest(fid) {
-  if (!currentUser) return;
-  const res = await fetch("/api/friends/confirm", {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid })
-  });
-  if (res.ok) {
-    refreshContacts();
-  } else {
-    const data = await res.json().catch(() => ({}));
-    appAlert(data.detail || "Confirm failed");
-  }
-}
-async function rejectFriendRequest(fid) {
-  if (!currentUser) return;
-  const res = await fetch("/api/friends/reject", {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid })
-  });
-  if (res.ok) refreshFriendRequests();
-}
-async function openFriendNotifications() {
-  await refreshFriendRequests();
-  renderFriendNotifModalList();
-  const m = document.getElementById("friend-notif-modal");
-  if (m) m.style.display = "flex";
-}
-function openProfileModal() {
-  if (currentUser) {
-    const pn = document.getElementById("pm-name");
-    const pa = document.getElementById("pm-avatar");
-    if (pn) pn.textContent = currentUser.username || "User";
-    if (pa) {
-      const av = document.getElementById("my-avatar");
-      if (av) pa.innerHTML = av.innerHTML;
-    }
-  }
-  const m = document.getElementById("profile-modal");
-  if (m) m.style.display = "flex";
-}
-function closeProfileModal() {
-  const m = document.getElementById("profile-modal");
-  if (m) m.style.display = "none";
-}
-function openFriendProfileModal() {
-  if (!activeTarget) return;
-  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type) || {};
-  const fpmAv = document.getElementById("fpm-avatar");
-  const fpmName = document.getElementById("fpm-name");
-  const fpmSt = document.getElementById("fpm-status");
-  const fpmPh = document.getElementById("fpm-phone");
-  const fpmStats = document.getElementById("fpm-media-stats");
-  const avUrl = activeTarget.avatar_url || c.avatar_url || "";
-  if (fpmAv) {
-    if (avUrl) {
-      fpmAv.innerHTML = `<img src="${esc(avUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
-    } else if (activeTarget.type === "group") {
-      fpmAv.textContent = "👥";
-    } else {
-      fpmAv.textContent = (activeTarget.name || c.name || "?").charAt(0).toUpperCase();
-    }
-  }
-  if (fpmName) fpmName.textContent = activeTarget.name || c.name || activeTarget.id;
-  if (fpmSt) {
-    if (activeTarget.type === "group") {
-      const mc = activeTarget.member_count || c.member_count || 0;
-      const oc = activeTarget.online_count || c.online_count || 0;
-      fpmSt.textContent = oc > 0 ? `${mc} members, ${oc} online` : `${mc} members`;
-      fpmSt.style.color = oc > 0 ? "#22c55e" : "#38bdf8";
-    } else {
-      const online = !!(activeTarget.online || c.online || c.is_online);
-      fpmSt.textContent = online ? "online" : "last seen recently";
-      fpmSt.style.color = online ? "#38bdf8" : "#94a3b8";
-    }
-  }
-  if (fpmPh) {
-    fpmPh.textContent = c.phone ? c.phone : ("ID: " + activeTarget.id);
-  }
-  if (fpmStats) {
-    fpmStats.style.padding = "6px 0";
-    fpmStats.style.gap = "0";
-    fpmStats.innerHTML = _buildSharedMediaStatsHtml();
-  }
-  const m = document.getElementById("friend-profile-modal");
-  if (m) m.style.display = "flex";
-  const addBtn = document.getElementById("fpm-add-member-btn");
-  if (addBtn) addBtn.style.display = (activeTarget.type === "group") ? "block" : "none";
-  updateMuteButtonLabels();
-  updateBlockButtonLabels();
-}
-function updateMuteButtonLabels() {
-  if (!activeTarget) return;
-  const c = (contacts || []).find(x => x.id === activeTarget.id && x.type === activeTarget.type) || activeTarget;
-  const muted = !!(c && c.muted);
-  const fIco = document.getElementById("fpm-mute-ico");
-  const fLbl = document.getElementById("fpm-mute-lbl");
-  const gIco = document.getElementById("gis-mute-ico");
-  const gLbl = document.getElementById("gis-mute-lbl");
   if (fIco) fIco.textContent = muted ? "🔇" : "🔔";
   if (fLbl) fLbl.textContent = muted ? "Unmute" : "Mute";
   if (gIco) gIco.textContent = muted ? "🔇" : "🔔";
