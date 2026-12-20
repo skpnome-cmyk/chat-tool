@@ -63,7 +63,7 @@ CONFIG_PATH = os.path.join(BASE_DIR, "chat_config.json")
 CACHE_DIR = os.path.join(tempfile.gettempdir(), "tool_chat_cache")
 os.makedirs(CACHE_DIR, exist_ok=True)
 
-DEFAULT_SERVER_URL = "http://127.0.0.1:8765"
+DEFAULT_SERVER_URL = "https://chat.bongpechchat.site"
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".wmv"}
