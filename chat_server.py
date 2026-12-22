@@ -257,6 +257,30 @@ def init_db():
                 created_at TEXT NOT NULL,
                 PRIMARY KEY (user_id, blocked_id)
             );
+
+            CREATE TABLE IF NOT EXISTS stories (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                story_type TEXT DEFAULT 'image',
+                media_url TEXT DEFAULT '',
+                text_content TEXT DEFAULT '',
+                bg_style TEXT DEFAULT '',
+                text_color TEXT DEFAULT '#ffffff',
+                font_style TEXT DEFAULT 'bold',
+                privacy TEXT DEFAULT 'friends',
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_stories_expires ON stories(expires_at, created_at);
+
+            CREATE TABLE IF NOT EXISTS story_views (
+                story_id TEXT NOT NULL,
+                viewer_id TEXT NOT NULL,
+                reaction TEXT DEFAULT '',
+                viewed_at TEXT NOT NULL,
+                PRIMARY KEY (story_id, viewer_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_story_views_sid ON story_views(story_id);
             """
         )
         # Auto-migrate existing DBs to include seen_by, album_id & auth columns
@@ -5412,6 +5436,405 @@ async def clear_chat_messages(req: ClearChatReq):
     ev = {"event": "chat_cleared", "target_type": t_type, "target_id": tid, "by": uid}
     for r_uid in recipients:
         await manager.send_to_user(r_uid, ev)
+    return {"ok": True}
+
+
+# ==============================================================================
+# FACEBOOK-STYLE 24H STORIES ENDPOINTS
+# ==============================================================================
+class StoryCreateReq(BaseModel):
+    user_id: str
+    story_type: Optional[str] = "image"  # image | video | text
+    media_url: Optional[str] = ""
+    text_content: Optional[str] = ""
+    bg_style: Optional[str] = ""
+    text_color: Optional[str] = "#ffffff"
+    font_style: Optional[str] = "bold"
+    privacy: Optional[str] = "friends"   # friends | public | only_me
+
+
+class StoryViewReq(BaseModel):
+    viewer_id: str
+
+
+class StoryReactReq(BaseModel):
+    viewer_id: str
+    reaction: Optional[str] = ""
+
+
+class StoryReplyReq(BaseModel):
+    sender_id: str
+    reply_text: str
+
+
+def _story_time_ago(ts_str: str) -> str:
+    try:
+        dt = datetime.datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=_APP_TZ)
+        sec = max(0, int((_now_dt() - dt).total_seconds()))
+        if sec < 60:
+            return "Just now"
+        if sec < 3600:
+            return f"{sec // 60}m"
+        if sec < 86400:
+            return f"{sec // 3600}h"
+        return f"{sec // 86400}d"
+    except Exception:
+        return _time_short(ts_str)
+
+
+@app.get("/api/stories")
+async def list_stories(user_id: str):
+    uid = user_id.strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        # Collect friend IDs for visibility checks
+        f_rows = conn.execute(
+            """
+            SELECT friend_id AS fid FROM friends WHERE user_id = ?
+            UNION
+            SELECT user_id AS fid FROM friends WHERE friend_id = ?
+            """,
+            (uid, uid),
+        ).fetchall()
+        friend_ids = {r["fid"] for r in f_rows}
+
+        s_rows = conn.execute(
+            """
+            SELECT s.*, u.username, u.avatar_url
+            FROM stories s
+            LEFT JOIN users u ON u.user_id = s.user_id
+            WHERE s.expires_at > ?
+            ORDER BY s.created_at ASC
+            """,
+            (now,),
+        ).fetchall()
+
+        # Fetch all views for active stories in one query
+        active_ids = [r["id"] for r in s_rows]
+        views_by_story: dict = {}
+        if active_ids:
+            placeholders = ",".join("?" for _ in active_ids)
+            v_rows = conn.execute(
+                f"""
+                SELECT sv.story_id, sv.viewer_id, sv.reaction, sv.viewed_at,
+                       u.username, u.avatar_url
+                FROM story_views sv
+                LEFT JOIN users u ON u.user_id = sv.viewer_id
+                WHERE sv.story_id IN ({placeholders})
+                ORDER BY sv.viewed_at DESC
+                """,
+                tuple(active_ids),
+            ).fetchall()
+            for vr in v_rows:
+                views_by_story.setdefault(vr["story_id"], []).append(vr)
+
+        grouped: dict = {}
+        for r in s_rows:
+            author = r["user_id"]
+            privacy = (r["privacy"] or "friends").lower()
+            is_mine = (author == uid)
+            if not is_mine:
+                i_blk, p_blk = _is_blocked_pair(conn, uid, author)
+                if i_blk or p_blk:
+                    continue
+                if privacy == "only_me":
+                    continue
+                if privacy == "friends" and (author not in friend_ids and uid != "ADMIN"):
+                    continue
+
+            v_list = views_by_story.get(r["id"], [])
+            viewed_by_me = any(vr["viewer_id"] == uid for vr in v_list)
+            my_react = ""
+            for vr in v_list:
+                if vr["viewer_id"] == uid:
+                    my_react = vr["reaction"] or ""
+                    break
+
+            viewers_payload = []
+            if is_mine or uid == "ADMIN":
+                for vr in v_list:
+                    if vr["viewer_id"] == author:
+                        continue
+                    viewers_payload.append(
+                        {
+                            "viewer_id": vr["viewer_id"],
+                            "username": vr["username"] or vr["viewer_id"],
+                            "avatar_url": vr["avatar_url"] or "",
+                            "reaction": vr["reaction"] or "",
+                            "viewed_at": vr["viewed_at"],
+                            "time_ago": _story_time_ago(vr["viewed_at"]),
+                        }
+                    )
+
+            item = {
+                "id": r["id"],
+                "user_id": author,
+                "username": r["username"] or author,
+                "avatar_url": r["avatar_url"] or "",
+                "story_type": r["story_type"] or "image",
+                "media_url": r["media_url"] or "",
+                "text_content": r["text_content"] or "",
+                "bg_style": r["bg_style"] or "linear-gradient(135deg,#1877f2,#6366f1)",
+                "text_color": r["text_color"] or "#ffffff",
+                "font_style": r["font_style"] or "bold",
+                "privacy": privacy,
+                "created_at": r["created_at"],
+                "expires_at": r["expires_at"],
+                "time_ago": _story_time_ago(r["created_at"]),
+                "viewed": viewed_by_me,
+                "my_reaction": my_react,
+                "view_count": sum(1 for vr in v_list if vr["viewer_id"] != author),
+                "viewers": viewers_payload,
+            }
+
+            if author not in grouped:
+                grouped[author] = {
+                    "user_id": author,
+                    "username": r["username"] or author,
+                    "avatar_url": r["avatar_url"] or "",
+                    "is_mine": is_mine,
+                    "has_unviewed": False,
+                    "latest_at": r["created_at"],
+                    "stories": [],
+                }
+            g = grouped[author]
+            g["stories"].append(item)
+            if not viewed_by_me and not is_mine:
+                g["has_unviewed"] = True
+            if r["created_at"] > g["latest_at"]:
+                g["latest_at"] = r["created_at"]
+
+        conn.close()
+
+    groups = list(grouped.values())
+    groups.sort(
+        key=lambda g: (
+            0 if g["is_mine"] else 1,
+            0 if g["has_unviewed"] else 1,
+            "" if not g["latest_at"] else g["latest_at"],
+        )
+    )
+    # Within non-mine groups, put unviewed first, then newest first
+    own_groups = [g for g in groups if g["is_mine"]]
+    other_groups = [g for g in groups if not g["is_mine"]]
+    other_groups.sort(key=lambda g: (0 if g["has_unviewed"] else 1, g["latest_at"]), reverse=False)
+    # Sort newest first within same unviewed status
+    unviewed_others = sorted([g for g in other_groups if g["has_unviewed"]], key=lambda g: g["latest_at"], reverse=True)
+    viewed_others = sorted([g for g in other_groups if not g["has_unviewed"]], key=lambda g: g["latest_at"], reverse=True)
+    return {"ok": True, "groups": own_groups + unviewed_others + viewed_others}
+
+
+@app.post("/api/stories")
+async def create_story(req: StoryCreateReq):
+    uid = req.user_id.strip().upper()
+    stype = (req.story_type or "image").strip().lower()
+    if stype not in ("image", "video", "text"):
+        stype = "image"
+    media_url = (req.media_url or "").strip()
+    text_content = (req.text_content or "").strip()[:1000]
+    bg_style = (req.bg_style or "linear-gradient(135deg,#1877f2,#6366f1)").strip()[:160]
+    text_color = (req.text_color or "#ffffff").strip()[:32]
+    font_style = (req.font_style or "bold").strip()[:24]
+    privacy = (req.privacy or "friends").strip().lower()
+    if privacy not in ("friends", "public", "only_me"):
+        privacy = "friends"
+
+    if stype == "text" and not text_content:
+        raise HTTPException(status_code=400, detail="Please enter text for your story.")
+    if stype in ("image", "video") and not media_url:
+        raise HTTPException(status_code=400, detail="Please choose a photo or video.")
+
+    now_dt = _now_dt()
+    created_at = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+    expires_at = (now_dt + datetime.timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    sid = f"STR-{uuid.uuid4().hex[:12].upper()}"
+
+    with _db_lock:
+        conn = _get_conn()
+        u_row = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not u_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found.")
+        conn.execute(
+            """
+            INSERT INTO stories (id, user_id, story_type, media_url, text_content, bg_style, text_color, font_style, privacy, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (sid, uid, stype, media_url, text_content, bg_style, text_color, font_style, privacy, created_at, expires_at),
+        )
+        f_rows = conn.execute(
+            "SELECT friend_id AS fid FROM friends WHERE user_id = ? UNION SELECT user_id AS fid FROM friends WHERE friend_id = ?",
+            (uid, uid),
+        ).fetchall()
+        friend_ids = {r["fid"] for r in f_rows}
+        conn.commit()
+        conn.close()
+
+    ev = {"event": "stories_updated", "user_id": uid, "story_id": sid}
+    if privacy == "public":
+        await manager.broadcast_all(ev)
+    elif privacy == "only_me":
+        await manager.send_to_user(uid, ev)
+    else:
+        for fid in friend_ids | {uid, "ADMIN"}:
+            await manager.send_to_user(fid, ev)
+    return {"ok": True, "story_id": sid, "created_at": created_at, "expires_at": expires_at}
+
+
+@app.post("/api/stories/{story_id}/view")
+async def mark_story_viewed(story_id: str, req: StoryViewReq):
+    vid = req.viewer_id.strip().upper()
+    now = _now_str()
+    author = ""
+    with _db_lock:
+        conn = _get_conn()
+        s_row = conn.execute("SELECT user_id FROM stories WHERE id = ?", (story_id,)).fetchone()
+        if not s_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Story not found.")
+        author = s_row["user_id"]
+        conn.execute(
+            """
+            INSERT INTO story_views (story_id, viewer_id, reaction, viewed_at)
+            VALUES (?, ?, '', ?)
+            ON CONFLICT(story_id, viewer_id) DO UPDATE SET viewed_at = excluded.viewed_at
+            """,
+            (story_id, vid, now),
+        )
+        conn.commit()
+        conn.close()
+    if author and author != vid:
+        await manager.send_to_user(author, {"event": "stories_updated", "story_id": story_id})
+    return {"ok": True}
+
+
+@app.post("/api/stories/{story_id}/react")
+async def react_to_story(story_id: str, req: StoryReactReq):
+    vid = req.viewer_id.strip().upper()
+    reaction = (req.reaction or "").strip()[:16]
+    now = _now_str()
+    author = ""
+    with _db_lock:
+        conn = _get_conn()
+        s_row = conn.execute("SELECT user_id FROM stories WHERE id = ?", (story_id,)).fetchone()
+        if not s_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Story not found.")
+        author = s_row["user_id"]
+        conn.execute(
+            """
+            INSERT INTO story_views (story_id, viewer_id, reaction, viewed_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(story_id, viewer_id) DO UPDATE SET reaction = excluded.reaction, viewed_at = excluded.viewed_at
+            """,
+            (story_id, vid, reaction, now),
+        )
+        conn.commit()
+        conn.close()
+    if author and author != vid:
+        await manager.send_to_user(author, {"event": "stories_updated", "story_id": story_id})
+    return {"ok": True, "reaction": reaction}
+
+
+@app.post("/api/stories/{story_id}/reply")
+async def reply_to_story(story_id: str, req: StoryReplyReq):
+    uid = req.sender_id.strip().upper()
+    txt = (req.reply_text or "").strip()[:2000]
+    if not txt:
+        raise HTTPException(status_code=400, detail="Reply text cannot be empty.")
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        s_row = conn.execute("SELECT * FROM stories WHERE id = ?", (story_id,)).fetchone()
+        if not s_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Story not found.")
+        author = s_row["user_id"]
+        i_blk, p_blk = _is_blocked_pair(conn, uid, author)
+        if i_blk or p_blk:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Cannot reply: chat is blocked.")
+
+        stype = (s_row["story_type"] or "image").lower()
+        preview = (s_row["text_content"] or "").strip().replace("\n", " ")[:60]
+        if not preview:
+            preview = "🎬 Video Story" if stype == "video" else "🖼️ Photo Story"
+        full_content = f"📖 Replied to Story ({preview}):\n{txt}"
+
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, created_at)
+            VALUES (?, 'user', ?, 'text', ?, '', '', ?)
+            """,
+            (uid, author, full_content, now),
+        )
+        msg_id = cur.lastrowid
+        cur.execute(
+            "INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)",
+            (uid, author, now),
+        )
+        cur.execute(
+            "INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)",
+            (author, uid, now),
+        )
+        cur.execute(
+            "UPDATE chat_prefs SET hidden = 0 WHERE target_type = 'user' AND ((user_id = ? AND target_id = ?) OR (user_id = ? AND target_id = ?))",
+            (uid, author, author, uid),
+        )
+        s_user = cur.execute(
+            "SELECT username, avatar_url FROM users WHERE user_id = ?", (uid,)
+        ).fetchone()
+        sender_name = s_user["username"] if s_user else uid
+        sender_avatar = (s_user["avatar_url"] or "") if s_user else ""
+        conn.commit()
+        conn.close()
+
+    msg_payload = {
+        "event": "new_message",
+        "message": {
+            "id": msg_id,
+            "sender_id": uid,
+            "sender_name": sender_name,
+            "sender_avatar": sender_avatar,
+            "target_type": "user",
+            "target_id": author,
+            "msg_type": "text",
+            "content": full_content,
+            "file_url": "",
+            "file_name": "",
+            "album_id": "",
+            "transcript": "",
+            "seen_by": [],
+            "created_at": now,
+            "time_short": _time_short(now),
+        },
+    }
+    for r_uid in {uid, author}:
+        await manager.send_to_user(r_uid, msg_payload)
+    if author != uid and not _is_chat_muted_db(author, "user", uid):
+        asyncio.create_task(_push_to_user_offline(author, sender_name, full_content[:120], uid, "user", uid))
+    return {"ok": True, "message_id": msg_id}
+
+
+@app.delete("/api/stories/{story_id}")
+async def delete_story(story_id: str, user_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        s_row = conn.execute("SELECT user_id FROM stories WHERE id = ?", (story_id,)).fetchone()
+        if not s_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Story not found.")
+        if s_row["user_id"] != uid and uid != "ADMIN":
+            conn.close()
+            raise HTTPException(status_code=403, detail="Not authorized to delete this story.")
+        conn.execute("DELETE FROM story_views WHERE story_id = ?", (story_id,))
+        conn.execute("DELETE FROM stories WHERE id = ?", (story_id,))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "stories_updated", "story_id": story_id})
     return {"ok": True}
 
 

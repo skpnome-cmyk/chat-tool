@@ -154,7 +154,7 @@
 
     /* SIDEBAR */
     .sidebar {
-      width: 320px; min-width: 280px; background: var(--primary); color: #fff;
+      width: 320px; min-width: 280px; height: 100%; min-height: 0; background: var(--primary); color: #fff;
       display: flex; flex-direction: column; border-right: 1px solid rgba(255,255,255,0.12);
     }
     .my-profile {
@@ -183,6 +183,296 @@
     .sidebar-actions {
       display: flex; gap: 6px; padding: 8px 10px; flex-wrap: wrap;
       background: rgba(0,0,0,0.1); border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    /* LIVE ONLINE HORIZONTAL STRIP (TELEGRAM STYLE) */
+    /* FACEBOOK-STYLE STORIES HORIZONTAL STRIP */
+    .fb-stories-strip {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      padding: 8px 10px 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      flex-shrink: 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .fb-stories-strip::-webkit-scrollbar { display: none; }
+    .fb-story-card {
+      position: relative;
+      width: 86px;
+      height: 138px;
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.22);
+      transition: transform 0.14s ease;
+    }
+    .fb-story-card:active { transform: scale(0.95); }
+    .fb-story-create {
+      display: flex;
+      flex-direction: column;
+      background: #1f2937;
+    }
+    .fb-story-create-top {
+      position: relative;
+      height: 64%;
+      width: 100%;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0284c7, #1e3a8a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 26px;
+    }
+    .fb-story-create-top img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .fb-story-create-bot {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0 6px 8px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f1f5f9;
+      background: #242526;
+      line-height: 1.15;
+    }
+    .fb-story-plus-btn {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translate(-50%, -50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #1877f2;
+      color: #fff;
+      border: 3px solid #242526;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .fb-story-media-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .fb-story-text-bg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 8px 26px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: #fff;
+      word-break: break-word;
+      overflow: hidden;
+    }
+    .fb-story-ring {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      padding: 2.5px;
+      background: #1877f2;
+      box-sizing: border-box;
+      z-index: 2;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+    }
+    .fb-story-ring.viewed { background: #64748b; }
+    .fb-story-ring-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #0284c7;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #0f172a;
+    }
+    .fb-story-ring-inner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .fb-story-count {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      z-index: 2;
+      background: rgba(0,0,0,0.58);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 999px;
+    }
+    .fb-story-footer-grad {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 46%;
+      background: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0) 100%);
+      pointer-events: none;
+    }
+    .fb-story-name {
+      position: absolute;
+      left: 7px;
+      right: 7px;
+      bottom: 6px;
+      z-index: 2;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    body.light-mode .fb-stories-strip { border-bottom-color: #e2e8f0; background: #ffffff; }
+    body.light-mode .fb-story-card { border-color: #cbd5e1; box-shadow: 0 2px 6px rgba(15,23,42,0.10); }
+    body.light-mode .fb-story-create-bot { background: #ffffff; color: #0f172a; }
+    body.light-mode .fb-story-plus-btn { border-color: #ffffff; }
+
+    /* STORY CREATOR MODAL */
+    #fb-create-story-modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+      z-index: 10035; align-items: center; justify-content: center;
+      padding: calc(12px + var(--sat)) 12px calc(12px + var(--sab));
+    }
+    .fb-cs-card {
+      width: 100%; max-width: 410px; max-height: 92vh; overflow-y: auto;
+      background: #1c2431; color: #f1f5f9; border-radius: 16px; padding: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.12);
+    }
+    body.light-mode .fb-cs-card { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+    .fb-cs-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .fb-cs-tab {
+      flex: 1; padding: 9px 10px; border: none; border-radius: 10px;
+      background: rgba(148,163,184,0.18); color: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .fb-cs-tab.active { background: #1877f2; color: #fff; }
+    .fb-cs-preview {
+      position: relative; width: 100%; aspect-ratio: 9 / 13; max-height: 360px;
+      border-radius: 14px; overflow: hidden; margin-bottom: 12px;
+      background: linear-gradient(135deg, #1877f2, #6366f1);
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .fb-cs-preview img, .fb-cs-preview video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .fb-cs-swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .fb-cs-swatch {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+      border: 2.5px solid transparent; box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    }
+    .fb-cs-swatch.active { border-color: #ffffff; transform: scale(1.1); }
+    body.light-mode .fb-cs-swatch.active { border-color: #0f172a; }
+
+    /* STORY VIEWER THEATER (FACEBOOK STYLE) */
+    #fb-story-viewer {
+      display: none; position: fixed; inset: 0; background: #000000;
+      z-index: 10040; align-items: center; justify-content: center;
+      padding: var(--sat) 0 var(--sab);
+    }
+    .fb-sv-stage {
+      position: relative; width: 100%; max-width: 440px; height: 100%;
+      max-height: 860px; background: #0f172a; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 12px;
+    }
+    @media (max-width: 768px) {
+      .fb-sv-stage { max-width: 100%; max-height: 100%; border-radius: 0; }
+    }
+    .fb-sv-bars {
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 5;
+      display: flex; gap: 4px; pointer-events: none;
+    }
+    .fb-sv-bar {
+      flex: 1; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.32); overflow: hidden;
+    }
+    .fb-sv-bar-fill {
+      height: 100%; width: 0%; background: #ffffff; border-radius: 999px;
+    }
+    .fb-sv-header {
+      position: absolute; top: 20px; left: 10px; right: 10px; z-index: 5;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+    .fb-sv-tap-prev, .fb-sv-tap-next {
+      position: absolute; top: 70px; bottom: 96px; z-index: 3; cursor: pointer;
+    }
+    .fb-sv-tap-prev { left: 0; width: 32%; }
+    .fb-sv-tap-next { right: 0; width: 68%; }
+    .fb-sv-nav-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 44px; height: 44px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.18); color: #fff; font-size: 22px; font-weight: 800;
+      cursor: pointer; z-index: 6; display: flex; align-items: center; justify-content: center;
+    }
+    .fb-sv-nav-arrow:hover { background: rgba(255,255,255,0.32); }
+    @media (max-width: 768px) { .fb-sv-nav-arrow { display: none; } }
+    .fb-sv-bottom {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+      padding: 14px 12px 14px;
+      background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .fb-sv-reacts {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 4px 2px;
+    }
+    .fb-sv-react-btn {
+      width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.14); font-size: 20px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.14s, background 0.14s;
+    }
+    .fb-sv-react-btn:hover, .fb-sv-react-btn.active {
+      transform: scale(1.18); background: rgba(24,119,242,0.75); border-color: #60a5fa;
+    }
+    .fb-sv-float-burst {
+      position: absolute; left: 50%; bottom: 110px; z-index: 8; pointer-events: none;
+      font-size: 54px; animation: fbReactFloat 0.9s ease-out forwards;
+    }
+    @keyframes fbReactFloat {
+      0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+      25% { transform: translate(-50%, -25px) scale(1.25); opacity: 1; }
+      100% { transform: translate(-50%, -140px) scale(0.95); opacity: 0; }
     }
 
     /* LIVE ONLINE HORIZONTAL STRIP (TELEGRAM STYLE) */
@@ -299,7 +589,7 @@
     .s-btn.secondary { background: rgba(255,255,255,0.16); }
 
     .contact-list {
-      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
       padding: 6px; padding-bottom: calc(16px + var(--sab));
     }
     .contact-item {
@@ -2805,13 +3095,14 @@
             <div class="my-id" id="my-id">ID: -</div>
           </div>
         </div>
+        <div id="fb-stories-strip" class="fb-stories-strip" aria-label="Stories"></div>
+        <div id="live-online-strip" class="live-online-strip" style="display:none;" aria-label="Live Online Accounts"></div>
         <div class="sidebar-actions">
           <button class="s-btn" id="btn-gen-id" style="display:none !important;" onclick="openAdminGenModal()">🆔 New ID</button>
           <button class="s-btn" onclick="addFriend()" style="font-size:10px;">👤+ Friend</button>
           <button class="s-btn" onclick="createGroup()" style="font-size:10px;">👥+ Group</button>
           <button class="s-btn" id="btn-notif" onclick="openFriendNotifications()" style="position:relative;white-space:nowrap;font-size:10px;padding-left:6px;padding-right:6px;">🔔Notification<span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;">0</span></button>
         </div>
-        <div id="live-online-strip" class="live-online-strip" style="display:none;" aria-label="Live Online Accounts"></div>
         <div id="sidebar-search-wrap" style="padding:8px 10px 8px;">
           <div id="sidebar-search-box" style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.14);">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7;flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -3245,6 +3536,134 @@
         <button type="button" class="cancel" onclick="closeSettingsModal()">Close</button>
       </div>
     </div>
+  </div>
+
+  <!-- FACEBOOK-STYLE CREATE STORY MODAL -->
+  <div id="fb-create-story-modal" onclick="if(event.target===this)closeCreateStoryModal()">
+    <div class="fb-cs-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div style="font-size:17px;font-weight:800;">📖 Create Story</div>
+        <button type="button" onclick="closeCreateStoryModal()" style="background:rgba(148,163,184,0.2);border:none;color:inherit;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div class="fb-cs-tabs">
+        <button type="button" id="fb-cs-tab-media" class="fb-cs-tab active" onclick="switchCreateStoryMode('media')">🖼️ Photo / Video</button>
+        <button type="button" id="fb-cs-tab-text" class="fb-cs-tab" onclick="switchCreateStoryMode('text')">Aa Text Story</button>
+      </div>
+
+      <div id="fb-cs-preview" class="fb-cs-preview" onclick="onStoryPreviewAreaClick()">
+        <div id="fb-cs-media-placeholder" style="text-align:center;color:#e2e8f0;padding:18px;">
+          <div style="font-size:38px;margin-bottom:8px;">📸</div>
+          <div style="font-weight:800;font-size:14px;margin-bottom:4px;">Tap to choose Photo or Video</div>
+          <div style="font-size:12px;opacity:0.8;">Visible to friends for 24 hours</div>
+        </div>
+        <img id="fb-cs-img-prev" style="display:none;" />
+        <video id="fb-cs-vid-prev" style="display:none;" controls playsinline muted></video>
+        <div id="fb-cs-text-live" style="display:none;width:100%;height:100%;padding:24px 18px;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:22px;font-weight:800;line-height:1.35;word-break:break-word;overflow-y:auto;">Start typing...</div>
+      </div>
+
+      <input id="fb-cs-file-input" type="file" accept="image/*,video/*" style="display:none;" onchange="onStoryFileSelected(event)" />
+
+      <div id="fb-cs-media-controls" style="display:block;">
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button type="button" onclick="document.getElementById('fb-cs-file-input').click()" style="flex:1;padding:8px 10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">📁 Choose Photo / Video</button>
+        </div>
+        <input id="fb-cs-caption-input" type="text" maxlength="200" placeholder="Add caption on story (optional)..." style="width:100%;padding:9px 11px;border-radius:9px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.12);color:inherit;font-size:13px;margin-bottom:10px;outline:none;box-sizing:border-box;" />
+      </div>
+
+      <div id="fb-cs-text-controls" style="display:none;">
+        <textarea id="fb-cs-text-input" rows="3" maxlength="500" oninput="updateStoryTextPreview()" placeholder="Type something for your story..." style="width:100%;padding:9px 11px;border-radius:9px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.12);color:inherit;font-size:14px;font-weight:600;margin-bottom:10px;outline:none;resize:none;box-sizing:border-box;"></textarea>
+        <div style="font-size:11.5px;font-weight:700;opacity:0.75;margin-bottom:6px;">Background Color</div>
+        <div id="fb-cs-swatches" class="fb-cs-swatches"></div>
+        <div style="display:flex;gap:6px;margin-bottom:10px;align-items:center;">
+          <span style="font-size:11.5px;font-weight:700;opacity:0.75;">Font:</span>
+          <select id="fb-cs-font-select" onchange="updateStoryTextPreview()" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.15);color:inherit;font-size:12.5px;font-weight:700;">
+            <option value="bold">Simple Bold</option>
+            <option value="clean">Clean Sans</option>
+            <option value="neon">Headline Glow</option>
+            <option value="serif">Classic Serif</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+        <span style="font-size:12px;font-weight:700;opacity:0.8;">Privacy:</span>
+        <select id="fb-cs-privacy" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.15);color:inherit;font-size:12.5px;font-weight:700;">
+          <option value="friends">👥 Friends</option>
+          <option value="public">🌍 Everyone (Public)</option>
+          <option value="only_me">🔒 Only Me</option>
+        </select>
+      </div>
+
+      <div style="display:flex;gap:8px;">
+        <button type="button" onclick="closeCreateStoryModal()" style="flex:1;padding:10px;border:none;border-radius:10px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;cursor:pointer;">Cancel</button>
+        <button type="button" id="fb-cs-submit-btn" onclick="submitCreateStory()" style="flex:2;padding:10px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-weight:800;font-size:14px;cursor:pointer;">Share to story</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FACEBOOK-STYLE STORY VIEWER -->
+  <div id="fb-story-viewer">
+    <button type="button" class="fb-sv-nav-arrow" style="left:18px;" onclick="prevStorySegment()" title="Previous">‹</button>
+    <div class="fb-sv-stage" id="fb-sv-stage">
+      <div class="fb-sv-bars" id="fb-sv-bars"></div>
+      <div class="fb-sv-header">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+          <div id="fb-sv-avatar" class="avatar avatar-sm" style="border-color:#1877f2;">U</div>
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span id="fb-sv-author" style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">User</span>
+              <span id="fb-sv-time" style="font-size:11.5px;opacity:0.8;">Just now</span>
+              <span id="fb-sv-priv" style="font-size:11px;opacity:0.85;">👥</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="fb-sv-mute-btn" onclick="toggleStoryMute()" style="display:none;background:rgba(0,0,0,0.45);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:15px;cursor:pointer;" title="Mute / Unmute">🔊</button>
+          <button type="button" id="fb-sv-del-btn" onclick="deleteActiveStory()" style="display:none;background:rgba(239,68,68,0.85);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:14px;cursor:pointer;" title="Delete Story">🗑️</button>
+          <button type="button" onclick="closeStoryViewer()" style="background:rgba(0,0,0,0.45);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:16px;font-weight:800;cursor:pointer;" title="Close">✕</button>
+        </div>
+      </div>
+
+      <div id="fb-sv-content" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;"></div>
+      <div id="fb-sv-caption" style="display:none;position:absolute;left:14px;right:14px;bottom:108px;z-index:4;text-align:center;color:#fff;font-size:14px;font-weight:700;padding:8px 12px;border-radius:10px;background:rgba(0,0,0,0.52);text-shadow:0 1px 2px rgba(0,0,0,0.85);"></div>
+
+      <div class="fb-sv-tap-prev" onclick="prevStorySegment()" onmousedown="pauseStoryTimer()" onmouseup="resumeStoryTimer()" ontouchstart="pauseStoryTimer()" ontouchend="resumeStoryTimer()"></div>
+      <div class="fb-sv-tap-next" onclick="nextStorySegment()" onmousedown="pauseStoryTimer()" onmouseup="resumeStoryTimer()" ontouchstart="pauseStoryTimer()" ontouchend="resumeStoryTimer()"></div>
+
+      <div class="fb-sv-bottom" id="fb-sv-bottom">
+        <div id="fb-sv-friend-controls" style="display:none;flex-direction:column;gap:8px;">
+          <div class="fb-sv-reacts" id="fb-sv-reacts">
+            <button type="button" class="fb-sv-react-btn" onclick="sendStoryReaction('👍')">👍</button>
+            <button type="button" class="fb-sv-react-btn" onclick="sendStoryReaction('❤️')">❤️</button>
+            <button type="button" class="fb-sv-react-btn" onclick="sendStoryReaction('🥰')">🥰</button>
+            <button type="button" class="fb-sv-react-btn" onclick="sendStoryReaction('😂')">😂</button>
+            <button type="button" class="fb-sv-react-btn" onclick="sendStoryReaction('😮')">😮</button>
+            <button type="button" class="fb-sv-react-btn" onclick="sendStoryReaction('😢')">😢</button>
+            <button type="button" class="fb-sv-react-btn" onclick="sendStoryReaction('😡')">😡</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input id="fb-sv-reply-input" type="text" placeholder="Reply to story..." onfocus="pauseStoryTimer()" onblur="resumeStoryTimer()" onkeydown="if(event.key==='Enter')sendStoryReply()" style="flex:1;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.55);color:#fff;font-size:13.5px;outline:none;" />
+            <button type="button" onclick="sendStoryReply()" style="width:40px;height:40px;border-radius:50%;border:none;background:#1877f2;color:#fff;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;">➤</button>
+          </div>
+        </div>
+        <div id="fb-sv-own-controls" style="display:none;align-items:center;justify-content:space-between;">
+          <button type="button" id="fb-sv-viewers-btn" onclick="openStoryViewersSheet()" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:none;border-radius:999px;background:rgba(255,255,255,0.18);color:#fff;font-size:13px;font-weight:800;cursor:pointer;">👁 <span id="fb-sv-view-count">0</span> Viewers</button>
+          <button type="button" onclick="openCreateStoryModal()" style="padding:8px 14px;border:none;border-radius:999px;background:#1877f2;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">+ Add Story</button>
+        </div>
+      </div>
+
+      <!-- STORY VIEWERS DRAWER -->
+      <div id="fb-sv-viewers-sheet" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,0.65);z-index:9;align-items:flex-end;" onclick="if(event.target===this)closeStoryViewersSheet()">
+        <div style="width:100%;max-height:65%;background:#1e293b;color:#f1f5f9;border-radius:18px 18px 0 0;padding:14px 16px;overflow-y:auto;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div style="font-size:15px;font-weight:800;">👁 Story Viewers (<span id="fb-sv-viewers-total">0</span>)</div>
+            <button type="button" onclick="closeStoryViewersSheet()" style="background:rgba(255,255,255,0.14);border:none;color:#fff;width:28px;height:28px;border-radius:50%;font-weight:800;cursor:pointer;">✕</button>
+          </div>
+          <div id="fb-sv-viewers-list"></div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="fb-sv-nav-arrow" style="right:18px;" onclick="nextStorySegment()" title="Next">›</button>
   </div>
 
   <audio id="ringtone-audio" loop preload="auto" style="display:none;"></audio>
@@ -3730,6 +4149,7 @@ function enterApp() {
   connectWS();
   applyChatBackground();
   refreshContacts().then(() => handlePendingDeepLink());
+  refreshStories();
   initWebPushUI();
   checkPendingIncomingCall();
 }
@@ -4083,13 +4503,17 @@ function updateMyProfileUI() {
   const av = document.getElementById("my-avatar");
   if (currentUser.avatar_url) av.innerHTML = `<img src="${esc(currentUser.avatar_url)}" />`;
   else av.textContent = (currentUser.username || "U").charAt(0).toUpperCase();
+  if (typeof renderFbStoriesStrip === "function") renderFbStoriesStrip();
 }
 
 function connectWS() {
   if (!currentUser) return;
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(currentUser.user_id)}`);
-  ws.onopen = () => refreshContacts();
+  ws.onopen = () => {
+    refreshContacts();
+    if (typeof refreshStories === "function") refreshStories();
+  };
   ws.onmessage = (evt) => {
     try { handleWsEvent(JSON.parse(evt.data)); } catch(e){}
   };
@@ -4242,6 +4666,8 @@ function handleWsEvent(data) {
     }
   } else if (ev === "chat_activity") {
     handleChatActivityEvent(data);
+  } else if (ev === "stories_updated") {
+    if (typeof refreshStories === "function") refreshStories();
   } else if (ev === "error_alert") {
     appAlert(data.detail || "Action not allowed.");
   }
@@ -9590,465 +10016,6 @@ function _collectChatSharedMedia() {
     if (url) {
       if (mt === "voice" || mt === "audio" || fl.startsWith("voice_") || ["wav","mp3","ogg","m4a","aac","opus"].includes(ext)) {
         voice.push(base);
-      } else if (mt === "image" || ["png","jpg","jpeg","gif","webp","bmp","svg"].includes(ext)) {
-        photos.push(base);
-      } else if (mt === "video" || ["mp4","mov","webm","mkv","avi","m4v","3gp"].includes(ext)) {
-        videos.push(base);
-      } else {
-        files.push(base);
-      }
-    }
-    if (m.content) {
-      const found = m.content.match(urlRe);
-      if (found) {
-        found.forEach(raw => {
-          const clean = raw.replace(/[.,;:!?)\]}"']+$/, "");
-          const href = /^https?:\/\//i.test(clean) ? clean : ("https://" + clean);
-          let host = clean;
-          try { host = new URL(href).hostname.replace(/^www\./i, ""); } catch(_) {}
-          links.push({ ...base, href, raw_url: clean, host });
-        });
-      }
-    }
-  }
-  return { photos, videos, files, links, voice };
-}
-function _buildSharedMediaStatsHtml() {
-  const data = _collectChatSharedMedia();
-  return `
-    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('photos')">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-      <span>${data.photos.length} photos</span>
-    </button>
-    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('videos')">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 6l2-3"/><path d="M13 6l2-3"/><polygon points="10 13 15 16 10 19 10 13" fill="currentColor" stroke="none"/></svg>
-      <span>${data.videos.length} videos</span>
-    </button>
-    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('files')">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
-      <span>${data.files.length} files</span>
-    </button>
-    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('links')">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-      <span>${data.links.length} shared links</span>
-    </button>
-    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('voice')">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
-      <span>${data.voice.length} voice messages</span>
-    </button>
-  `;
-}
-function _smStopVoice() {
-  if (_smAudioEl) {
-    try { _smAudioEl.pause(); } catch(_) {}
-    _smAudioEl = null;
-  }
-  _smPlayingIdx = -1;
-  document.querySelectorAll(".sm-voice-btn.playing").forEach(b => {
-    b.classList.remove("playing");
-    b.textContent = "▶";
-  });
-}
-function openSharedMediaPanel(tab) {
-  _smStopVoice();
-  _smCurrentTab = tab || "photos";
-  _smCachedMedia = _collectChatSharedMedia();
-  const fpm = document.getElementById("friend-profile-modal");
-  if (fpm) fpm.style.display = "none";
-  const panel = document.getElementById("shared-media-panel");
-  const bd = document.getElementById("sm-backdrop");
-  const titles = { photos: "Photos", videos: "Videos", files: "Files", links: "Shared links", voice: "Voice messages" };
-  document.getElementById("sm-title").textContent = titles[_smCurrentTab] || "Shared Media";
-
-  const isGrid = (_smCurrentTab === "photos" || _smCurrentTab === "videos");
-  const isSearchable = (_smCurrentTab === "files" || _smCurrentTab === "links");
-  document.getElementById("sm-search-btn").style.display = isSearchable ? "inline-flex" : "none";
-  document.getElementById("sm-dots-btn").style.display = isSearchable ? "none" : "inline-flex";
-  document.getElementById("sm-opt-zoomin").style.display = isGrid ? "flex" : "none";
-  document.getElementById("sm-opt-zoomout").style.display = isGrid ? "flex" : "none";
-  document.getElementById("sm-opt-search").style.display = (_smCurrentTab === "voice") ? "flex" : "none";
-  document.getElementById("sm-menu").style.display = "none";
-  document.getElementById("sm-search-wrap").style.display = "none";
-  const sinp = document.getElementById("sm-search-input");
-  if (sinp) sinp.value = "";
-
-  document.querySelectorAll("#sm-tabs .sm-tab").forEach(b => {
-    b.classList.toggle("active", b.dataset.tab === _smCurrentTab);
-  });
-
-  renderSharedMediaTab();
-  if (bd) bd.style.display = "block";
-  if (panel) panel.style.right = "0px";
-}
-function closeSharedMediaPanel() {
-  _smStopVoice();
-  const panel = document.getElementById("shared-media-panel");
-  const bd = document.getElementById("sm-backdrop");
-  const menu = document.getElementById("sm-menu");
-  if (menu) menu.style.display = "none";
-  if (panel) panel.style.right = "-420px";
-  if (bd) bd.style.display = "none";
-}
-function toggleSmMenu(e) {
-  if (e) e.stopPropagation();
-  const m = document.getElementById("sm-menu");
-  if (!m) return;
-  m.style.display = (m.style.display === "block") ? "none" : "block";
-}
-document.addEventListener("click", (e) => {
-  const m = document.getElementById("sm-menu");
-  if (m && m.style.display === "block" && !m.contains(e.target) && e.target.id !== "sm-dots-btn") {
-    m.style.display = "none";
-  }
-});
-function toggleSmSearch(forceOpen) {
-  const wrap = document.getElementById("sm-search-wrap");
-  const inp = document.getElementById("sm-search-input");
-  if (!wrap) return;
-  const show = (typeof forceOpen === "boolean") ? forceOpen : (wrap.style.display !== "block");
-  wrap.style.display = show ? "block" : "none";
-  if (show && inp) { inp.focus(); }
-  else if (inp) { inp.value = ""; renderSharedMediaTab(); }
-}
-function smZoom(delta) {
-  _smGridCols = Math.max(2, Math.min(5, _smGridCols + delta));
-  renderSharedMediaTab();
-}
-function openSmLightbox(tab, idx) {
-  const items = (_smCachedMedia && _smCachedMedia[tab]) ? _smCachedMedia[tab] : [];
-  if (!items.length) return;
-  const kind = tab === "videos" ? "video" : "image";
-  _lbItems = items.map(it => ({
-    id: it.id,
-    kind,
-    url: it.url,
-    name: it.file_name || "",
-    sender_id: it.sender_id || "",
-    sender_name: it.sender_name || "",
-    created_at: it.created_at || ""
-  }));
-  _lbIndex = Math.max(0, Math.min(idx, _lbItems.length - 1));
-  _renderLightboxItem();
-  document.getElementById("lightbox").style.display = "flex";
-}
-function smJumpToMessage(msgId) {
-  closeSharedMediaPanel();
-  toggleGroupInfoSidebar(false);
-  const el = document.querySelector(`[data-msg-id="${msgId}"]`) || document.getElementById(`msg-${msgId}`);
-  if (el) {
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.remove("msg-jump-flash");
-    void el.offsetWidth;
-    el.classList.add("msg-jump-flash");
-  }
-}
-function smToggleVoicePlay(idx, url) {
-  const btn = document.getElementById(`sm-vbtn-${idx}`);
-  const prog = document.getElementById(`sm-vprog-${idx}`);
-  const bar = prog ? prog.firstElementChild : null;
-  if (_smPlayingIdx === idx && _smAudioEl) {
-    _smStopVoice();
-    return;
-  }
-  _smStopVoice();
-  const audio = new Audio(url);
-  audio.volume = (typeof getSavedMediaVol === "function") ? (getSavedMediaVol() / 100.0) : 1.0;
-  _smAudioEl = audio;
-  _smPlayingIdx = idx;
-  if (btn) { btn.classList.add("playing"); btn.textContent = "⏸"; }
-  if (prog) prog.style.display = "block";
-  audio.ontimeupdate = () => {
-    if (bar && audio.duration) bar.style.width = Math.min(100, (audio.currentTime / audio.duration) * 100) + "%";
-  };
-  audio.onended = () => {
-    if (bar) bar.style.width = "0%";
-    if (prog) prog.style.display = "none";
-    _smStopVoice();
-  };
-  audio.onerror = () => { _smStopVoice(); appAlert("Cannot play voice message."); };
-  audio.play().catch(() => { _smStopVoice(); });
-}
-function openSmCalendar() {
-  const items = (_smCachedMedia && _smCachedMedia[_smCurrentTab]) ? _smCachedMedia[_smCurrentTab] : [];
-  const months = [];
-  const seen = new Set();
-  items.forEach(it => {
-    if (!seen.has(it.month_key)) {
-      seen.add(it.month_key);
-      months.push({ key: it.month_key, label: it.month_label });
-    }
-  });
-  const box = document.getElementById("sm-cal-months");
-  if (box) {
-    box.innerHTML = months.length
-      ? months.map(m => `<button type="button" class="sm-cal-pill" onclick="jumpToSmMonth('${esc(m.key)}')" style="padding:6px 11px;border:none;border-radius:8px;background:rgba(56,189,248,0.16);color:#38bdf8;font-weight:700;font-size:12.5px;cursor:pointer;">${esc(m.label)}</button>`).join("")
-      : `<div style="opacity:0.65;font-size:12.5px;">No items in this section yet.</div>`;
-  }
-  const modal = document.getElementById("sm-calendar-modal");
-  if (modal) modal.style.display = "flex";
-}
-function jumpToSmMonth(mKey) {
-  const modal = document.getElementById("sm-calendar-modal");
-  if (modal) modal.style.display = "none";
-  const hdr = document.querySelector(`#sm-body [data-month="${mKey}"]`);
-  if (hdr) hdr.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-function jumpToSmDate(ymd) {
-  if (!ymd) return;
-  const modal = document.getElementById("sm-calendar-modal");
-  if (modal) modal.style.display = "none";
-  const exact = document.querySelector(`#sm-body [data-day="${ymd}"]`);
-  if (exact) { exact.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
-  const mKey = ymd.slice(0, 7);
-  const hdr = document.querySelector(`#sm-body [data-month="${mKey}"]`);
-  if (hdr) hdr.scrollIntoView({ behavior: "smooth", block: "start" });
-  else appAlert(`No ${_smCurrentTab} found on ${ymd}.`);
-}
-function renderSharedMediaTab() {
-  const body = document.getElementById("sm-body");
-  if (!body) return;
-  if (!_smCachedMedia) _smCachedMedia = _collectChatSharedMedia();
-  const q = (document.getElementById("sm-search-input")?.value || "").trim().toLowerCase();
-  const rawList = _smCachedMedia[_smCurrentTab] || [];
-  const list = q ? rawList.filter(it =>
-    (it.file_name || "").toLowerCase().includes(q) ||
-    (it.sender_name || "").toLowerCase().includes(q) ||
-    (it.content || "").toLowerCase().includes(q) ||
-    (it.host || "").toLowerCase().includes(q) ||
-    (it.raw_url || "").toLowerCase().includes(q)
-  ) : rawList;
-
-  if (!list.length) {
-    body.innerHTML = `<div style="padding:40px 20px;text-align:center;opacity:0.6;font-size:13.5px;">No ${_smCurrentTab} found in this chat.</div>`;
-    return;
-  }
-
-  // Group items by month (or by day for links, matching Telegram)
-  const useDay = (_smCurrentTab === "links");
-  const groups = [];
-  const gMap = {};
-  list.forEach((it, idx) => {
-    const gk = useDay ? (it.day_key || it.month_key) : it.month_key;
-    const gl = useDay ? it.day_label : it.month_label;
-    if (!gMap[gk]) {
-      gMap[gk] = { key: gk, month_key: it.month_key, label: gl, items: [] };
-      groups.push(gMap[gk]);
-    }
-    gMap[gk].items.push({ it, origIdx: rawList.indexOf(it), idx });
-  });
-
-  if (_smCurrentTab === "photos" || _smCurrentTab === "videos") {
-    const isVid = (_smCurrentTab === "videos");
-    body.innerHTML = groups.map(g => {
-      const tiles = g.items.map(({ it, origIdx }) => {
-        if (isVid) {
-          return `<div class="sm-tile" data-day="${esc(it.day_key)}" onclick="openSmLightbox('videos', ${origIdx})">
-            <video muted playsinline preload="metadata" src="${esc(it.url)}#t=0.1" onloadedmetadata="const d=Math.round(this.duration||0);if(d>0){const b=this.nextElementSibling;if(b)b.textContent='▶ '+String(Math.floor(d/60)).padStart(2,'0')+':'+String(d%60).padStart(2,'0');}"></video>
-            <span class="sm-vid-badge">▶ Video</span>
-            <button type="button" class="sm-jump-btn" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
-          </div>`;
-        }
-        return `<div class="sm-tile" data-day="${esc(it.day_key)}" onclick="openSmLightbox('photos', ${origIdx})">
-          <img src="${esc(it.url)}" loading="lazy" alt="" />
-          <button type="button" class="sm-jump-btn" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
-        </div>`;
-      }).join("");
-      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>
-        <div class="sm-grid" style="grid-template-columns:repeat(${_smGridCols}, 1fr);">${tiles}</div>`;
-    }).join("");
-    return;
-  }
-
-  if (_smCurrentTab === "files") {
-    body.innerHTML = groups.map(g => {
-      const rows = g.items.map(({ it }) => {
-        const bg = _smFileBadgeColor(it.ext);
-        const badge = it.ext ? esc(it.ext.slice(0, 4)) : "↓";
-        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="window.open('${esc(it.url)}','_blank')">
-          <div class="sm-file-ico" style="background:${bg};">${badge}</div>
-          <div class="sm-row-body">
-            <div class="sm-row-title">${esc(it.file_name || "File")}</div>
-            <div class="sm-row-sub">${esc((it.ext || "file").toUpperCase())} • ${esc(it.sender_name)}</div>
-            <div class="sm-row-sub">${esc(it.time_label)}</div>
-          </div>
-          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
-        </div>`;
-      }).join("");
-      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
-    }).join("");
-    return;
-  }
-
-  if (_smCurrentTab === "links") {
-    body.innerHTML = groups.map(g => {
-      const rows = g.items.map(({ it }) => {
-        const col = _smColorForKey(it.host);
-        const letter = (it.host || "L").charAt(0).toUpperCase();
-        const snippet = (it.content || "").replace(it.raw_url, "").trim().slice(0, 120);
-        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="window.open('${esc(it.href)}','_blank')">
-          <div class="sm-file-ico" style="background:${col};font-size:19px;text-transform:uppercase;">${esc(letter)}</div>
-          <div class="sm-row-body">
-            <div class="sm-row-title">${esc(it.host || "Link")}</div>
-            ${snippet ? `<div class="sm-row-sub">${esc(snippet)}</div>` : ""}
-            <span class="sm-row-link">${esc(it.raw_url)}</span>
-          </div>
-          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
-        </div>`;
-      }).join("");
-      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
-    }).join("");
-    return;
-  }
-
-  if (_smCurrentTab === "voice") {
-    body.innerHTML = groups.map(g => {
-      const rows = g.items.map(({ it, idx }) => {
-        const dur = (it.content && /\d+:\d+/.test(it.content)) ? ` • ${it.content}` : "";
-        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="smToggleVoicePlay(${idx}, '${esc(it.url)}')">
-          <button type="button" class="sm-voice-btn" id="sm-vbtn-${idx}" onclick="event.stopPropagation();smToggleVoicePlay(${idx}, '${esc(it.url)}')">▶</button>
-          <div class="sm-row-body">
-            <div class="sm-row-title">${esc(it.sender_name)}</div>
-            <div class="sm-row-sub">${esc(it.time_label)}${esc(dur)} <span style="color:#38bdf8;">•</span></div>
-            <div class="sm-voice-prog" id="sm-vprog-${idx}"><div></div></div>
-          </div>
-          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
-        </div>`;
-      }).join("");
-      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
-    }).join("");
-  }
-}
-
-document.addEventListener("keydown", (e) => {
-  const pe = document.getElementById("photo-editor-modal");
-  if (pe && pe.style.display === "flex") {
-    if (e.key === "Escape") closePhotoEditor();
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); peUndo(); }
-    return;
-  }
-  const lb = document.getElementById("lightbox");
-  if (!lb || lb.style.display !== "flex") return;
-  if (e.key === "Escape") closeLightbox();
-  else if (e.key === "ArrowLeft") stepLightbox(-1);
-  else if (e.key === "ArrowRight") stepLightbox(1);
-});
-
-async function shareLocation() {
-  if (!activeTarget) return;
-
-  const sendMapsUrl = (url, lat, lon, source) => {
-    if (lat != null && lon != null && currentUser) {
-      fetch("/api/user/location", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ user_id: currentUser.user_id, lat, lon, source })
-      }).catch(() => {});
-    }
-    if (ws && ws.readyState === 1) {
-      ws.send(JSON.stringify({
-        action: "send_message",
-        target_type: activeTarget.type,
-        target_id: activeTarget.id,
-        msg_type: "location",
-        content: url
-      }));
-    }
-  };
-
-  // 1. Try high-accuracy GPS on Phone / HTTPS browser (auto-detect!)
-  if (navigator.geolocation && window.isSecureContext) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        const url = `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
-        sendMapsUrl(url, lat, lon, "gps");
-      },
-      async () => {
-        // Fallback to IP auto-detect if GPS denied/unavailable
-        try {
-          const r = await fetch("https://ipwho.is/");
-          const d = await r.json();
-          if (d && d.success && d.latitude != null) {
-            const url = `https://www.google.com/maps?q=${Number(d.latitude).toFixed(6)},${Number(d.longitude).toFixed(6)}`;
-            sendMapsUrl(url, Number(d.latitude), Number(d.longitude), "web_ip");
-            return;
-          }
-        } catch(e){}
-        const loc = prompt("Enter location or Google Maps link:");
-        if (loc && loc.trim()) sendMapsUrl(loc.trim(), null, null, "manual");
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
-    );
-    return;
-  }
-
-  // 2. HTTP / Desktop fallback: Auto-detect via IP geolocation
-  try {
-    const r = await fetch("https://ipwho.is/");
-    const d = await r.json();
-    if (d && d.success && d.latitude != null) {
-      const url = `https://www.google.com/maps?q=${Number(d.latitude).toFixed(6)},${Number(d.longitude).toFixed(6)}`;
-      sendMapsUrl(url, Number(d.latitude), Number(d.longitude), "web_ip");
-      return;
-    }
-  } catch(e){}
-
-  const loc = prompt("Enter location or Google Maps link:");
-  if (loc && loc.trim()) sendMapsUrl(loc.trim(), null, null, "manual");
-}
-async function searchChat() {
-  const kw = await appPrompt("Search Chat", "", "Enter keyword...");
-  if (!kw) return;
-  const found = messages.find(m => (m.content || "").toLowerCase().includes(kw.toLowerCase()));
-  if (found) appAlert(`Found: ${found.sender_name}: ${found.content}`);
-  else appAlert("No matching message found.");
-}
-async function clearChat() {
-  if (!activeTarget || !(await appConfirm(`Clear all messages in '${activeTarget.name}'?`))) return;
-  await fetch("/api/messages/clear", {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ user_id: currentUser.user_id, target_type: activeTarget.type, target_id: activeTarget.id })
-  });
-}
-async function addFriend() {
-  const fid = await appPrompt("Add Friend", "", "Enter Friend ID or Phone Number");
-  if (!fid || !fid.trim()) return;
-  const res = await fetch("/api/friends/add", {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid.trim().toUpperCase() })
-  });
-  const data = await res.json();
-  if (res.ok) {
-    if (data.status === "already_friends") {
-      appAlert("You are already friends with " + data.username + ".");
-    } else if (data.status === "accepted") {
-      appAlert("Confirmed friend request with " + data.username + "!");
-      refreshContacts();
-    } else {
-      appAlert("Friend request sent to " + data.username + ". Waiting for confirmation.");
-    }
-  }
-  else appAlert(data.detail || "Failed");
-}
-let _pendingFriendRequests = [];
-let _frToastTimer = null;
-function showFriendReqToast(fromName, fromId) {
-  const t = document.getElementById("friend-req-toast");
-  const tm = document.getElementById("friend-req-toast-msg");
-  if (!t || !tm) return;
-  tm.textContent = `${fromName} (${fromId}) sent you a friend request. Tap to view & Confirm.`;
-  t.onclick = () => {
-    t.style.display = "none";
-    openFriendReqChat(fromId);
-  };
-  t.style.display = "block";
-  if (_frToastTimer) clearTimeout(_frToastTimer);
-  _frToastTimer = setTimeout(() => { t.style.display = "none"; }, 6500);
-}
-function openFriendReqChat(uid) {
-  const existing = (contacts || []).find(c => c.type === "user" && String(c.id).toUpperCase() === String(uid).toUpperCase());
-  if (existing) {
     openChat(existing);
     return;
   }
@@ -12873,6 +12840,645 @@ function scrollMessagesToBottom(smooth) {
     verifyIosStandaloneSafeArea();
   }, 180));
 })();
+// =============================================================================
+// FACEBOOK-STYLE STORIES (CREATE, VIEW, REACT, REPLY, 24H EXPIRY)
+// =============================================================================
+let _storyGroups = [];
+let _csMode = "media";
+let _csFile = null;
+let _csPreviewObjUrl = "";
+const _fbStoryGradients = [
+  "linear-gradient(135deg,#1877f2,#6366f1)",
+  "linear-gradient(135deg,#ec4899,#f97316)",
+  "linear-gradient(135deg,#059669,#0ea5e9)",
+  "linear-gradient(135deg,#7c3aed,#db2777)",
+  "linear-gradient(135deg,#ef4444,#f59e0b)",
+  "linear-gradient(135deg,#0f172a,#1e3a8a)",
+  "linear-gradient(135deg,#06b6d4,#3b82f6)",
+  "linear-gradient(135deg,#be185d,#fb7185)"
+];
+let _csBgStyle = _fbStoryGradients[0];
+
+async function refreshStories() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch(`/api/stories?user_id=${encodeURIComponent(currentUser.user_id)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    _storyGroups = data.groups || [];
+    renderFbStoriesStrip();
+  } catch (_) {}
+}
+
+function renderFbStoriesStrip() {
+  const strip = document.getElementById("fb-stories-strip");
+  if (!strip) return;
+  if (!strip.dataset.wheelBound) {
+    strip.dataset.wheelBound = "1";
+    strip.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        strip.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+  strip.innerHTML = "";
+  if (!currentUser) return;
+
+  // 1. Facebook-style "Create story" Card
+  const createCard = document.createElement("div");
+  createCard.className = "fb-story-card fb-story-create";
+  createCard.title = "Create Story";
+  const myAvHtml = currentUser.avatar_url
+    ? `<img src="${esc(currentUser.avatar_url)}" alt="" />`
+    : `<span>${esc((currentUser.username || "U").charAt(0).toUpperCase())}</span>`;
+  createCard.innerHTML = `
+    <div class="fb-story-create-top">${myAvHtml}</div>
+    <div class="fb-story-create-bot">
+      <div class="fb-story-plus-btn">+</div>
+      <span>Create story</span>
+    </div>
+  `;
+  createCard.onclick = () => openCreateStoryModal();
+  strip.appendChild(createCard);
+
+  // 2. Active Stories (Your Story + Friends' Stories)
+  (_storyGroups || []).forEach((grp, gIdx) => {
+    const items = grp.stories || [];
+    if (!items.length) return;
+    const latest = items[items.length - 1];
+    const card = document.createElement("div");
+    card.className = "fb-story-card";
+    card.title = grp.is_mine ? "Your story" : (grp.username || grp.user_id);
+
+    let bgHtml = "";
+    if (latest.story_type === "text") {
+      bgHtml = `<div class="fb-story-text-bg" style="background:${esc(latest.bg_style || _fbStoryGradients[0])};color:${esc(latest.text_color || "#fff")};">${esc(latest.text_content || "")}</div>`;
+    } else if (latest.story_type === "video") {
+      bgHtml = `<video class="fb-story-media-bg" src="${esc(latest.media_url)}" muted playsinline preload="metadata"></video>`;
+    } else {
+      bgHtml = `<img class="fb-story-media-bg" src="${esc(latest.media_url)}" alt="" />`;
+    }
+
+    const ringAv = grp.avatar_url
+      ? `<img src="${esc(grp.avatar_url)}" alt="" />`
+      : esc((grp.username || "U").charAt(0).toUpperCase());
+    const ringCls = (grp.has_unviewed && !grp.is_mine) ? "fb-story-ring" : (grp.is_mine ? "fb-story-ring" : "fb-story-ring viewed");
+    const cntHtml = items.length > 1 ? `<div class="fb-story-count">${items.length}</div>` : "";
+    const dispName = grp.is_mine ? "Your story" : (grp.username || grp.user_id);
+
+    card.innerHTML = `
+      ${bgHtml}
+      <div class="${ringCls}"><div class="fb-story-ring-inner">${ringAv}</div></div>
+      ${cntHtml}
+      <div class="fb-story-footer-grad"></div>
+      <div class="fb-story-name">${esc(dispName)}</div>
+    `;
+    card.onclick = () => openStoryViewer(gIdx, 0);
+    strip.appendChild(card);
+  });
+}
+
+function openCreateStoryModal() {
+  if (!currentUser) return;
+  _csFile = null;
+  if (_csPreviewObjUrl) {
+    try { URL.revokeObjectURL(_csPreviewObjUrl); } catch (_) {}
+    _csPreviewObjUrl = "";
+  }
+  const fi = document.getElementById("fb-cs-file-input");
+  if (fi) fi.value = "";
+  const cap = document.getElementById("fb-cs-caption-input");
+  if (cap) cap.value = "";
+  const txt = document.getElementById("fb-cs-text-input");
+  if (txt) txt.value = "";
+  const priv = document.getElementById("fb-cs-privacy");
+  if (priv) priv.value = "friends";
+
+  const swWrap = document.getElementById("fb-cs-swatches");
+  if (swWrap) {
+    swWrap.innerHTML = "";
+    _fbStoryGradients.forEach((grad, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "fb-cs-swatch" + (grad === _csBgStyle ? " active" : "");
+      btn.style.background = grad;
+      btn.onclick = () => {
+        _csBgStyle = grad;
+        swWrap.querySelectorAll(".fb-cs-swatch").forEach(el => el.classList.remove("active"));
+        btn.classList.add("active");
+        updateStoryTextPreview();
+      };
+      if (idx === 0 && !_csBgStyle) btn.classList.add("active");
+      swWrap.appendChild(btn);
+    });
+  }
+  switchCreateStoryMode("media");
+  const modal = document.getElementById("fb-create-story-modal");
+  if (modal) modal.style.display = "flex";
+}
+
+function closeCreateStoryModal() {
+  const modal = document.getElementById("fb-create-story-modal");
+  if (modal) modal.style.display = "none";
+  const vp = document.getElementById("fb-cs-vid-prev");
+  if (vp) { try { vp.pause(); vp.src = ""; } catch (_) {} }
+}
+
+function switchCreateStoryMode(mode) {
+  _csMode = (mode === "text") ? "text" : "media";
+  const tM = document.getElementById("fb-cs-tab-media");
+  const tT = document.getElementById("fb-cs-tab-text");
+  if (tM) tM.classList.toggle("active", _csMode === "media");
+  if (tT) tT.classList.toggle("active", _csMode === "text");
+
+  document.getElementById("fb-cs-media-controls").style.display = _csMode === "media" ? "block" : "none";
+  document.getElementById("fb-cs-text-controls").style.display = _csMode === "text" ? "block" : "none";
+
+  const prev = document.getElementById("fb-cs-preview");
+  const ph = document.getElementById("fb-cs-media-placeholder");
+  const imgP = document.getElementById("fb-cs-img-prev");
+  const vidP = document.getElementById("fb-cs-vid-prev");
+  const txtLive = document.getElementById("fb-cs-text-live");
+
+  if (_csMode === "text") {
+    ph.style.display = "none";
+    imgP.style.display = "none";
+    vidP.style.display = "none";
+    txtLive.style.display = "flex";
+    updateStoryTextPreview();
+  } else {
+    txtLive.style.display = "none";
+    if (prev) prev.style.background = "#0f172a";
+    if (_csFile) {
+      ph.style.display = "none";
+      const isVid = (_csFile.type || "").startsWith("video/") || detectType(_csFile.name) === "video";
+      imgP.style.display = isVid ? "none" : "block";
+      vidP.style.display = isVid ? "block" : "none";
+    } else {
+      ph.style.display = "block";
+      imgP.style.display = "none";
+      vidP.style.display = "none";
+    }
+  }
+}
+
+function onStoryPreviewAreaClick() {
+  if (_csMode === "media" && !_csFile) {
+    const fi = document.getElementById("fb-cs-file-input");
+    if (fi) fi.click();
+  }
+}
+
+function onStoryFileSelected(evt) {
+  const f = evt && evt.target && evt.target.files && evt.target.files[0];
+  if (!f) return;
+  _csFile = f;
+  if (_csPreviewObjUrl) {
+    try { URL.revokeObjectURL(_csPreviewObjUrl); } catch (_) {}
+  }
+  _csPreviewObjUrl = URL.createObjectURL(f);
+  const ph = document.getElementById("fb-cs-media-placeholder");
+  const imgP = document.getElementById("fb-cs-img-prev");
+  const vidP = document.getElementById("fb-cs-vid-prev");
+  ph.style.display = "none";
+  const isVid = (f.type || "").startsWith("video/") || detectType(f.name) === "video";
+  if (isVid) {
+    imgP.style.display = "none";
+    vidP.src = _csPreviewObjUrl;
+    vidP.style.display = "block";
+  } else {
+    vidP.style.display = "none";
+    imgP.src = _csPreviewObjUrl;
+    imgP.style.display = "block";
+  }
+}
+
+function updateStoryTextPreview() {
+  const prev = document.getElementById("fb-cs-preview");
+  const txtLive = document.getElementById("fb-cs-text-live");
+  const inp = document.getElementById("fb-cs-text-input");
+  const fontSel = document.getElementById("fb-cs-font-select");
+  if (!txtLive || !prev) return;
+  prev.style.background = _csBgStyle;
+  const val = (inp ? inp.value : "").trim();
+  txtLive.textContent = val || "Start typing...";
+  const fs = fontSel ? fontSel.value : "bold";
+  txtLive.style.fontFamily = fs === "serif" ? "Georgia, serif" : "inherit";
+  txtLive.style.fontWeight = fs === "clean" ? "600" : "800";
+  txtLive.style.textShadow = fs === "neon" ? "0 0 14px rgba(255,255,255,0.9)" : "0 2px 6px rgba(0,0,0,0.35)";
+}
+
+async function submitCreateStory() {
+  if (!currentUser) return;
+  const btn = document.getElementById("fb-cs-submit-btn");
+  const priv = (document.getElementById("fb-cs-privacy") || {}).value || "friends";
+  let payload = { user_id: currentUser.user_id, privacy: priv };
+
+  if (_csMode === "text") {
+    const txt = ((document.getElementById("fb-cs-text-input") || {}).value || "").trim();
+    if (!txt) { appAlert("Please enter text for your story."); return; }
+    payload.story_type = "text";
+    payload.text_content = txt;
+    payload.bg_style = _csBgStyle;
+    payload.text_color = "#ffffff";
+    payload.font_style = (document.getElementById("fb-cs-font-select") || {}).value || "bold";
+  } else {
+    if (!_csFile) { appAlert("Please choose a photo or video first."); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "Uploading..."; }
+    try {
+      const fd = new FormData();
+      fd.append("file", _csFile);
+      const upRes = await fetch("/api/upload", { method: "POST", body: fd });
+      if (!upRes.ok) throw new Error("Upload failed");
+      const upData = await upRes.json();
+      const isVid = (_csFile.type || "").startsWith("video/") || detectType(_csFile.name) === "video";
+      payload.story_type = isVid ? "video" : "image";
+      payload.media_url = upData.file_url;
+      payload.text_content = ((document.getElementById("fb-cs-caption-input") || {}).value || "").trim();
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = "Share to story"; }
+      appAlert("Upload error: " + e.message);
+      return;
+    }
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = "Sharing..."; }
+  try {
+    const res = await fetch("/api/stories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to share story");
+    }
+    closeCreateStoryModal();
+    await refreshStories();
+  } catch (e) {
+    appAlert(e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Share to story"; }
+  }
+}
+
+// STORY VIEWER STATE
+let _svGroupIdx = 0;
+let _svItemIdx = 0;
+let _svTimerRaf = null;
+let _svPaused = false;
+let _svMuted = false;
+let _svDurationMs = 5000;
+let _svElapsedMs = 0;
+let _svLastTick = 0;
+
+function _activeViewerItem() {
+  const grp = (_storyGroups || [])[_svGroupIdx];
+  if (!grp) return null;
+  const item = (grp.stories || [])[_svItemIdx];
+  return item ? { grp, item } : null;
+}
+
+function openStoryViewer(groupIdx, itemIdx) {
+  if (!_storyGroups || !_storyGroups[groupIdx]) return;
+  _svGroupIdx = groupIdx;
+  const items = _storyGroups[groupIdx].stories || [];
+  let startIdx = itemIdx || 0;
+  if (itemIdx === 0 && !_storyGroups[groupIdx].is_mine) {
+    const firstUnread = items.findIndex(s => !s.viewed);
+    if (firstUnread >= 0) startIdx = firstUnread;
+  }
+  _svItemIdx = Math.max(0, Math.min(startIdx, items.length - 1));
+  const viewer = document.getElementById("fb-story-viewer");
+  if (viewer) viewer.style.display = "flex";
+  renderActiveStorySlide();
+}
+
+function closeStoryViewer() {
+  stopStoryTimer();
+  const viewer = document.getElementById("fb-story-viewer");
+  if (viewer) viewer.style.display = "none";
+  const content = document.getElementById("fb-sv-content");
+  if (content) content.innerHTML = "";
+  closeStoryViewersSheet();
+  refreshStories();
+}
+
+function stopStoryTimer() {
+  if (_svTimerRaf) {
+    cancelAnimationFrame(_svTimerRaf);
+    _svTimerRaf = null;
+  }
+}
+
+function pauseStoryTimer() {
+  _svPaused = true;
+  const vid = document.querySelector("#fb-sv-content video");
+  if (vid && !vid.paused) { try { vid.pause(); } catch (_) {} }
+}
+
+function resumeStoryTimer() {
+  _svPaused = false;
+  _svLastTick = performance.now();
+  const vid = document.querySelector("#fb-sv-content video");
+  if (vid && vid.paused) { try { vid.play().catch(() => {}); } catch (_) {} }
+}
+
+function renderActiveStorySlide() {
+  stopStoryTimer();
+  _svPaused = false;
+  _svElapsedMs = 0;
+  _svLastTick = performance.now();
+  closeStoryViewersSheet();
+
+  const ctx = _activeViewerItem();
+  if (!ctx) { closeStoryViewer(); return; }
+  const { grp, item } = ctx;
+  const items = grp.stories || [];
+
+  // 1. Segmented Progress Bars
+  const bars = document.getElementById("fb-sv-bars");
+  if (bars) {
+    bars.innerHTML = items.map((_, i) => {
+      const w = i < _svItemIdx ? "100%" : "0%";
+      return `<div class="fb-sv-bar"><div class="fb-sv-bar-fill" id="fb-sv-bf-${i}" style="width:${w};"></div></div>`;
+    }).join("");
+  }
+
+  // 2. Header
+  const av = document.getElementById("fb-sv-avatar");
+  if (av) {
+    if (grp.avatar_url) av.innerHTML = `<img src="${esc(grp.avatar_url)}" alt="" />`;
+    else av.textContent = (grp.username || "U").charAt(0).toUpperCase();
+  }
+  const authEl = document.getElementById("fb-sv-author");
+  if (authEl) authEl.textContent = grp.is_mine ? "Your story" : (grp.username || grp.user_id);
+  const timeEl = document.getElementById("fb-sv-time");
+  if (timeEl) timeEl.textContent = item.time_ago || "";
+  const privEl = document.getElementById("fb-sv-priv");
+  if (privEl) privEl.textContent = item.privacy === "public" ? "🌍" : (item.privacy === "only_me" ? "🔒" : "👥");
+
+  const muteBtn = document.getElementById("fb-sv-mute-btn");
+  if (muteBtn) {
+    muteBtn.style.display = item.story_type === "video" ? "inline-flex" : "none";
+    muteBtn.textContent = _svMuted ? "🔇" : "🔊";
+  }
+  const delBtn = document.getElementById("fb-sv-del-btn");
+  if (delBtn) delBtn.style.display = (grp.is_mine || (currentUser && currentUser.user_id === "ADMIN")) ? "inline-flex" : "none";
+
+  // 3. Stage Content
+  const content = document.getElementById("fb-sv-content");
+  const capEl = document.getElementById("fb-sv-caption");
+  content.innerHTML = "";
+  if (item.story_type === "text") {
+    _svDurationMs = 5500;
+    const div = document.createElement("div");
+    div.style.cssText = `width:100%;height:100%;background:${item.bg_style || _fbStoryGradients[0]};color:${item.text_color || "#fff"};display:flex;align-items:center;justify-content:center;text-align:center;padding:64px 24px 110px;font-size:24px;line-height:1.38;word-break:break-word;box-sizing:border-box;`;
+    div.style.fontFamily = item.font_style === "serif" ? "Georgia, serif" : "inherit";
+    div.style.fontWeight = item.font_style === "clean" ? "600" : "800";
+    if (item.font_style === "neon") div.style.textShadow = "0 0 16px rgba(255,255,255,0.92)";
+    div.textContent = item.text_content || "";
+    content.appendChild(div);
+    if (capEl) capEl.style.display = "none";
+  } else if (item.story_type === "video") {
+    _svDurationMs = 15000;
+    const v = document.createElement("video");
+    v.src = item.media_url;
+    v.playsInline = true;
+    v.autoplay = true;
+    v.muted = _svMuted;
+    v.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000;";
+    v.onloadedmetadata = () => {
+      if (v.duration && isFinite(v.duration)) {
+        _svDurationMs = Math.min(60000, Math.max(3000, Math.round(v.duration * 1000)));
+      }
+    };
+    v.onended = () => nextStorySegment();
+    v.play().catch(() => {});
+    content.appendChild(v);
+    if (capEl) {
+      if (item.text_content) { capEl.textContent = item.text_content; capEl.style.display = "block"; }
+      else capEl.style.display = "none";
+    }
+  } else {
+    _svDurationMs = 5500;
+    const img = document.createElement("img");
+    img.src = item.media_url;
+    img.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000;";
+    content.appendChild(img);
+    if (capEl) {
+      if (item.text_content) { capEl.textContent = item.text_content; capEl.style.display = "block"; }
+      else capEl.style.display = "none";
+    }
+  }
+
+  // 4. Bottom Controls
+  const fCtrl = document.getElementById("fb-sv-friend-controls");
+  const oCtrl = document.getElementById("fb-sv-own-controls");
+  if (grp.is_mine) {
+    if (fCtrl) fCtrl.style.display = "none";
+    if (oCtrl) oCtrl.style.display = "flex";
+    const vc = document.getElementById("fb-sv-view-count");
+    if (vc) vc.textContent = String(item.view_count || 0);
+  } else {
+    if (oCtrl) oCtrl.style.display = "none";
+    if (fCtrl) fCtrl.style.display = "flex";
+    const rInp = document.getElementById("fb-sv-reply-input");
+    if (rInp) { rInp.value = ""; rInp.placeholder = `Reply to ${grp.username || grp.user_id}...`; }
+    document.querySelectorAll("#fb-sv-reacts .fb-sv-react-btn").forEach(b => {
+      b.classList.toggle("active", b.textContent.trim() === (item.my_reaction || ""));
+    });
+  }
+
+  // 5. Mark story as viewed on server
+  item.viewed = true;
+  if (currentUser) {
+    fetch(`/api/stories/${encodeURIComponent(item.id)}/view`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ viewer_id: currentUser.user_id })
+    }).catch(() => {});
+  }
+
+  // 6. Start progress animation loop
+  const stepTick = (now) => {
+    const dt = now - _svLastTick;
+    _svLastTick = now;
+    if (!_svPaused) {
+      _svElapsedMs += dt;
+      const pct = Math.min(100, (_svElapsedMs / _svDurationMs) * 100);
+      const fill = document.getElementById(`fb-sv-bf-${_svItemIdx}`);
+      if (fill) fill.style.width = pct + "%";
+      if (_svElapsedMs >= _svDurationMs) {
+        nextStorySegment();
+        return;
+      }
+    }
+    _svTimerRaf = requestAnimationFrame(stepTick);
+  };
+  _svTimerRaf = requestAnimationFrame(stepTick);
+}
+
+function nextStorySegment() {
+  const grp = (_storyGroups || [])[_svGroupIdx];
+  if (!grp) { closeStoryViewer(); return; }
+  if (_svItemIdx + 1 < (grp.stories || []).length) {
+    _svItemIdx++;
+    renderActiveStorySlide();
+  } else if (_svGroupIdx + 1 < _storyGroups.length) {
+    _svGroupIdx++;
+    _svItemIdx = 0;
+    renderActiveStorySlide();
+  } else {
+    closeStoryViewer();
+  }
+}
+
+function prevStorySegment() {
+  if (_svItemIdx > 0) {
+    _svItemIdx--;
+    renderActiveStorySlide();
+  } else if (_svGroupIdx > 0) {
+    _svGroupIdx--;
+    const prevItems = (_storyGroups[_svGroupIdx] && _storyGroups[_svGroupIdx].stories) || [];
+    _svItemIdx = Math.max(0, prevItems.length - 1);
+    renderActiveStorySlide();
+  } else {
+    renderActiveStorySlide();
+  }
+}
+
+function toggleStoryMute() {
+  _svMuted = !_svMuted;
+  const v = document.querySelector("#fb-sv-content video");
+  if (v) v.muted = _svMuted;
+  const mb = document.getElementById("fb-sv-mute-btn");
+  if (mb) mb.textContent = _svMuted ? "🔇" : "🔊";
+}
+
+function _spawnStoryEmojiBurst(emoji) {
+  const stage = document.getElementById("fb-sv-stage");
+  if (!stage) return;
+  const el = document.createElement("div");
+  el.className = "fb-sv-float-burst";
+  el.textContent = emoji;
+  stage.appendChild(el);
+  setTimeout(() => { try { el.remove(); } catch (_) {} }, 950);
+}
+
+async function sendStoryReaction(emoji) {
+  const ctx = _activeViewerItem();
+  if (!ctx || !currentUser) return;
+  const { item } = ctx;
+  item.my_reaction = emoji;
+  document.querySelectorAll("#fb-sv-reacts .fb-sv-react-btn").forEach(b => {
+    b.classList.toggle("active", b.textContent.trim() === emoji);
+  });
+  _spawnStoryEmojiBurst(emoji);
+  try {
+    await fetch(`/api/stories/${encodeURIComponent(item.id)}/react`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ viewer_id: currentUser.user_id, reaction: emoji })
+    });
+  } catch (_) {}
+}
+
+async function sendStoryReply() {
+  const ctx = _activeViewerItem();
+  const inp = document.getElementById("fb-sv-reply-input");
+  if (!ctx || !currentUser || !inp) return;
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = "";
+  inp.blur();
+  try {
+    const res = await fetch(`/api/stories/${encodeURIComponent(ctx.item.id)}/reply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sender_id: currentUser.user_id, reply_text: txt })
+    });
+    if (res.ok) {
+      _spawnStoryEmojiBurst("💬");
+      refreshContacts();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      appAlert(err.detail || "Reply failed");
+    }
+  } catch (e) {
+    appAlert("Reply error: " + e.message);
+  }
+}
+
+async function deleteActiveStory() {
+  const ctx = _activeViewerItem();
+  if (!ctx || !currentUser) return;
+  pauseStoryTimer();
+  const ok = await appConfirm("Delete this story?");
+  if (!ok) { resumeStoryTimer(); return; }
+  try {
+    const res = await fetch(`/api/stories/${encodeURIComponent(ctx.item.id)}?user_id=${encodeURIComponent(currentUser.user_id)}`, {
+      method: "DELETE"
+    });
+    if (res.ok) {
+      closeStoryViewer();
+    } else {
+      resumeStoryTimer();
+    }
+  } catch (_) {
+    resumeStoryTimer();
+  }
+}
+
+function openStoryViewersSheet() {
+  const ctx = _activeViewerItem();
+  if (!ctx) return;
+  pauseStoryTimer();
+  const viewers = ctx.item.viewers || [];
+  const tot = document.getElementById("fb-sv-viewers-total");
+  if (tot) tot.textContent = String(viewers.length);
+  const list = document.getElementById("fb-sv-viewers-list");
+  if (list) {
+    if (!viewers.length) {
+      list.innerHTML = `<div style="padding:18px 8px;text-align:center;opacity:0.65;font-size:13px;">No viewers yet.</div>`;
+    } else {
+      list.innerHTML = viewers.map(v => {
+        const av = v.avatar_url
+          ? `<img src="${esc(v.avatar_url)}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">`
+          : `<div style="width:36px;height:36px;border-radius:50%;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;">${esc((v.username || "U").charAt(0).toUpperCase())}</div>`;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            ${av}
+            <div style="min-width:0;">
+              <div style="font-weight:700;font-size:13.5px;">${esc(v.username || v.viewer_id)}</div>
+              <div style="font-size:11px;opacity:0.7;">${esc(v.time_ago || "")}</div>
+            </div>
+          </div>
+          <div style="font-size:20px;">${esc(v.reaction || "")}</div>
+        </div>`;
+      }).join("");
+    }
+  }
+  const sheet = document.getElementById("fb-sv-viewers-sheet");
+  if (sheet) sheet.style.display = "flex";
+}
+
+function closeStoryViewersSheet() {
+  const sheet = document.getElementById("fb-sv-viewers-sheet");
+  if (sheet) sheet.style.display = "none";
+  resumeStoryTimer();
+}
+
+document.addEventListener("keydown", (e) => {
+  const viewer = document.getElementById("fb-story-viewer");
+  if (!viewer || viewer.style.display === "none" || !viewer.style.display) return;
+  if (document.activeElement && document.activeElement.id === "fb-sv-reply-input") return;
+  if (e.key === "Escape") closeStoryViewer();
+  else if (e.key === "ArrowRight") nextStorySegment();
+  else if (e.key === "ArrowLeft") prevStorySegment();
+});
+
 </script>
 </body>
 </html>
