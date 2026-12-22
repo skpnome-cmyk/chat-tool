@@ -322,6 +322,8 @@ def init_db():
             cur.execute("ALTER TABLE messages ADD COLUMN edited INTEGER DEFAULT 0")
         if "is_pinned" not in msg_cols:
             cur.execute("ALTER TABLE messages ADD COLUMN is_pinned INTEGER DEFAULT 0")
+        if "reactions" not in msg_cols:
+            cur.execute("ALTER TABLE messages ADD COLUMN reactions TEXT DEFAULT '{}'")
 
         user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
         for col_name, col_def in (
@@ -5056,29 +5058,70 @@ async def get_messages(user_id: str, target_type: str, target_id: str, limit: in
             ).fetchall()
         conn.close()
 
-    msgs = [
-        {
-            "id": r["id"],
-            "sender_id": r["sender_id"],
-            "sender_name": r["sender_name"],
-            "sender_avatar": r["sender_avatar"] or "",
-            "target_type": r["target_type"],
-            "target_id": r["target_id"],
-            "msg_type": r["msg_type"],
-            "content": r["content"],
-            "file_url": r["file_url"],
-            "file_name": r["file_name"],
-            "file_size": _file_size_for_url(r["file_url"]),
-            "album_id": r["album_id"] if "album_id" in r.keys() else "",
-            "transcript": r["transcript"] if "transcript" in r.keys() else "",
-            "edited": bool(r["edited"]) if "edited" in r.keys() else False,
-            "is_pinned": bool(r["is_pinned"]) if "is_pinned" in r.keys() else False,
-            "seen_by": _parse_seen_by(r["seen_by"]),
-            "created_at": r["created_at"],
-            "time_short": _time_short(r["created_at"]),
-        }
-        for r in rows
-    ]
+    msgs = []
+    # Resolve reactor user profiles cleanly in batch for all messages
+    all_reactor_ids = set()
+    parsed_reacts = {}
+    for r in rows:
+        raw_rx = r["reactions"] if "reactions" in r.keys() else "{}"
+        try:
+            rx_map = json.loads(raw_rx or "{}")
+            if not isinstance(rx_map, dict):
+                rx_map = {}
+        except Exception:
+            rx_map = {}
+        parsed_reacts[r["id"]] = rx_map
+        for uids in rx_map.values():
+            if isinstance(uids, list):
+                for x in uids:
+                    all_reactor_ids.add(str(x).strip().upper())
+
+    user_meta = {}
+    if all_reactor_ids:
+        with _db_lock:
+            conn = _get_conn()
+            ph = ",".join("?" for _ in all_reactor_ids)
+            u_rows = conn.execute(
+                f"SELECT user_id, username, COALESCE(avatar_url, '') AS avatar_url FROM users WHERE user_id IN ({ph})",
+                tuple(all_reactor_ids),
+            ).fetchall()
+            for ur in u_rows:
+                user_meta[ur["user_id"]] = {"user_id": ur["user_id"], "username": ur["username"] or ur["user_id"], "avatar_url": ur["avatar_url"] or ""}
+            conn.close()
+
+    for r in rows:
+        rx_list = []
+        for em, uids in (parsed_reacts.get(r["id"]) or {}).items():
+            if not isinstance(uids, list) or not uids:
+                continue
+            users_arr = [
+                user_meta.get(str(u).strip().upper(), {"user_id": str(u).strip().upper(), "username": str(u).strip().upper(), "avatar_url": ""})
+                for u in uids
+            ]
+            rx_list.append({"emoji": em, "users": users_arr})
+        msgs.append(
+            {
+                "id": r["id"],
+                "sender_id": r["sender_id"],
+                "sender_name": r["sender_name"],
+                "sender_avatar": r["sender_avatar"] or "",
+                "target_type": r["target_type"],
+                "target_id": r["target_id"],
+                "msg_type": r["msg_type"],
+                "content": r["content"],
+                "file_url": r["file_url"],
+                "file_name": r["file_name"],
+                "file_size": _file_size_for_url(r["file_url"]),
+                "album_id": r["album_id"] if "album_id" in r.keys() else "",
+                "transcript": r["transcript"] if "transcript" in r.keys() else "",
+                "edited": bool(r["edited"]) if "edited" in r.keys() else False,
+                "is_pinned": bool(r["is_pinned"]) if "is_pinned" in r.keys() else False,
+                "reactions": rx_list,
+                "seen_by": _parse_seen_by(r["seen_by"]),
+                "created_at": r["created_at"],
+                "time_short": _time_short(r["created_at"]),
+            }
+        )
     return {"ok": True, "messages": msgs}
 
 
@@ -5270,6 +5313,87 @@ async def edit_message_api(msg_id: int, req: MessageEditReq):
     for r_uid in recipients:
         await manager.send_to_user(r_uid, ev)
     return {"ok": True, "msg_id": msg_id, "content": new_content}
+
+
+class MessageReactReq(BaseModel):
+    user_id: str
+    emoji: str
+
+
+@app.post("/api/messages/{msg_id}/react")
+async def react_message_api(msg_id: int, req: MessageReactReq):
+    uid = req.user_id.strip().upper()
+    emoji = (req.emoji or "").strip()[:16]
+    if not uid or not emoji:
+        raise HTTPException(status_code=400, detail="Missing user_id or emoji")
+
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (msg_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Message not found")
+        t_type = row["target_type"]
+        t_id = row["target_id"]
+        sender_id = row["sender_id"]
+        raw_rx = row["reactions"] if "reactions" in row.keys() else "{}"
+        try:
+            rx_map = json.loads(raw_rx or "{}")
+            if not isinstance(rx_map, dict):
+                rx_map = {}
+        except Exception:
+            rx_map = {}
+
+        cur_list = [str(u).strip().upper() for u in (rx_map.get(emoji) or []) if str(u).strip()]
+        if uid in cur_list:
+            cur_list = [u for u in cur_list if u != uid]
+        else:
+            cur_list.append(uid)
+        if cur_list:
+            rx_map[emoji] = cur_list
+        else:
+            rx_map.pop(emoji, None)
+
+        conn.execute("UPDATE messages SET reactions = ? WHERE id = ?", (json.dumps(rx_map, ensure_ascii=False), msg_id))
+        if t_type == "group":
+            m_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (t_id,)).fetchall()
+            recipients = {r["user_id"] for r in m_rows} | {sender_id, uid}
+        else:
+            recipients = {sender_id, t_id, uid}
+
+        all_u = set()
+        for uids in rx_map.values():
+            for x in uids:
+                all_u.add(x)
+        user_meta = {}
+        if all_u:
+            ph = ",".join("?" for _ in all_u)
+            for ur in conn.execute(
+                f"SELECT user_id, username, COALESCE(avatar_url, '') AS avatar_url FROM users WHERE user_id IN ({ph})",
+                tuple(all_u),
+            ).fetchall():
+                user_meta[ur["user_id"]] = {"user_id": ur["user_id"], "username": ur["username"] or ur["user_id"], "avatar_url": ur["avatar_url"] or ""}
+        conn.commit()
+        conn.close()
+
+    rx_list = [
+        {
+            "emoji": em,
+            "users": [user_meta.get(u, {"user_id": u, "username": u, "avatar_url": ""}) for u in uids],
+        }
+        for em, uids in rx_map.items()
+        if uids
+    ]
+    ev = {
+        "event": "message_reacted",
+        "msg_id": msg_id,
+        "reactions": rx_list,
+        "target_type": t_type,
+        "target_id": t_id,
+    }
+    for r_uid in recipients:
+        await manager.send_to_user(r_uid, ev)
+    return {"ok": True, "msg_id": msg_id, "reactions": rx_list}
 
 
 @app.post("/api/messages/{msg_id}/pin")

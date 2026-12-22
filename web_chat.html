@@ -1713,6 +1713,78 @@
     }
     body.light-mode #ctx-menu .ctx-sep { background: rgba(15,23,42,0.09); }
 
+    /* FLOATING TELEGRAM-STYLE REACTION BAR ABOVE CONTEXT MENU */
+    #ctx-react-bar {
+      display: none; position: fixed; z-index: 1201;
+      padding: 6px 8px; border-radius: 26px;
+      background: rgba(34, 37, 44, 0.94);
+      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.48);
+      max-width: min(330px, calc(100vw - 20px));
+      user-select: none; -webkit-user-select: none;
+    }
+    body.light-mode #ctx-react-bar {
+      background: rgba(255,255,255,0.96); border-color: #cbd5e1;
+      box-shadow: 0 10px 28px rgba(15,23,42,0.18);
+    }
+    .ctx-react-row {
+      display: flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+    }
+    .ctx-react-row.extra {
+      flex-wrap: wrap; margin-top: 6px; padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+    body.light-mode .ctx-react-row.extra { border-top-color: rgba(15,23,42,0.10); }
+    .ctx-react-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: transparent; font-size: 21px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: transform 0.12s, background 0.12s; padding: 0; flex-shrink: 0;
+    }
+    .ctx-react-btn:hover { transform: scale(1.22); background: rgba(255,255,255,0.14); }
+    .ctx-react-btn.active { background: rgba(59,130,246,0.36); box-shadow: inset 0 0 0 1.5px #60a5fa; }
+    .ctx-react-more {
+      width: 28px; height: 28px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.14); color: #e2e8f0; font-size: 13px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    body.light-mode .ctx-react-more { background: rgba(15,23,42,0.1); color: #0f172a; }
+
+    /* MESSAGE BUBBLE REACTION PILLS (TELEGRAM STYLE) */
+    .msg-reactions-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+      margin-top: 5px;
+    }
+    .tg-media-bubble .msg-reactions-bar {
+      padding: 4px 8px 6px; margin-top: 0;
+    }
+    .msg-react-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 999px; border: none;
+      background: rgba(255,255,255,0.16); color: inherit;
+      font-size: 13.5px; font-weight: 800; cursor: pointer;
+      transition: transform 0.12s, background 0.12s; line-height: 1.1;
+    }
+    .msg-react-pill:active { transform: scale(0.93); }
+    body.light-mode .msg-react-pill { background: rgba(15,23,42,0.09); color: #0f172a; }
+    .msg-react-pill.mine {
+      background: #3b82f6 !important; color: #ffffff !important;
+      box-shadow: 0 2px 6px rgba(59,130,246,0.35);
+    }
+    .msg-react-avs {
+      display: inline-flex; align-items: center;
+    }
+    .msg-react-av {
+      width: 17px; height: 17px; border-radius: 50%; overflow: hidden;
+      background: #0f172a; color: #fff; font-size: 9px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1.5px solid rgba(255,255,255,0.85); margin-left: -4px;
+    }
+    .msg-react-av:first-child { margin-left: 0; }
+    .msg-react-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .msg-react-cnt { font-size: 11.5px; font-weight: 800; }
+
     #pinned-msg-bar {
       display: none; align-items: center; gap: 10px; padding: 7px 12px;
       background: rgba(255,255,255,0.94); border-bottom: 1px solid #cbd5e1;
@@ -3567,6 +3639,7 @@
   </div>
 
   <!-- MESSAGE CONTEXT MENU -->
+  <div id="ctx-react-bar"></div>
   <div id="ctx-menu"></div>
 
   <!-- TELEGRAM-STYLE FORWARD MODAL -->
@@ -4133,10 +4206,23 @@ let callNextPlayTime = 0, lastRemoteObjUrl = null;
 
 document.addEventListener("click", (e) => {
   const ctx = document.getElementById("ctx-menu");
-  if (!ctx.contains(e.target) && !e.target.classList.contains("bubble-menu-btn")) ctx.style.display = "none";
+  const rbar = document.getElementById("ctx-react-bar");
+  const inReact = rbar && rbar.contains(e.target);
+  if (!ctx.contains(e.target) && !inReact && !e.target.classList.contains("bubble-menu-btn")) {
+    ctx.style.display = "none";
+    if (rbar) rbar.style.display = "none";
+  }
   const em = document.getElementById("emoji-popup");
   if (!em.contains(e.target) && e.target.title !== "Emoji") em.style.display = "none";
 });
+(function _watchCtxMenuClose() {
+  const ctx = document.getElementById("ctx-menu");
+  const rbar = document.getElementById("ctx-react-bar");
+  if (!ctx || !rbar || typeof MutationObserver === "undefined") return;
+  new MutationObserver(() => {
+    if (ctx.style.display === "none") rbar.style.display = "none";
+  }).observe(ctx, { attributes: true, attributeFilter: ["style"] });
+})();
 
 let fpMode = "admin";
 function _setAuthCookie(name, val, days) {
@@ -4927,6 +5013,12 @@ function handleWsEvent(data) {
   } else if (ev === "message_pinned") {
     messages.forEach(m => { m.is_pinned = (m.id === data.msg_id) ? !!data.is_pinned : false; });
     renderPinnedBar();
+  } else if (ev === "message_reacted") {
+    const rm = messages.find(m => m.id === data.msg_id);
+    if (rm) {
+      rm.reactions = data.reactions || [];
+      renderMessages(true);
+    }
   } else if (ev === "chat_cleared") {
     if (activeTarget && data.target_type === activeTarget.type && (data.target_id === activeTarget.id || data.by === activeTarget.id)) {
       messages = [];
@@ -5979,6 +6071,7 @@ function renderMessages(preserveScroll) {
           ${senderNameHtml}
           <button class="bubble-menu-btn" title="Options">⋮</button>
           <div class="${gridCls}">${tileHtml}</div>
+          ${_renderMsgReactionsHtml(m)}
           <div class="tg-media-time"><span>${esc(m.time_short || "")}</span>${seenHtml}</div>
         </div>
       `;
@@ -6009,6 +6102,7 @@ function renderMessages(preserveScroll) {
           ${senderNameHtml}
           <button class="bubble-menu-btn" title="Options">⋮</button>
           ${mediaTag}
+          ${_renderMsgReactionsHtml(m)}
           <div class="tg-media-time"><span>${esc(m.time_short || "")}</span>${seenHtml}</div>
         </div>
       `;
@@ -6045,6 +6139,7 @@ function renderMessages(preserveScroll) {
             </div>
           </div>
           <div class="tg-voice-transcript" id="tg-vtr-${m.id}" style="display:none;">${hasTr ? esc(m.transcript) : "<span style='opacity:0.7;'>Tap →A to transcribe</span>"}</div>
+          ${_renderMsgReactionsHtml(m)}
         </div>
       `;
       bindBubbleMenu(row.querySelector(".bubble"), () => m);
@@ -6061,6 +6156,7 @@ function renderMessages(preserveScroll) {
           ${senderNameHtml}
           <button class="bubble-menu-btn" title="Options">⋮</button>
           ${_tgRenderCallCard(m, isMe)}
+          ${_renderMsgReactionsHtml(m)}
         </div>
       `;
       bindBubbleMenu(row.querySelector(".bubble"), () => m);
@@ -6115,6 +6211,7 @@ function renderMessages(preserveScroll) {
         ${senderNameHtml}
         <button class="bubble-menu-btn" title="Options">⋮</button>
         ${body}
+        ${_renderMsgReactionsHtml(m)}
         <div class="bubble-foot">
           <span>${esc(m.time_short || "")}</span>
           ${seenHtml}
@@ -6163,8 +6260,96 @@ function _ctxItem(iconSvg, label, onclickJs, cls = "") {
   return `<button type="button" class="ctx-item ${cls}" onclick="${onclickJs}">${iconSvg}<span>${label}</span></button>`;
 }
 
+const _CTX_QUICK_REACTS = ["❤️", "👍", "👎", "🔥", "🥰", "👏", "😄"];
+const _CTX_EXTRA_REACTS = ["😂", "😮", "😢", "😡", "🎉", "💯", "🙏", "🤝", "🥳", "🫶", "💔", "⭐"];
+let _ctxReactExtraOpen = false;
+
+function _renderMsgReactionsHtml(m) {
+  const rx = (m && Array.isArray(m.reactions)) ? m.reactions : [];
+  if (!rx.length) return "";
+  const myUid = currentUser ? String(currentUser.user_id || "").toUpperCase() : "";
+  const pills = rx.map(r => {
+    const users = Array.isArray(r.users) ? r.users : [];
+    if (!users.length) return "";
+    const isMine = myUid && users.some(u => String(u.user_id || "").toUpperCase() === myUid);
+    let innerRight = "";
+    if (users.length <= 3) {
+      const avs = users.map(u => {
+        const av = u.avatar_url
+          ? `<img src="${esc(u.avatar_url)}" alt="" />`
+          : esc((u.username || u.user_id || "?").charAt(0).toUpperCase());
+        return `<span class="msg-react-av" title="${esc(u.username || u.user_id)}">${av}</span>`;
+      }).join("");
+      innerRight = `<span class="msg-react-avs">${avs}</span>`;
+    } else {
+      innerRight = `<span class="msg-react-cnt">${users.length}</span>`;
+    }
+    return `<button type="button" class="msg-react-pill ${isMine ? "mine" : ""}" onclick="event.stopPropagation();toggleMsgReaction(${m.id}, '${esc(r.emoji)}')"><span>${esc(r.emoji)}</span>${innerRight}</button>`;
+  }).join("");
+  return pills ? `<div class="msg-reactions-bar">${pills}</div>` : "";
+}
+
+async function toggleMsgReaction(msgId, emoji) {
+  const menu = document.getElementById("ctx-menu");
+  const rbar = document.getElementById("ctx-react-bar");
+  if (menu) menu.style.display = "none";
+  if (rbar) rbar.style.display = "none";
+  if (!currentUser || !msgId || !emoji) return;
+  try {
+    const res = await fetch(`/api/messages/${encodeURIComponent(msgId)}/react`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: currentUser.user_id, emoji: emoji })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const targetMsg = messages.find(x => x.id === msgId);
+      if (targetMsg) {
+        targetMsg.reactions = data.reactions || [];
+        renderMessages(true);
+      }
+    }
+  } catch (_) {}
+}
+
+function _renderCtxReactBar(m, leftMenu, topMenu, mw) {
+  const rbar = document.getElementById("ctx-react-bar");
+  if (!rbar || !m) return;
+  const myUid = currentUser ? String(currentUser.user_id || "").toUpperCase() : "";
+  const mySet = new Set();
+  (m.reactions || []).forEach(r => {
+    if ((r.users || []).some(u => String(u.user_id || "").toUpperCase() === myUid)) mySet.add(r.emoji);
+  });
+  const mainHtml = _CTX_QUICK_REACTS.map(em =>
+    `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${em}</button>`
+  ).join("");
+  const extraHtml = _ctxReactExtraOpen
+    ? `<div class="ctx-react-row extra">${_CTX_EXTRA_REACTS.map(em => `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${em}</button>`).join("")}</div>`
+    : "";
+  rbar.innerHTML = `
+    <div class="ctx-react-row">
+      ${mainHtml}
+      <button type="button" class="ctx-react-more" onclick="event.stopPropagation();_ctxReactExtraOpen=!_ctxReactExtraOpen;_renderCtxReactBar(_ctxActiveMsgObj, parseFloat(document.getElementById('ctx-menu').style.left)||10, parseFloat(document.getElementById('ctx-menu').style.top)||60, document.getElementById('ctx-menu').offsetWidth||220);">${_ctxReactExtraOpen ? "⌃" : "⌄"}</button>
+    </div>
+    ${extraHtml}
+  `;
+  rbar.style.visibility = "hidden";
+  rbar.style.display = "block";
+  const rw = rbar.offsetWidth || 300;
+  const rh = rbar.offsetHeight || 48;
+  const rLeft = Math.min(window.innerWidth - rw - 10, Math.max(10, leftMenu));
+  let rTop = topMenu - rh - 8;
+  if (rTop < 8) rTop = 8;
+  rbar.style.left = rLeft + "px";
+  rbar.style.top = rTop + "px";
+  rbar.style.visibility = "visible";
+}
+
+let _ctxActiveMsgObj = null;
 function showMsgMenu(m, x, y, grpItems = null, clickedUrl = "") {
   if (!m) return;
+  _ctxActiveMsgObj = m;
+  _ctxReactExtraOpen = false;
   const menu = document.getElementById("ctx-menu");
   const mt = m.msg_type || "text";
   const isAlbum = !!(grpItems && grpItems.length >= 2);
@@ -6222,10 +6407,11 @@ function showMsgMenu(m, x, y, grpItems = null, clickedUrl = "") {
   const mw = menu.offsetWidth || 220;
   const mh = menu.offsetHeight || 300;
   const left = Math.min(window.innerWidth - mw - 10, Math.max(10, (x || 100) - 30));
-  const top = Math.min(window.innerHeight - mh - 12, Math.max(10, (y || 100) - 20));
+  const top = Math.min(window.innerHeight - mh - 12, Math.max(66, (y || 100) - 20));
   menu.style.left = left + "px";
   menu.style.top = top + "px";
   menu.style.visibility = "visible";
+  _renderCtxReactBar(m, left, top, mw);
 }
 
 function ctxOpenLink() {
