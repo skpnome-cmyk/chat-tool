@@ -9327,6 +9327,475 @@ function _renderLightboxItem() {
     img.src = it.url;
     img.style.display = "block";
   }
+  if (editBtn) editBtn.style.display = isVid ? "none" : "inline-flex";
+  if (rotBtn) rotBtn.style.display = isVid ? "none" : "inline-flex";
+  const zIn = document.getElementById("lb-zin"), zOut = document.getElementById("lb-zout"), zP = document.getElementById("lb-zpct");
+  if (zIn) zIn.style.display = isVid ? "none" : "inline-flex";
+  if (zOut) zOut.style.display = isVid ? "none" : "inline-flex";
+  if (zP) zP.style.display = isVid ? "none" : "inline-block";
+
+  dl.href = it.url;
+  dl.download = it.name || (isVid ? "video.mp4" : "photo.png");
+
+  const multi = _lbItems.length > 1;
+  prevBtn.style.display = multi ? "flex" : "none";
+  nextBtn.style.display = multi ? "flex" : "none";
+  cntEl.textContent = `${isVid ? "Video" : "Photo"} ${_lbIndex + 1} of ${_lbItems.length}`;
+
+  const sender = it.sender_name || "";
+  const dtStr = it.created_at ? _smFmtDateTime(_smParseDate(it.created_at), it.created_at) : "";
+  subEl.textContent = [sender, dtStr].filter(Boolean).join(" • ");
+
+  const hasId = !!it.id;
+  const gBtn = document.getElementById("lb-m-goto");
+  const fBtn = document.getElementById("lb-m-fwd");
+  const dBtn = document.getElementById("lb-m-del");
+  const cBtn = document.getElementById("lb-m-copy");
+  const sBtn = document.getElementById("lb-m-sticker");
+  if (gBtn) gBtn.style.display = hasId ? "flex" : "none";
+  if (fBtn) fBtn.style.display = hasId ? "flex" : "none";
+  if (cBtn) cBtn.style.display = isVid ? "none" : "flex";
+  if (sBtn) sBtn.style.display = isVid ? "none" : "flex";
+  if (dBtn) {
+    const canDel = hasId && currentUser && (currentUser.user_id === "ADMIN" || it.sender_id === currentUser.user_id);
+    dBtn.style.display = canDel ? "flex" : "none";
+  }
+}
+
+function _collectChatLightboxItems(kindFilter) {
+  const list = (typeof messages !== "undefined" && Array.isArray(messages)) ? messages : [];
+  const out = [];
+  list.forEach(m => {
+    if (!m.file_url) return;
+    const k = effectiveMediaKind(m);
+    if (k !== "image" && k !== "video") return;
+    if (kindFilter && k !== kindFilter) return;
+    out.push({
+      id: m.id,
+      kind: k,
+      url: m.file_url,
+      name: m.file_name || "",
+      sender_id: m.sender_id || "",
+      sender_name: m.sender_name || m.sender_id || "",
+      created_at: m.created_at || ""
+    });
+  });
+  return out;
+}
+
+function openLightbox(url) {
+  const allImgs = _collectChatLightboxItems("image");
+  const idx = allImgs.findIndex(x => x.url === url);
+  if (idx >= 0) {
+    _lbItems = allImgs;
+    _lbIndex = idx;
+  } else {
+    _lbItems = [{ kind: "image", url }];
+    _lbIndex = 0;
+  }
+  _renderLightboxItem();
+  document.getElementById("lightbox").style.display = "flex";
+}
+
+function openAlbumLightbox(albKey, idx) {
+  const arr = _renderedAlbumMap[albKey];
+  if (!arr || !arr.length) return;
+  const target = arr[Math.max(0, Math.min(idx || 0, arr.length - 1))];
+  const allMedia = _collectChatLightboxItems(null);
+  const fullIdx = target ? allMedia.findIndex(x => x.id === target.id) : -1;
+  if (fullIdx >= 0) {
+    _lbItems = allMedia;
+    _lbIndex = fullIdx;
+  } else {
+    _lbItems = arr;
+    _lbIndex = Math.max(0, Math.min(idx || 0, arr.length - 1));
+  }
+  _renderLightboxItem();
+  document.getElementById("lightbox").style.display = "flex";
+}
+
+function stepLightbox(delta) {
+  if (_lbItems.length <= 1) return;
+  _lbIndex = (_lbIndex + delta + _lbItems.length) % _lbItems.length;
+  _renderLightboxItem();
+}
+
+function closeLightbox() {
+  const vid = document.getElementById("lb-video");
+  try { vid.pause(); vid.removeAttribute("src"); } catch(e){}
+  const m = document.getElementById("lb-more-menu");
+  if (m) m.style.display = "none";
+  document.getElementById("lightbox").style.display = "none";
+}
+
+async function lbAction(act) {
+  const m = document.getElementById("lb-more-menu");
+  if (m) m.style.display = "none";
+  const it = _lbItems[_lbIndex];
+  if (!it) return;
+  if (act === "goto" && it.id) {
+    closeLightbox();
+    smJumpToMessage(it.id);
+  } else if (act === "copy") {
+    try {
+      const resp = await fetch(it.url);
+      const blob = await resp.blob();
+      if (navigator.clipboard && window.ClipboardItem) {
+        const bmp = await createImageBitmap(blob);
+        const cv = document.createElement("canvas");
+        cv.width = bmp.width; cv.height = bmp.height;
+        cv.getContext("2d").drawImage(bmp, 0, 0);
+        const pngBlob = await new Promise(res => cv.toBlob(res, "image/png"));
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
+        appAlert("📋 Photo copied to clipboard!");
+        return;
+      }
+    } catch (_) {}
+    try { await navigator.clipboard.writeText(location.origin + it.url); appAlert("📋 Photo link copied!"); } catch (_) { appAlert("Copy not supported on this browser."); }
+  } else if (act === "sticker") {
+    openPhotoEditorFromLightbox(true);
+  } else if (act === "forward" && it.id) {
+    closeLightbox();
+    openForwardSheet(it.id);
+  } else if (act === "delete" && it.id) {
+    const ok = await appConfirm("Delete this media message?");
+    if (!ok) return;
+    closeLightbox();
+    deleteMsg(it.id);
+  } else if (act === "save") {
+    const a = document.createElement("a");
+    a.href = it.url; a.download = it.name || "photo.png";
+    document.body.appendChild(a); a.click(); a.remove();
+  } else if (act === "all") {
+    closeLightbox();
+    openSharedMediaPanel(it.kind === "video" ? "videos" : "photos");
+  }
+}
+
+(function initLightboxGestures() {
+  let sx = 0, sy = 0;
+  const st = document.getElementById("lb-stage");
+  if (!st) return;
+  st.addEventListener("wheel", (e) => {
+    const lb = document.getElementById("lightbox");
+    if (!lb || lb.style.display !== "flex") return;
+    if (_lbItems[_lbIndex]?.kind === "video") return;
+    e.preventDefault();
+    lbZoom(e.deltaY < 0 ? 0.2 : -0.2);
+  }, { passive: false });
+  st.addEventListener("touchstart", (e) => {
+    if (e.touches && e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  }, { passive: true });
+  st.addEventListener("touchend", (e) => {
+    if (!e.changedTouches || !e.changedTouches.length || _lbZoomLevel > 1.05) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = Math.abs(e.changedTouches[0].clientY - sy);
+    if (Math.abs(dx) > 55 && dy < 70) stepLightbox(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
+
+// ==============================================================================
+// CAPCUT-STYLE MOBILE-FIRST PHOTO EDITOR STUDIO
+// ==============================================================================
+const _PE = {
+  mode: "home", // home | crop | adjust | enhance | filters | removebg | elements | draw | sticker
+  navCat: "home", // filters | enhance | home | elements | removebg
+  rmSub: "remove", // remove | stroke | background
+  elSub: "templates", // templates | fonts | styles | stickers | draw
+  adjTool: "brightness",
+  stickerMode: false,
+  compareOrig: false,
+  origImg: null,
+  origCanvas: null,
+  baseCanvas: null,
+  bgFill: "transparent", // transparent | #hex | grad_* | img:<dataUrl>
+  bgImgObj: null,
+  strokeStyle: "none", // none | paper | glow | pink | gold | black
+  strokeSize: 8,
+  tiltDeg: 0,
+  adj: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, sharpen: 0, blur: 0, vignette: 0 },
+  filterName: "Original",
+  bgTol: 36,
+  bgTool: "wand",
+  bgBrushSize: 28,
+  drawTool: "pen",
+  drawColor: "#ef4444",
+  drawSize: 6,
+  textDraft: "Hello",
+  textStyle: "outline",
+  textFont: "sans",
+  textSize: 46,
+  textColor: "#ffffff",
+  textAccent: "#000000",
+  textBold: true,
+  textItalic: false,
+  textTpl: "default",
+  overlays: [], // { id, type:'text'|'sticker'|'image', x, y, w, h, img, ... }
+  selOverlayId: null,
+  cropRect: null,
+  cropCircle: false,
+  undo: [],
+  redo: [],
+  dragging: null,
+  _subSnap: null
+};
+
+const _PE_FILTERS = {
+  Original: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, sharpen: 0, blur: 0, vignette: 0 },
+  Vivid:    { brightness: 106, contrast: 118, saturate: 145, warmth: 5, sharpen: 15, blur: 0, vignette: 10 },
+  Warm:     { brightness: 105, contrast: 106, saturate: 118, warmth: 32, sharpen: 0, blur: 0, vignette: 12 },
+  Cool:     { brightness: 102, contrast: 108, saturate: 95,  warmth: -26, sharpen: 10, blur: 0, vignette: 10 },
+  "B&W":    { brightness: 104, contrast: 124, saturate: 0,   warmth: 0, sharpen: 15, blur: 0, vignette: 18 },
+  Vintage:  { brightness: 98,  contrast: 92,  saturate: 78,  warmth: 38, sharpen: 0, blur: 0, vignette: 35 },
+  Cinema:   { brightness: 96,  contrast: 126, saturate: 112, warmth: -10, sharpen: 20, blur: 0, vignette: 38 },
+  Bright:   { brightness: 122, contrast: 105, saturate: 112, warmth: 8, sharpen: 10, blur: 0, vignette: 0 },
+  Drama:    { brightness: 92,  contrast: 138, saturate: 125, warmth: 6, sharpen: 25, blur: 0, vignette: 48 }
+};
+
+const _PE_TEXT_TEMPLATES = [
+  { id: "default",  label: "Default",        style: "clean",   font: "sans",   color: "#ffffff", accent: "#000000", bold: true,  italic: false, preview: "color:#fff;font-weight:800;" },
+  { id: "lux",      label: "LUX",            style: "gold",    font: "serif",  color: "#fde047", accent: "#78350f", bold: true,  italic: false, preview: "background:linear-gradient(180deg,#fef08a,#d97706);-webkit-background-clip:text;color:transparent;font-weight:900;font-size:15px;" },
+  { id: "clock",    label: "03:00",          style: "pill",    font: "mono",   color: "#ffffff", accent: "#000000", bold: true,  italic: false, preview: "background:#000;color:#fff;padding:2px 7px;border-radius:6px;font-weight:800;font-family:monospace;" },
+  { id: "sporty",   label: "SPORTY",         style: "outline", font: "impact", color: "#ffffff", accent: "#000000", bold: true,  italic: true,  preview: "color:#fff;font-weight:900;font-style:italic;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000;letter-spacing:1px;" },
+  { id: "minivlog", label: "Mini Vlog",      style: "outline", font: "script", color: "#f472b6", accent: "#ffffff", bold: true,  italic: false, preview: "color:#f472b6;font-weight:900;text-shadow:0 0 4px #fff;" },
+  { id: "friday",   label: "BLACK FRIDAY",   style: "shadow",  font: "impact", color: "#f8fafc", accent: "#12d4ea", bold: true,  italic: false, preview: "color:#fff;font-weight:900;font-size:10px;text-shadow:0 2px 6px #12d4ea;" },
+  { id: "neon",     label: "Neon Cyan",      style: "neon",    font: "sans",   color: "#e0f2fe", accent: "#12d4ea", bold: true,  italic: false, preview: "color:#7dd3fc;font-weight:800;text-shadow:0 0 8px #12d4ea;" },
+  { id: "badge",    label: "Hello August",   style: "pill",    font: "sans",   color: "#0f172a", accent: "#fbcfe8", bold: true,  italic: false, preview: "background:#fbcfe8;color:#0f172a;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;" },
+  { id: "khmer",    label: "សួស្តី",        style: "outline", font: "khmer",  color: "#facc15", accent: "#1e293b", bold: true,  italic: false, preview: "color:#facc15;font-weight:800;text-shadow:0 1px 3px #000;" }
+];
+
+function _peFontFamily(k) {
+  if (k === "serif") return "Georgia, 'Times New Roman', serif";
+  if (k === "script") return "'Brush Script MT', 'Segoe Script', cursive";
+  if (k === "mono") return "'Consolas', 'Courier New', monospace";
+  if (k === "impact") return "Impact, 'Arial Black', sans-serif";
+  if (k === "khmer") return "'Khmer OS Siemreap', 'Noto Sans Khmer', sans-serif";
+  return "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Khmer OS Siemreap', sans-serif";
+}
+
+function openPhotoEditorFromLightbox(isSticker) {
+  const it = _lbItems[_lbIndex];
+  if (!it || it.kind === "video") return;
+  openPhotoEditor(it.url, !!isSticker);
+}
+
+function openPhotoEditor(imgUrl, isSticker) {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    const maxDim = isSticker ? 512 : 1280;
+    let w = img.naturalWidth || img.width || 640;
+    let h = img.naturalHeight || img.height || 640;
+    if (Math.max(w, h) > maxDim) {
+      const s = maxDim / Math.max(w, h);
+      w = Math.round(w * s); h = Math.round(h * s);
+    }
+    const base = document.createElement("canvas");
+    base.width = w; base.height = h;
+    base.getContext("2d").drawImage(img, 0, 0, w, h);
+
+    const orig = document.createElement("canvas");
+    orig.width = w; orig.height = h;
+    orig.getContext("2d").drawImage(base, 0, 0);
+
+    _PE.origImg = img;
+    _PE.origCanvas = orig;
+    _PE.baseCanvas = base;
+    _PE.stickerMode = !!isSticker;
+    _PE.compareOrig = false;
+    _PE.bgFill = "transparent";
+    _PE.bgImgObj = null;
+    _PE.strokeStyle = isSticker ? "paper" : "none";
+    _PE.strokeSize = 8;
+    _PE.tiltDeg = 0;
+    _PE.adj = { ..._PE_FILTERS.Original };
+    _PE.filterName = "Original";
+    _PE.overlays = [];
+    _PE.selOverlayId = null;
+    _PE.cropCircle = false;
+    _PE.undo = [];
+    _PE.redo = [];
+
+    const sendBtn = document.getElementById("pe-send-btn");
+    if (sendBtn) sendBtn.textContent = isSticker ? "🎭 Send Sticker" : "📤 Send";
+
+    document.getElementById("photo-editor-modal").style.display = "flex";
+    _pePushUndo();
+    peSetMode(isSticker ? "removebg" : "home", true);
+    if (isSticker) {
+      setTimeout(() => peAutoRemoveBg(), 120);
+    }
+  };
+  img.onerror = () => appAlert("Cannot load photo into editor.");
+  img.src = imgUrl;
+}
+
+function closePhotoEditor() {
+  document.getElementById("photo-editor-modal").style.display = "none";
+  const cb = document.getElementById("pe-crop-box");
+  if (cb) cb.style.display = "none";
+}
+
+function peSetCompare(on) {
+  _PE.compareOrig = !!on;
+  const eb = document.getElementById("pe-eye-btn");
+  if (eb) eb.classList.toggle("active", _PE.compareOrig);
+  peRender();
+}
+
+function _peSnapshotObj() {
+  return {
+    dataUrl: _PE.baseCanvas.toDataURL("image/png"),
+    w: _PE.baseCanvas.width,
+    h: _PE.baseCanvas.height,
+    bgFill: _PE.bgFill,
+    strokeStyle: _PE.strokeStyle,
+    strokeSize: _PE.strokeSize,
+    tiltDeg: _PE.tiltDeg,
+    adj: { ..._PE.adj },
+    filterName: _PE.filterName,
+    overlays: _PE.overlays.map(o => ({ ...o, img: o.img || null }))
+  };
+}
+
+function _pePushUndo() {
+  if (!_PE.baseCanvas) return;
+  _PE.undo.push(_peSnapshotObj());
+  if (_PE.undo.length > 22) _PE.undo.shift();
+  _PE.redo = [];
+}
+
+function _peRestoreSnapshot(snap) {
+  if (!snap) return;
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = snap.w; c.height = snap.h;
+    c.getContext("2d").drawImage(im, 0, 0);
+    _PE.baseCanvas = c;
+    _PE.bgFill = snap.bgFill;
+    _PE.strokeStyle = snap.strokeStyle || "none";
+    _PE.strokeSize = snap.strokeSize || 8;
+    _PE.tiltDeg = snap.tiltDeg || 0;
+    _PE.adj = { ...snap.adj };
+    _PE.filterName = snap.filterName || "Original";
+    _PE.overlays = (snap.overlays || []).map(o => ({ ...o }));
+    _PE.selOverlayId = null;
+    peRender();
+    peRenderPanel();
+  };
+  im.src = snap.dataUrl;
+}
+
+function peUndo() {
+  if (_PE.undo.length <= 1) return;
+  const cur = _PE.undo.pop();
+  _PE.redo.push(cur);
+  _peRestoreSnapshot(_PE.undo[_PE.undo.length - 1]);
+}
+function peRedo() {
+  if (!_PE.redo.length) return;
+  const next = _PE.redo.pop();
+  _PE.undo.push(next);
+  _peRestoreSnapshot(next);
+}
+function peResetAll() {
+  if (!_PE.origCanvas) return;
+  const c = document.createElement("canvas");
+  c.width = _PE.origCanvas.width; c.height = _PE.origCanvas.height;
+  c.getContext("2d").drawImage(_PE.origCanvas, 0, 0);
+  _PE.baseCanvas = c;
+  _PE.bgFill = "transparent";
+  _PE.bgImgObj = null;
+  _PE.strokeStyle = "none";
+  _PE.tiltDeg = 0;
+  _PE.adj = { ..._PE_FILTERS.Original };
+  _PE.filterName = "Original";
+  _PE.overlays = [];
+  _PE.selOverlayId = null;
+  _pePushUndo();
+  peRender();
+  peRenderPanel();
+}
+
+function _peDrawBackground(ctx, w, h) {
+  const f = _PE.bgFill;
+  if (!f || f === "transparent") return;
+  if (f === "img" && _PE.bgImgObj) {
+    const iw = _PE.bgImgObj.width, ih = _PE.bgImgObj.height;
+    const sc = Math.max(w / iw, h / ih);
+    ctx.drawImage(_PE.bgImgObj, (w - iw * sc) / 2, (h - ih * sc) / 2, iw * sc, ih * sc);
+    return;
+  }
+  const grads = {
+    grad_sunset:  ["#ff7e5f", "#feb47b", "#86a8e7"],
+    grad_sky:     ["#56ccf2", "#2f80ed"],
+    grad_cosmic:  ["#1e1b4b", "#6d28d9", "#ec4899"],
+    grad_aurora:  ["#0f2027", "#203a43", "#10b981"],
+    grad_gold:    ["#f59e0b", "#fef08a"],
+    grad_purple:  ["#4f46e5", "#ec4899"],
+    grad_ocean:   ["#0284c7", "#22d3ee"]
+  };
+  if (grads[f]) {
+    const stops = grads[f];
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    stops.forEach((col, idx) => g.addColorStop(idx / Math.max(1, stops.length - 1), col));
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = f;
+  }
+  ctx.fillRect(0, 0, w, h);
+}
+
+let _peStrokeBuf = null;
+function _peDrawCutoutWithStroke(ctx, srcCanvas, w, h) {
+  const st = _PE.strokeStyle || "none";
+  if (st === "none") {
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
+    return;
+  }
+  if (st === "glow" || st === "pink") {
+    ctx.save();
+    ctx.shadowColor = st === "glow" ? "#12d4ea" : "#ec4899";
+    ctx.shadowBlur = Math.max(10, _PE.strokeSize * 2.2);
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
+    ctx.restore();
+    return;
+  }
+  const colMap = { paper: "#ffffff", gold: "#facc15", black: "#0f172a" };
+  const sCol = colMap[st] || "#ffffff";
+  if (!_peStrokeBuf) _peStrokeBuf = document.createElement("canvas");
+  _peStrokeBuf.width = w; _peStrokeBuf.height = h;
+  const sctx = _peStrokeBuf.getContext("2d");
+  sctx.clearRect(0, 0, w, h);
+  sctx.drawImage(srcCanvas, 0, 0, w, h);
+  sctx.globalCompositeOperation = "source-in";
+  sctx.fillStyle = sCol;
+  sctx.fillRect(0, 0, w, h);
+  sctx.globalCompositeOperation = "source-over";
+
+  const rad = Math.max(2, _PE.strokeSize);
+  for (let a = 0; a < 12; a++) {
+    const ang = (a * Math.PI * 2) / 12;
+    ctx.drawImage(_peStrokeBuf, Math.cos(ang) * rad, Math.sin(ang) * rad);
+  }
+  ctx.drawImage(srcCanvas, 0, 0, w, h);
+}
+
+function _peDrawToTarget(ctx, w, h, includeSelection) {
+  ctx.clearRect(0, 0, w, h);
+  if (_PE.compareOrig && _PE.origCanvas) {
+    ctx.drawImage(_PE.origCanvas, 0, 0, w, h);
+    return;
+  }
+
+  _peDrawBackground(ctx, w, h);
+
+  const a = _PE.adj;
+  const sharpContrast = (a.sharpen || 0) * 0.25;
+  const filters = [
+    `brightness(${a.brightness}%)`,
     `contrast(${Math.round(a.contrast + sharpContrast)}%)`,
     `saturate(${a.saturate}%)`
   ];
