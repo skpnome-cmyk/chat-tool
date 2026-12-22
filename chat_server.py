@@ -324,6 +324,8 @@ def init_db():
             cur.execute("ALTER TABLE messages ADD COLUMN is_pinned INTEGER DEFAULT 0")
         if "reactions" not in msg_cols:
             cur.execute("ALTER TABLE messages ADD COLUMN reactions TEXT DEFAULT '{}'")
+        if "live_until" not in msg_cols:
+            cur.execute("ALTER TABLE messages ADD COLUMN live_until TEXT DEFAULT ''")
 
         user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
         for col_name, col_def in (
@@ -2575,7 +2577,7 @@ async def admin_check_user_location(user_id: str):
 
     maps_url = ""
     if lat is not None and lon is not None:
-        maps_url = f"https://www.google.com/maps?q={lat:.6f},{lon:.6f}"
+        maps_url = f"https://www.google.com/maps?q={lat:.6f},{lon:.6f}&t=k"
     elif city or country:
         q = urllib.request.quote(f"{city} {country}".strip())
         maps_url = f"https://www.google.com/maps/search/?api=1&query={q}"
@@ -5117,6 +5119,7 @@ async def get_messages(user_id: str, target_type: str, target_id: str, limit: in
                 "edited": bool(r["edited"]) if "edited" in r.keys() else False,
                 "is_pinned": bool(r["is_pinned"]) if "is_pinned" in r.keys() else False,
                 "reactions": rx_list,
+                "live_until": r["live_until"] if "live_until" in r.keys() else "",
                 "seen_by": _parse_seen_by(r["seen_by"]),
                 "created_at": r["created_at"],
                 "time_short": _time_short(r["created_at"]),
@@ -5394,6 +5397,64 @@ async def react_message_api(msg_id: int, req: MessageReactReq):
     for r_uid in recipients:
         await manager.send_to_user(r_uid, ev)
     return {"ok": True, "msg_id": msg_id, "reactions": rx_list}
+
+
+class LiveLocationReq(BaseModel):
+    user_id: str
+    lat: float
+    lon: float
+    accuracy: Optional[float] = None
+    stop: Optional[bool] = False
+
+
+@app.post("/api/messages/{msg_id}/live_location")
+async def update_live_location_api(msg_id: int, req: LiveLocationReq):
+    uid = req.user_id.strip().upper()
+    now = _now_str()
+    new_url = f"https://www.google.com/maps?q={req.lat:.6f},{req.lon:.6f}&t=k"
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (msg_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Message not found")
+        if row["sender_id"] != uid:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Only sender can update live location")
+        t_type = row["target_type"]
+        t_id = row["target_id"]
+        cur_lu = row["live_until"] if "live_until" in row.keys() else ""
+        new_lu = "" if req.stop else (cur_lu or (_now_dt() + datetime.timedelta(minutes=60)).strftime("%Y-%m-%d %H:%M:%S"))
+        conn.execute(
+            "UPDATE messages SET content = ?, live_until = ? WHERE id = ?",
+            (new_url, new_lu, msg_id),
+        )
+        conn.execute(
+            "UPDATE users SET last_lat = ?, last_lon = ?, last_loc_source = ?, last_loc_at = ? WHERE user_id = ?",
+            (req.lat, req.lon, "live_gps", now, uid),
+        )
+        if t_type == "group":
+            m_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (t_id,)).fetchall()
+            recipients = {r["user_id"] for r in m_rows} | {uid}
+        else:
+            recipients = {t_id, uid}
+        conn.commit()
+        conn.close()
+
+    ev = {
+        "event": "live_location_updated",
+        "msg_id": msg_id,
+        "content": new_url,
+        "lat": req.lat,
+        "lon": req.lon,
+        "accuracy": req.accuracy,
+        "live_until": new_lu,
+        "target_type": t_type,
+        "target_id": t_id,
+    }
+    for r_uid in recipients:
+        await manager.send_to_user(r_uid, ev)
+    return {"ok": True, "msg_id": msg_id, "content": new_url, "live_until": new_lu}
 
 
 @app.post("/api/messages/{msg_id}/pin")
@@ -6966,10 +7027,16 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                 file_name = str(data.get("file_name", ""))
                 album_id = str(data.get("album_id", "") or "").strip()[:64]
                 transcript = str(data.get("transcript", "") or "").strip()[:2000]
+                try:
+                    live_minutes = max(0, min(480, int(data.get("live_minutes") or 0)))
+                except Exception:
+                    live_minutes = 0
                 if not t_id:
                     continue
 
-                now = _now_str()
+                now_dt = _now_dt()
+                now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+                live_until = (now_dt + datetime.timedelta(minutes=live_minutes)).strftime("%Y-%m-%d %H:%M:%S") if (msg_type == "location" and live_minutes > 0) else ""
                 blocked_reason = ""
                 with _db_lock:
                     conn = _get_conn()
@@ -7003,10 +7070,10 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                     cur = conn.cursor()
                     cur.execute(
                         """
-                        INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, album_id, transcript, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, album_id, transcript, live_until, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (uid, t_type, t_id, msg_type, content, file_url, file_name, album_id, transcript, now),
+                        (uid, t_type, t_id, msg_type, content, file_url, file_name, album_id, transcript, live_until, now),
                     )
                     msg_id = cur.lastrowid
                     s_row = cur.execute(
@@ -7054,6 +7121,8 @@ async def websocket_endpoint(ws: WebSocket, user_id: str):
                         "file_name": file_name,
                         "album_id": album_id,
                         "transcript": transcript,
+                        "live_until": live_until,
+                        "reactions": [],
                         "seen_by": [],
                         "created_at": now,
                         "time_short": _time_short(now),
