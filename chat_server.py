@@ -268,6 +268,11 @@ def init_db():
                 text_color TEXT DEFAULT '#ffffff',
                 font_style TEXT DEFAULT 'bold',
                 privacy TEXT DEFAULT 'friends',
+                overlays_json TEXT DEFAULT '[]',
+                music_url TEXT DEFAULT '',
+                music_title TEXT DEFAULT '',
+                music_artist TEXT DEFAULT '',
+                music_start REAL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 expires_at TEXT NOT NULL
             );
@@ -283,7 +288,17 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_story_views_sid ON story_views(story_id);
             """
         )
-        # Auto-migrate existing DBs to include seen_by, album_id & auth columns
+        # Auto-migrate existing DBs to include seen_by, album_id, auth & story media columns
+        story_cols = [r["name"] for r in cur.execute("PRAGMA table_info(stories)").fetchall()]
+        for col_name, col_def in (
+            ("overlays_json", "TEXT DEFAULT '[]'"),
+            ("music_url", "TEXT DEFAULT ''"),
+            ("music_title", "TEXT DEFAULT ''"),
+            ("music_artist", "TEXT DEFAULT ''"),
+            ("music_start", "REAL DEFAULT 0"),
+        ):
+            if col_name not in story_cols:
+                cur.execute(f"ALTER TABLE stories ADD COLUMN {col_name} {col_def}")
         msg_cols = [r["name"] for r in cur.execute("PRAGMA table_info(messages)").fetchall()]
         if "seen_by" not in msg_cols:
             cur.execute("ALTER TABLE messages ADD COLUMN seen_by TEXT DEFAULT '[]'")
@@ -5451,6 +5466,11 @@ class StoryCreateReq(BaseModel):
     text_color: Optional[str] = "#ffffff"
     font_style: Optional[str] = "bold"
     privacy: Optional[str] = "friends"   # friends | public | only_me
+    overlays: Optional[List[dict]] = None
+    music_url: Optional[str] = ""
+    music_title: Optional[str] = ""
+    music_artist: Optional[str] = ""
+    music_start: Optional[float] = 0.0
 
 
 class StoryViewReq(BaseModel):
@@ -5567,6 +5587,13 @@ async def list_stories(user_id: str):
                         }
                     )
 
+            try:
+                parsed_overlays = json.loads(r["overlays_json"] or "[]")
+                if not isinstance(parsed_overlays, list):
+                    parsed_overlays = []
+            except Exception:
+                parsed_overlays = []
+
             item = {
                 "id": r["id"],
                 "user_id": author,
@@ -5579,6 +5606,11 @@ async def list_stories(user_id: str):
                 "text_color": r["text_color"] or "#ffffff",
                 "font_style": r["font_style"] or "bold",
                 "privacy": privacy,
+                "overlays": parsed_overlays,
+                "music_url": r["music_url"] or "",
+                "music_title": r["music_title"] or "",
+                "music_artist": r["music_artist"] or "",
+                "music_start": float(r["music_start"] or 0.0),
                 "created_at": r["created_at"],
                 "expires_at": r["expires_at"],
                 "time_ago": _story_time_ago(r["created_at"]),
@@ -5639,6 +5671,15 @@ async def create_story(req: StoryCreateReq):
     privacy = (req.privacy or "friends").strip().lower()
     if privacy not in ("friends", "public", "only_me"):
         privacy = "friends"
+    overlays_list = req.overlays if isinstance(req.overlays, list) else []
+    overlays_json = json.dumps(overlays_list[:40], ensure_ascii=False)
+    music_url = (req.music_url or "").strip()[:300]
+    music_title = (req.music_title or "").strip()[:120]
+    music_artist = (req.music_artist or "").strip()[:120]
+    try:
+        music_start = max(0.0, float(req.music_start or 0.0))
+    except Exception:
+        music_start = 0.0
 
     if stype == "text" and not text_content:
         raise HTTPException(status_code=400, detail="Please enter text for your story.")
@@ -5658,10 +5699,10 @@ async def create_story(req: StoryCreateReq):
             raise HTTPException(status_code=404, detail="User not found.")
         conn.execute(
             """
-            INSERT INTO stories (id, user_id, story_type, media_url, text_content, bg_style, text_color, font_style, privacy, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO stories (id, user_id, story_type, media_url, text_content, bg_style, text_color, font_style, privacy, overlays_json, music_url, music_title, music_artist, music_start, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (sid, uid, stype, media_url, text_content, bg_style, text_color, font_style, privacy, created_at, expires_at),
+            (sid, uid, stype, media_url, text_content, bg_style, text_color, font_style, privacy, overlays_json, music_url, music_title, music_artist, music_start, created_at, expires_at),
         )
         f_rows = conn.execute(
             "SELECT friend_id AS fid FROM friends WHERE user_id = ? UNION SELECT user_id AS fid FROM friends WHERE friend_id = ?",
@@ -5836,6 +5877,143 @@ async def delete_story(story_id: str, user_id: str):
         conn.close()
     await manager.broadcast_all({"event": "stories_updated", "story_id": story_id})
     return {"ok": True}
+
+
+# ==============================================================================
+# STORY MUSIC CATALOG & UPLOAD ENDPOINTS
+# ==============================================================================
+_MUSIC_EXTS = {".mp3", ".m4a", ".m4r", ".wav", ".ogg", ".aac", ".flac"}
+
+
+def _get_story_music_dirs() -> List[str]:
+    dirs = []
+    sm_up = os.path.join(UPLOAD_DIR, "story_music")
+    os.makedirs(sm_up, exist_ok=True)
+    for d in (
+        sm_up,
+        os.path.join(DATA_DIR, "Music"),
+        os.path.join(BASE_DIR, "Music"),
+        os.path.join(_BUNDLE_DIR, "Music"),
+    ):
+        if os.path.isdir(d) and d not in dirs:
+            dirs.append(d)
+    return dirs
+
+
+@app.get("/api/story_music")
+async def list_story_music():
+    tracks = []
+    seen = set()
+    # 1. Custom uploaded / Music folder tracks first
+    for mdir in _get_story_music_dirs():
+        try:
+            for fn in sorted(os.listdir(mdir)):
+                ext = os.path.splitext(fn)[1].lower()
+                if ext not in _MUSIC_EXTS or fn in seen:
+                    continue
+                p = os.path.join(mdir, fn)
+                if not os.path.isfile(p):
+                    continue
+                seen.add(fn)
+                stem = os.path.splitext(fn)[0]
+                if "_" in stem and len(stem.split("_", 1)[0]) == 10:
+                    stem = stem.split("_", 1)[1]
+                parts = stem.split(" - ", 1)
+                title = parts[1].strip() if len(parts) == 2 else stem.strip()
+                artist = parts[0].strip() if len(parts) == 2 else "Story Music"
+                dur = _probe_audio_duration(p)
+                tracks.append(
+                    {
+                        "id": fn,
+                        "filename": fn,
+                        "title": title,
+                        "artist": artist,
+                        "duration_sec": round(dur, 1) if dur else 30.0,
+                        "duration_label": _fmt_ring_dur(dur) if dur else "0:30",
+                        "url": f"/api/story_music/{urllib.parse.quote(fn)}",
+                        "source": "music",
+                    }
+                )
+        except Exception:
+            pass
+
+    # 2. Include longer Ring tracks (>= 2s) as built-in catalog tracks too
+    for rdir in _get_ring_dirs():
+        try:
+            for fn in sorted(os.listdir(rdir)):
+                ext = os.path.splitext(fn)[1].lower()
+                if ext not in _RING_EXTS or fn in seen:
+                    continue
+                p = os.path.join(rdir, fn)
+                if not os.path.isfile(p):
+                    continue
+                dur = _probe_audio_duration(p)
+                if dur is not None and dur < 2.0:
+                    continue
+                seen.add(fn)
+                stem = os.path.splitext(fn)[0]
+                parts = stem.split("-", 1)
+                artist = parts[0].strip() if len(parts) == 2 else "Built-in Audio"
+                title = parts[1].strip() if len(parts) == 2 else stem.strip()
+                tracks.append(
+                    {
+                        "id": fn,
+                        "filename": fn,
+                        "title": title,
+                        "artist": artist,
+                        "duration_sec": round(dur, 1) if dur else 20.0,
+                        "duration_label": _fmt_ring_dur(dur) if dur else "0:20",
+                        "url": f"/api/rings/{urllib.parse.quote(fn)}",
+                        "source": "builtin",
+                    }
+                )
+        except Exception:
+            pass
+    return {"ok": True, "tracks": tracks}
+
+
+@app.post("/api/story_music/upload")
+async def upload_story_music(file: UploadFile = File(...)):
+    orig_name = os.path.basename(file.filename or "song.mp3")
+    ext = os.path.splitext(orig_name)[1].lower()
+    if ext not in _MUSIC_EXTS:
+        raise HTTPException(status_code=400, detail="Unsupported audio format (use .mp3, .m4a, .wav, .ogg, .aac)")
+    safe_name = f"{uuid.uuid4().hex[:10]}_{orig_name}"
+    sm_dir = os.path.join(UPLOAD_DIR, "story_music")
+    os.makedirs(sm_dir, exist_ok=True)
+    dest = os.path.join(sm_dir, safe_name)
+    with open(dest, "wb") as f:
+        shutil.copyfileobj(file.file, f)
+    dur = _probe_audio_duration(dest)
+    stem = os.path.splitext(orig_name)[0]
+    parts = stem.split(" - ", 1)
+    title = parts[1].strip() if len(parts) == 2 else stem.strip()
+    artist = parts[0].strip() if len(parts) == 2 else "Uploaded Song"
+    return {
+        "ok": True,
+        "track": {
+            "id": safe_name,
+            "filename": safe_name,
+            "title": title,
+            "artist": artist,
+            "duration_sec": round(dur, 1) if dur else 30.0,
+            "duration_label": _fmt_ring_dur(dur) if dur else "0:30",
+            "url": f"/api/story_music/{urllib.parse.quote(safe_name)}",
+            "source": "music",
+        },
+    }
+
+
+@app.get("/api/story_music/{filename}")
+async def serve_story_music(filename: str):
+    safe = os.path.basename(filename)
+    for mdir in _get_story_music_dirs():
+        p = os.path.join(mdir, safe)
+        if os.path.isfile(p):
+            ext = os.path.splitext(p)[1].lower()
+            mt = _AUDIO_MIME_MAP.get(ext, "audio/mpeg")
+            return FileResponse(p, media_type=mt, headers={"Cache-Control": "public, max-age=86400"})
+    raise HTTPException(status_code=404, detail="Song not found")
 
 
 @app.post("/api/upload")
