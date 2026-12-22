@@ -345,6 +345,16 @@ def init_db():
             ("last_loc_source", "TEXT DEFAULT ''"),
             ("last_loc_at", "TEXT DEFAULT ''"),
             ("call_cleared_at", "TEXT DEFAULT ''"),
+            ("two_step_enabled", "INTEGER DEFAULT 0"),
+            ("two_step_hash", "TEXT DEFAULT ''"),
+            ("two_step_hint", "TEXT DEFAULT ''"),
+            ("auto_delete_hours", "INTEGER DEFAULT 0"),
+            ("passcode_enabled", "INTEGER DEFAULT 0"),
+            ("passcode_hash", "TEXT DEFAULT ''"),
+            ("passkeys_json", "TEXT DEFAULT '[]'"),
+            ("privacy_email", "TEXT DEFAULT 'friends'"),
+            ("privacy_phone", "TEXT DEFAULT 'friends'"),
+            ("privacy_last_seen", "TEXT DEFAULT 'everybody'"),
         ):
             if col_name not in user_cols:
                 cur.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
@@ -492,6 +502,7 @@ class LoginReq(BaseModel):
     password: Optional[str] = ""
     token: Optional[str] = ""
     remember: Optional[bool] = False
+    two_step_password: Optional[str] = ""
 
 
 class ResetPasswordAdminReq(BaseModel):
@@ -2053,6 +2064,269 @@ async def delete_user(user_id: str):
     return {"ok": True}
 
 
+# ==============================================================================
+# PRIVACY & SECURITY SETTINGS ENDPOINTS
+# ==============================================================================
+def _norm_privacy_scope(val: Optional[str], default: str = "friends") -> str:
+    v = (val or "").strip().lower()
+    if v in ("everybody", "all", "public"):
+        return "everybody"
+    if v in ("friend", "friends", "contacts"):
+        return "friends"
+    if v in ("nobody", "none", "only_me"):
+        return "nobody"
+    return default
+
+
+def _can_view_privacy(scope: str, is_friend: bool, requester_uid: str = "", target_uid: str = "") -> bool:
+    if requester_uid and target_uid and requester_uid == target_uid:
+        return True
+    s = _norm_privacy_scope(scope, "everybody")
+    if s == "everybody":
+        return True
+    if s == "friends":
+        return bool(is_friend)
+    return False
+
+
+class PrivacySecurityUpdateReq(BaseModel):
+    user_id: str
+    two_step_enabled: Optional[bool] = None
+    two_step_password: Optional[str] = None
+    two_step_hint: Optional[str] = None
+    auto_delete_hours: Optional[int] = None
+    passcode_enabled: Optional[bool] = None
+    passcode: Optional[str] = None
+    privacy_email: Optional[str] = None
+    privacy_phone: Optional[str] = None
+    privacy_last_seen: Optional[str] = None
+
+
+class PasskeyAddReq(BaseModel):
+    user_id: str
+    label: Optional[str] = "Device Passkey"
+
+
+class SessionRevokeReq(BaseModel):
+    user_id: str
+    session_id: Optional[int] = None
+    revoke_all_others: Optional[bool] = False
+    current_token: Optional[str] = ""
+
+
+class UnblockReq(BaseModel):
+    user_id: str
+    target_id: str
+
+
+@app.get("/api/privacy_security/{user_id}")
+async def get_privacy_security_api(user_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute(
+            """
+            SELECT user_id, COALESCE(two_step_enabled,0) AS two_step_enabled,
+                   COALESCE(two_step_hint,'') AS two_step_hint,
+                   COALESCE(auto_delete_hours,0) AS auto_delete_hours,
+                   COALESCE(passcode_enabled,0) AS passcode_enabled,
+                   COALESCE(passkeys_json,'[]') AS passkeys_json,
+                   COALESCE(privacy_email,'friends') AS privacy_email,
+                   COALESCE(privacy_phone,'friends') AS privacy_phone,
+                   COALESCE(privacy_last_seen,'everybody') AS privacy_last_seen
+            FROM users WHERE user_id = ?
+            """,
+            (uid,),
+        ).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+
+        blk_rows = conn.execute(
+            """
+            SELECT b.blocked_id, b.created_at, COALESCE(u.username, b.blocked_id) AS username, COALESCE(u.avatar_url,'') AS avatar_url
+            FROM blocked_users b
+            LEFT JOIN users u ON u.user_id = b.blocked_id
+            WHERE b.user_id = ?
+            ORDER BY b.created_at DESC
+            """,
+            (uid,),
+        ).fetchall()
+        conn.close()
+
+    try:
+        passkeys = json.loads(row["passkeys_json"] or "[]")
+        if not isinstance(passkeys, list):
+            passkeys = []
+    except Exception:
+        passkeys = []
+
+    sess_report = _get_user_sessions_report(uid) or {}
+    sessions = [s for s in (sess_report.get("sessions") or []) if (s.get("status") or "active") == "active"]
+    live_conns = sess_report.get("live_connections") or []
+    active_sess_count = max(len(sessions), len(live_conns))
+
+    return {
+        "ok": True,
+        "two_step_enabled": bool(row["two_step_enabled"]),
+        "two_step_hint": row["two_step_hint"] or "",
+        "auto_delete_hours": int(row["auto_delete_hours"] or 0),
+        "passcode_enabled": bool(row["passcode_enabled"]),
+        "passkeys": passkeys,
+        "passkeys_count": len(passkeys),
+        "blocked_users": [
+            {
+                "user_id": r["blocked_id"],
+                "username": r["username"],
+                "avatar_url": r["avatar_url"],
+                "blocked_at": r["created_at"],
+            }
+            for r in blk_rows
+        ],
+        "blocked_count": len(blk_rows),
+        "active_sessions": sessions,
+        "live_connections": live_conns,
+        "active_sessions_count": active_sess_count,
+        "privacy_email": _norm_privacy_scope(row["privacy_email"], "friends"),
+        "privacy_phone": _norm_privacy_scope(row["privacy_phone"], "friends"),
+        "privacy_last_seen": _norm_privacy_scope(row["privacy_last_seen"], "everybody"),
+    }
+
+
+@app.post("/api/privacy_security/update")
+async def update_privacy_security_api(req: PrivacySecurityUpdateReq):
+    uid = req.user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        cur = conn.cursor()
+        if req.two_step_enabled is not None:
+            if req.two_step_enabled:
+                pw = (req.two_step_password or "").strip()
+                if pw:
+                    cur.execute(
+                        "UPDATE users SET two_step_enabled = 1, two_step_hash = ?, two_step_hint = ? WHERE user_id = ?",
+                        (_hash_secret(pw), (req.two_step_hint or "").strip()[:80], uid),
+                    )
+                else:
+                    cur.execute("UPDATE users SET two_step_enabled = 1 WHERE user_id = ?", (uid,))
+            else:
+                cur.execute("UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '' WHERE user_id = ?", (uid,))
+        if req.auto_delete_hours is not None:
+            hrs = max(0, int(req.auto_delete_hours))
+            cur.execute("UPDATE users SET auto_delete_hours = ? WHERE user_id = ?", (hrs, uid))
+        if req.passcode_enabled is not None:
+            if req.passcode_enabled:
+                pc = (req.passcode or "").strip()
+                if pc:
+                    cur.execute(
+                        "UPDATE users SET passcode_enabled = 1, passcode_hash = ? WHERE user_id = ?",
+                        (_hash_secret(pc), uid),
+                    )
+                else:
+                    cur.execute("UPDATE users SET passcode_enabled = 1 WHERE user_id = ?", (uid,))
+            else:
+                cur.execute("UPDATE users SET passcode_enabled = 0, passcode_hash = '' WHERE user_id = ?", (uid,))
+        if req.privacy_email is not None:
+            cur.execute("UPDATE users SET privacy_email = ? WHERE user_id = ?", (_norm_privacy_scope(req.privacy_email, "friends"), uid))
+        if req.privacy_phone is not None:
+            cur.execute("UPDATE users SET privacy_phone = ? WHERE user_id = ?", (_norm_privacy_scope(req.privacy_phone, "friends"), uid))
+        if req.privacy_last_seen is not None:
+            cur.execute("UPDATE users SET privacy_last_seen = ? WHERE user_id = ?", (_norm_privacy_scope(req.privacy_last_seen, "everybody"), uid))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return await get_privacy_security_api(uid)
+
+
+@app.post("/api/privacy_security/passkeys/add")
+async def add_passkey_api(req: PasskeyAddReq):
+    uid = req.user_id.strip().upper()
+    lbl = (req.label or "Device Passkey").strip()[:60]
+    now = _now_str()
+    pk_id = f"PK-{uuid.uuid4().hex[:10].upper()}"
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT COALESCE(passkeys_json,'[]') AS pk FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        try:
+            pks = json.loads(row["pk"] or "[]")
+            if not isinstance(pks, list):
+                pks = []
+        except Exception:
+            pks = []
+        pks.append({"id": pk_id, "label": lbl, "created_at": now})
+        conn.execute("UPDATE users SET passkeys_json = ? WHERE user_id = ?", (json.dumps(pks, ensure_ascii=False), uid))
+        conn.commit()
+        conn.close()
+    return {"ok": True, "passkeys": pks, "passkeys_count": len(pks)}
+
+
+@app.delete("/api/privacy_security/passkeys/{user_id}/{pk_id}")
+async def delete_passkey_api(user_id: str, pk_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT COALESCE(passkeys_json,'[]') AS pk FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        try:
+            pks = [p for p in json.loads(row["pk"] or "[]") if p.get("id") != pk_id]
+        except Exception:
+            pks = []
+        conn.execute("UPDATE users SET passkeys_json = ? WHERE user_id = ?", (json.dumps(pks, ensure_ascii=False), uid))
+        conn.commit()
+        conn.close()
+    return {"ok": True, "passkeys": pks, "passkeys_count": len(pks)}
+
+
+@app.post("/api/privacy_security/sessions/revoke")
+async def revoke_user_session_self(req: SessionRevokeReq):
+    uid = req.user_id.strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        if req.session_id:
+            conn.execute(
+                "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE id = ? AND user_id = ?",
+                (now, int(req.session_id), uid),
+            )
+        elif req.revoke_all_others:
+            cur_tok = (req.current_token or "").strip()
+            if cur_tok:
+                conn.execute(
+                    "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE user_id = ? AND session_token != ? AND status = 'active'",
+                    (now, uid, cur_tok),
+                )
+            else:
+                conn.execute(
+                    "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE user_id = ? AND status = 'active'",
+                    (now, uid),
+                )
+        conn.commit()
+        conn.close()
+    return await get_privacy_security_api(uid)
+
+
+@app.post("/api/privacy_security/unblock")
+async def unblock_user_self(req: UnblockReq):
+    uid = req.user_id.strip().upper()
+    tid = req.target_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        conn.execute("DELETE FROM blocked_users WHERE user_id = ? AND blocked_id = ?", (uid, tid))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return await get_privacy_security_api(uid)
+
+
 @app.get("/api/admin/local_profile")
 async def get_admin_local_profile(request: Request):
     """Used ONLY by the local Admin Desktop App running on localhost (never via Render/Cloudflare)."""
@@ -2278,7 +2552,14 @@ async def login_by_id(req: LoginReq, request: Request):
     with _db_lock:
         conn = _get_conn()
         row = conn.execute(
-            "SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email, password_hash, session_token FROM users WHERE user_id = ?",
+            """
+            SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone,
+                   COALESCE(email, '') AS email, password_hash, session_token,
+                   COALESCE(two_step_enabled, 0) AS two_step_enabled,
+                   COALESCE(two_step_hash, '') AS two_step_hash,
+                   COALESCE(two_step_hint, '') AS two_step_hint
+            FROM users WHERE user_id = ?
+            """,
             (uid,),
         ).fetchone()
 
@@ -2332,6 +2613,23 @@ async def login_by_id(req: LoginReq, request: Request):
                 status_code=401,
                 detail="Password មិនត្រឹមត្រូវទេ! (បើភ្លេច Password សូមចុច Forgot Password)",
             )
+
+        # Two-Step Verification check for interactive password logins
+        if not tok and int(row["two_step_enabled"] or 0) == 1 and row["two_step_hash"]:
+            tfa_pw = (req.two_step_password or "").strip()
+            if not tfa_pw:
+                conn.close()
+                hint_txt = (row["two_step_hint"] or "").strip()
+                raise HTTPException(
+                    status_code=401,
+                    detail=f"2FA_REQUIRED:{hint_txt}",
+                )
+            if not _verify_secret(tfa_pw, row["two_step_hash"]):
+                conn.close()
+                raise HTTPException(
+                    status_code=401,
+                    detail="Two-Step Verification password incorrect!",
+                )
 
         # Keep primary token stable across multi-device logins (ONLY issue new primary if empty)
         # so logging in on Device B never logs out Device A!
@@ -3753,6 +4051,269 @@ async def update_profile(req: UpdateProfileReq):
     return {"ok": True}
 
 
+# ==============================================================================
+# PRIVACY & SECURITY SETTINGS ENDPOINTS
+# ==============================================================================
+def _norm_privacy_scope(val: Optional[str], default: str = "friends") -> str:
+    v = (val or "").strip().lower()
+    if v in ("everybody", "all", "public"):
+        return "everybody"
+    if v in ("friend", "friends", "contacts"):
+        return "friends"
+    if v in ("nobody", "none", "only_me"):
+        return "nobody"
+    return default
+
+
+def _can_view_privacy(scope: str, is_friend: bool, requester_uid: str = "", target_uid: str = "") -> bool:
+    if requester_uid and target_uid and requester_uid == target_uid:
+        return True
+    s = _norm_privacy_scope(scope, "everybody")
+    if s == "everybody":
+        return True
+    if s == "friends":
+        return bool(is_friend)
+    return False
+
+
+class PrivacySecurityUpdateReq(BaseModel):
+    user_id: str
+    two_step_enabled: Optional[bool] = None
+    two_step_password: Optional[str] = None
+    two_step_hint: Optional[str] = None
+    auto_delete_hours: Optional[int] = None
+    passcode_enabled: Optional[bool] = None
+    passcode: Optional[str] = None
+    privacy_email: Optional[str] = None
+    privacy_phone: Optional[str] = None
+    privacy_last_seen: Optional[str] = None
+
+
+class PasskeyAddReq(BaseModel):
+    user_id: str
+    label: Optional[str] = "Device Passkey"
+
+
+class SessionRevokeReq(BaseModel):
+    user_id: str
+    session_id: Optional[int] = None
+    revoke_all_others: Optional[bool] = False
+    current_token: Optional[str] = ""
+
+
+class UnblockReq(BaseModel):
+    user_id: str
+    target_id: str
+
+
+@app.get("/api/privacy_security/{user_id}")
+async def get_privacy_security_api(user_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute(
+            """
+            SELECT user_id, COALESCE(two_step_enabled,0) AS two_step_enabled,
+                   COALESCE(two_step_hint,'') AS two_step_hint,
+                   COALESCE(auto_delete_hours,0) AS auto_delete_hours,
+                   COALESCE(passcode_enabled,0) AS passcode_enabled,
+                   COALESCE(passkeys_json,'[]') AS passkeys_json,
+                   COALESCE(privacy_email,'friends') AS privacy_email,
+                   COALESCE(privacy_phone,'friends') AS privacy_phone,
+                   COALESCE(privacy_last_seen,'everybody') AS privacy_last_seen
+            FROM users WHERE user_id = ?
+            """,
+            (uid,),
+        ).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+
+        blk_rows = conn.execute(
+            """
+            SELECT b.blocked_id, b.created_at, COALESCE(u.username, b.blocked_id) AS username, COALESCE(u.avatar_url,'') AS avatar_url
+            FROM blocked_users b
+            LEFT JOIN users u ON u.user_id = b.blocked_id
+            WHERE b.user_id = ?
+            ORDER BY b.created_at DESC
+            """,
+            (uid,),
+        ).fetchall()
+        conn.close()
+
+    try:
+        passkeys = json.loads(row["passkeys_json"] or "[]")
+        if not isinstance(passkeys, list):
+            passkeys = []
+    except Exception:
+        passkeys = []
+
+    sess_report = _get_user_sessions_report(uid) or {}
+    sessions = [s for s in (sess_report.get("sessions") or []) if (s.get("status") or "active") == "active"]
+    live_conns = sess_report.get("live_connections") or []
+    active_sess_count = max(len(sessions), len(live_conns))
+
+    return {
+        "ok": True,
+        "two_step_enabled": bool(row["two_step_enabled"]),
+        "two_step_hint": row["two_step_hint"] or "",
+        "auto_delete_hours": int(row["auto_delete_hours"] or 0),
+        "passcode_enabled": bool(row["passcode_enabled"]),
+        "passkeys": passkeys,
+        "passkeys_count": len(passkeys),
+        "blocked_users": [
+            {
+                "user_id": r["blocked_id"],
+                "username": r["username"],
+                "avatar_url": r["avatar_url"],
+                "blocked_at": r["created_at"],
+            }
+            for r in blk_rows
+        ],
+        "blocked_count": len(blk_rows),
+        "active_sessions": sessions,
+        "live_connections": live_conns,
+        "active_sessions_count": active_sess_count,
+        "privacy_email": _norm_privacy_scope(row["privacy_email"], "friends"),
+        "privacy_phone": _norm_privacy_scope(row["privacy_phone"], "friends"),
+        "privacy_last_seen": _norm_privacy_scope(row["privacy_last_seen"], "everybody"),
+    }
+
+
+@app.post("/api/privacy_security/update")
+async def update_privacy_security_api(req: PrivacySecurityUpdateReq):
+    uid = req.user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        cur = conn.cursor()
+        if req.two_step_enabled is not None:
+            if req.two_step_enabled:
+                pw = (req.two_step_password or "").strip()
+                if pw:
+                    cur.execute(
+                        "UPDATE users SET two_step_enabled = 1, two_step_hash = ?, two_step_hint = ? WHERE user_id = ?",
+                        (_hash_secret(pw), (req.two_step_hint or "").strip()[:80], uid),
+                    )
+                else:
+                    cur.execute("UPDATE users SET two_step_enabled = 1 WHERE user_id = ?", (uid,))
+            else:
+                cur.execute("UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '' WHERE user_id = ?", (uid,))
+        if req.auto_delete_hours is not None:
+            hrs = max(0, int(req.auto_delete_hours))
+            cur.execute("UPDATE users SET auto_delete_hours = ? WHERE user_id = ?", (hrs, uid))
+        if req.passcode_enabled is not None:
+            if req.passcode_enabled:
+                pc = (req.passcode or "").strip()
+                if pc:
+                    cur.execute(
+                        "UPDATE users SET passcode_enabled = 1, passcode_hash = ? WHERE user_id = ?",
+                        (_hash_secret(pc), uid),
+                    )
+                else:
+                    cur.execute("UPDATE users SET passcode_enabled = 1 WHERE user_id = ?", (uid,))
+            else:
+                cur.execute("UPDATE users SET passcode_enabled = 0, passcode_hash = '' WHERE user_id = ?", (uid,))
+        if req.privacy_email is not None:
+            cur.execute("UPDATE users SET privacy_email = ? WHERE user_id = ?", (_norm_privacy_scope(req.privacy_email, "friends"), uid))
+        if req.privacy_phone is not None:
+            cur.execute("UPDATE users SET privacy_phone = ? WHERE user_id = ?", (_norm_privacy_scope(req.privacy_phone, "friends"), uid))
+        if req.privacy_last_seen is not None:
+            cur.execute("UPDATE users SET privacy_last_seen = ? WHERE user_id = ?", (_norm_privacy_scope(req.privacy_last_seen, "everybody"), uid))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return await get_privacy_security_api(uid)
+
+
+@app.post("/api/privacy_security/passkeys/add")
+async def add_passkey_api(req: PasskeyAddReq):
+    uid = req.user_id.strip().upper()
+    lbl = (req.label or "Device Passkey").strip()[:60]
+    now = _now_str()
+    pk_id = f"PK-{uuid.uuid4().hex[:10].upper()}"
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT COALESCE(passkeys_json,'[]') AS pk FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        try:
+            pks = json.loads(row["pk"] or "[]")
+            if not isinstance(pks, list):
+                pks = []
+        except Exception:
+            pks = []
+        pks.append({"id": pk_id, "label": lbl, "created_at": now})
+        conn.execute("UPDATE users SET passkeys_json = ? WHERE user_id = ?", (json.dumps(pks, ensure_ascii=False), uid))
+        conn.commit()
+        conn.close()
+    return {"ok": True, "passkeys": pks, "passkeys_count": len(pks)}
+
+
+@app.delete("/api/privacy_security/passkeys/{user_id}/{pk_id}")
+async def delete_passkey_api(user_id: str, pk_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT COALESCE(passkeys_json,'[]') AS pk FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        try:
+            pks = [p for p in json.loads(row["pk"] or "[]") if p.get("id") != pk_id]
+        except Exception:
+            pks = []
+        conn.execute("UPDATE users SET passkeys_json = ? WHERE user_id = ?", (json.dumps(pks, ensure_ascii=False), uid))
+        conn.commit()
+        conn.close()
+    return {"ok": True, "passkeys": pks, "passkeys_count": len(pks)}
+
+
+@app.post("/api/privacy_security/sessions/revoke")
+async def revoke_user_session_self(req: SessionRevokeReq):
+    uid = req.user_id.strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        if req.session_id:
+            conn.execute(
+                "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE id = ? AND user_id = ?",
+                (now, int(req.session_id), uid),
+            )
+        elif req.revoke_all_others:
+            cur_tok = (req.current_token or "").strip()
+            if cur_tok:
+                conn.execute(
+                    "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE user_id = ? AND session_token != ? AND status = 'active'",
+                    (now, uid, cur_tok),
+                )
+            else:
+                conn.execute(
+                    "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE user_id = ? AND status = 'active'",
+                    (now, uid),
+                )
+        conn.commit()
+        conn.close()
+    return await get_privacy_security_api(uid)
+
+
+@app.post("/api/privacy_security/unblock")
+async def unblock_user_self(req: UnblockReq):
+    uid = req.user_id.strip().upper()
+    tid = req.target_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        conn.execute("DELETE FROM blocked_users WHERE user_id = ? AND blocked_id = ?", (uid, tid))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "contacts_updated"})
+    return await get_privacy_security_api(uid)
+
+
 @app.get("/api/users/search")
 async def search_users_api(q: str = "", user_id: str = ""):
     q_clean = q.strip()
@@ -3764,7 +4325,10 @@ async def search_users_api(q: str = "", user_id: str = ""):
         conn = _get_conn()
         rows = conn.execute(
             """
-            SELECT user_id, username, avatar_url, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email
+            SELECT user_id, username, avatar_url, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email,
+                   COALESCE(privacy_phone, 'friends') AS privacy_phone,
+                   COALESCE(privacy_email, 'friends') AS privacy_email,
+                   COALESCE(privacy_last_seen, 'everybody') AS privacy_last_seen
             FROM users
             WHERE user_id != ?
               AND (UPPER(user_id) LIKE UPPER(?) OR LOWER(username) LIKE LOWER(?) OR REPLACE(COALESCE(phone,''), ' ', '') LIKE ? OR LOWER(COALESCE(email,'')) LIKE LOWER(?))
@@ -3772,6 +4336,8 @@ async def search_users_api(q: str = "", user_id: str = ""):
             """,
             (uid, like, like, f"%{q_clean.replace(' ', '')}%", like),
         ).fetchall()
+        f_rows = conn.execute("SELECT friend_id FROM friends WHERE user_id = ?", (uid,)).fetchall()
+        f_set = {fr["friend_id"] for fr in f_rows}
         conn.close()
     return {
         "users": [
@@ -3779,9 +4345,9 @@ async def search_users_api(q: str = "", user_id: str = ""):
                 "user_id": r["user_id"],
                 "username": r["username"],
                 "avatar_url": r["avatar_url"] or "",
-                "phone": r["phone"] or "",
-                "email": r["email"] or "",
-                "online": bool(getattr(manager, "is_online", lambda _: False)(r["user_id"])),
+                "phone": (r["phone"] or "") if _can_view_privacy(r["privacy_phone"], r["user_id"] in f_set, uid, r["user_id"]) else "",
+                "email": (r["email"] or "") if _can_view_privacy(r["privacy_email"], r["user_id"] in f_set, uid, r["user_id"]) else "",
+                "online": bool(getattr(manager, "is_online", lambda _: False)(r["user_id"])) if _can_view_privacy(r["privacy_last_seen"], r["user_id"] in f_set, uid, r["user_id"]) else False,
             }
             for r in rows
         ]
@@ -4545,12 +5111,23 @@ async def get_contacts(user_id: str):
         # 1. Friends (if ADMIN, include all agents too)
         if uid == "ADMIN":
             friend_rows = conn.execute(
-                "SELECT user_id, username, role, status, avatar_url FROM users WHERE user_id != 'ADMIN' ORDER BY created_at DESC"
+                """
+                SELECT user_id, username, role, status, avatar_url,
+                       COALESCE(phone,'') AS phone, COALESCE(email,'') AS email,
+                       COALESCE(privacy_phone,'friends') AS privacy_phone,
+                       COALESCE(privacy_email,'friends') AS privacy_email,
+                       COALESCE(privacy_last_seen,'everybody') AS privacy_last_seen
+                FROM users WHERE user_id != 'ADMIN' ORDER BY created_at DESC
+                """
             ).fetchall()
         else:
             friend_rows = conn.execute(
                 """
-                SELECT u.user_id, u.username, u.role, u.status, u.avatar_url
+                SELECT u.user_id, u.username, u.role, u.status, u.avatar_url,
+                       COALESCE(u.phone,'') AS phone, COALESCE(u.email,'') AS email,
+                       COALESCE(u.privacy_phone,'friends') AS privacy_phone,
+                       COALESCE(u.privacy_email,'friends') AS privacy_email,
+                       COALESCE(u.privacy_last_seen,'everybody') AS privacy_last_seen
                 FROM friends f
                 JOIN users u ON u.user_id = f.friend_id
                 WHERE f.user_id = ?
@@ -4598,7 +5175,9 @@ async def get_contacts(user_id: str):
                     "role": fr["role"],
                     "status": fr["status"],
                     "avatar_url": fr["avatar_url"] or "",
-                    "online": manager.is_online(fid),
+                    "phone": (fr["phone"] or "") if _can_view_privacy(fr["privacy_phone"], True, uid, fid) else "",
+                    "email": (fr["email"] or "") if _can_view_privacy(fr["privacy_email"], True, uid, fid) else "",
+                    "online": manager.is_online(fid) if _can_view_privacy(fr["privacy_last_seen"], True, uid, fid) else False,
                     "last_msg": preview,
                     "last_msg_type": pinfo["last_msg_type"],
                     "last_sender_name": pinfo["last_sender_name"],

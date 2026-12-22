@@ -2717,6 +2717,84 @@
       .back-btn { display: inline-flex; align-items: center; justify-content: center; }
       .msg-row { max-width: 92%; }
     }
+
+    /* TELEGRAM-STYLE PRIVACY & SECURITY HUB + SUB-SCREENS */
+    #privacy-security-modal, #ps-lock-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      z-index: 10050; align-items: center; justify-content: center;
+      padding: calc(10px + var(--sat)) 10px calc(10px + var(--sab));
+    }
+    #ps-lock-overlay { background: #0f172a; z-index: 12000; }
+    .ps-card {
+      position: relative; width: 100%; max-width: 420px; max-height: 92vh;
+      background: #17212b; color: #f8fafc; border-radius: 16px;
+      overflow: hidden; display: flex; flex-direction: column;
+      border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 22px 55px rgba(0,0,0,0.65);
+    }
+    body.light-mode .ps-card { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
+    .ps-header {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      background: #1e293b; border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 16px; font-weight: 800; flex-shrink: 0;
+    }
+    body.light-mode .ps-header { background: #ffffff; border-bottom-color: #e2e8f0; }
+    .ps-body { flex: 1; overflow-y: auto; padding-bottom: 16px; }
+    .ps-sec-hdr {
+      padding: 14px 16px 6px; font-size: 13px; font-weight: 800; color: #38bdf8;
+    }
+    body.light-mode .ps-sec-hdr { color: #0284c7; }
+    .ps-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; cursor: pointer; transition: background 0.12s;
+      border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 14px; font-weight: 600;
+    }
+    body.light-mode .ps-row { background: #ffffff; border-bottom-color: #f1f5f9; }
+    .ps-row:hover { background: rgba(255,255,255,0.06); }
+    body.light-mode .ps-row:hover { background: #f1f5f9; }
+    .ps-row-left { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .ps-row-ico { width: 22px; text-align: center; font-size: 17px; opacity: 0.85; flex-shrink: 0; }
+    .ps-row-val { font-size: 13.5px; font-weight: 700; color: #38bdf8; flex-shrink: 0; }
+    body.light-mode .ps-row-val { color: #0284c7; }
+    .ps-divider {
+      padding: 10px 16px; font-size: 12px; opacity: 0.65;
+      background: rgba(0,0,0,0.2); border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    body.light-mode .ps-divider { background: #e2e8f0; color: #475569; opacity: 1; }
+    .ps-subview {
+      display: none; flex-direction: column; flex: 1; overflow-y: auto; padding: 18px 16px;
+    }
+    .ps-emblem {
+      width: 72px; height: 72px; margin: 4px auto 14px; border-radius: 50%;
+      box-shadow: 0 6px 20px rgba(2,132,199,0.4); overflow: hidden;
+    }
+    .ps-emblem img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ps-radio-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.07);
+      cursor: pointer; font-size: 14px; font-weight: 600;
+    }
+    body.light-mode .ps-radio-row { border-bottom-color: #e2e8f0; }
+    .ps-pin-boxes {
+      display: flex; justify-content: center; gap: 12px; margin: 14px 0 22px;
+    }
+    .ps-pin-box {
+      width: 44px; height: 50px; border-radius: 10px;
+      border: 2px solid rgba(56,189,248,0.45); background: rgba(15,23,42,0.4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 800; color: #fff;
+    }
+    body.light-mode .ps-pin-box { background: #ffffff; color: #0f172a; border-color: #0284c7; }
+    .ps-pin-box.filled { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.22); }
+    .ps-keypad {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto;
+    }
+    .ps-key-btn {
+      padding: 12px 8px; border-radius: 10px; border: none;
+      background: rgba(255,255,255,0.09); color: inherit;
+      font-size: 19px; font-weight: 700; cursor: pointer;
+    }
+    body.light-mode .ps-key-btn { background: #e2e8f0; color: #0f172a; }
+    .ps-key-btn:active { background: rgba(56,189,248,0.35); }
   </style>
 </head>
 <body>
@@ -4240,6 +4318,182 @@
     </div>
   </div>
 
+  <!-- PRIVACY & SECURITY HUB MODAL (TELEGRAM STYLE) -->
+  <div id="privacy-security-modal" onclick="if(event.target===this)closePrivacySecurityModal()">
+    <div class="ps-card">
+      <div class="ps-header">
+        <button type="button" id="ps-back-btn" onclick="psBackAction()" style="background:none;border:none;color:inherit;font-size:20px;font-weight:800;cursor:pointer;padding:0 4px;">←</button>
+        <span id="ps-title" style="flex:1;">Privacy and Security</span>
+        <button type="button" onclick="closePrivacySecurityModal()" style="background:rgba(148,163,184,0.2);border:none;color:inherit;width:28px;height:28px;border-radius:50%;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+
+      <!-- MAIN HUB VIEW -->
+      <div class="ps-body" id="ps-main-view">
+        <div class="ps-sec-hdr">Security</div>
+        <div class="ps-row" onclick="openPsSubView('2fa')">
+          <div class="ps-row-left"><span class="ps-row-ico">🛡️</span><span>Two-Step Verification</span></div>
+          <span class="ps-row-val" id="ps-val-2fa">Off</span>
+        </div>
+        <div class="ps-row" onclick="openPsSubView('autodel')">
+          <div class="ps-row-left"><span class="ps-row-ico">⏱️</span><span>Auto-Delete Messages</span></div>
+          <span class="ps-row-val" id="ps-val-autodel">Off</span>
+        </div>
+        <div class="ps-row" onclick="openPsSubView('passcode')">
+          <div class="ps-row-left"><span class="ps-row-ico">🔒</span><span>Passcode Lock</span></div>
+          <span class="ps-row-val" id="ps-val-passcode">Off</span>
+        </div>
+        <div class="ps-row" onclick="openPsSubView('passkeys')">
+          <div class="ps-row-left"><span class="ps-row-ico">🔑</span><span>PassKeys</span></div>
+          <span class="ps-row-val" id="ps-val-passkeys">0</span>
+        </div>
+        <div class="ps-row" onclick="openPsSubView('blocked')">
+          <div class="ps-row-left"><span class="ps-row-ico">✋</span><span>Blocked Users</span></div>
+          <span class="ps-row-val" id="ps-val-blocked">0</span>
+        </div>
+        <div class="ps-row" onclick="openPsSubView('sessions')">
+          <div class="ps-row-left"><span class="ps-row-ico">💻</span><span>Active Sessions</span></div>
+          <span class="ps-row-val" id="ps-val-sessions">0</span>
+        </div>
+        <div class="ps-row" onclick="openPsSubView('changepw')">
+          <div class="ps-row-left"><span class="ps-row-ico">🗝️</span><span>Change Password</span></div>
+          <span class="ps-row-val">›</span>
+        </div>
+        <div class="ps-divider">Manage your security settings and sessions on all devices.</div>
+
+        <div class="ps-sec-hdr">Privacy</div>
+        <div class="ps-row" onclick="openPsPrivacyScope('email', 'Email')">
+          <div class="ps-row-left"><span class="ps-row-ico">📧</span><span>Email</span></div>
+          <span class="ps-row-val" id="ps-val-priv-email">Friend</span>
+        </div>
+        <div class="ps-row" onclick="openPsPrivacyScope('phone', 'Phone Number')">
+          <div class="ps-row-left"><span class="ps-row-ico">📱</span><span>Phone Number</span></div>
+          <span class="ps-row-val" id="ps-val-priv-phone">Friend</span>
+        </div>
+        <div class="ps-row" onclick="openPsPrivacyScope('last_seen', 'Last Seen & Online')">
+          <div class="ps-row-left"><span class="ps-row-ico">👁️</span><span>Last Seen &amp; Online</span></div>
+          <span class="ps-row-val" id="ps-val-priv-lastseen">Everybody</span>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 1: TWO-STEP VERIFICATION -->
+      <div class="ps-subview" id="ps-sub-2fa">
+        <div class="ps-emblem"><img src="/static/asset/app_icon.png" alt="Siv Mey Chat" /></div>
+        <div id="ps-2fa-heading" style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Create a Password</div>
+        <div style="text-align:center;font-size:12px;opacity:0.72;margin-bottom:16px;">Protect your account with an additional Two-Step Verification password when logging in.</div>
+        <input id="ps-2fa-pw" type="password" placeholder="Enter password" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:10px;outline:none;box-sizing:border-box;" />
+        <input id="ps-2fa-hint" type="text" placeholder="Password hint (optional)" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;font-size:13.5px;margin-bottom:16px;outline:none;box-sizing:border-box;" />
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;">
+          <button type="button" id="ps-2fa-off-btn" onclick="disablePsTwoStep()" style="display:none;padding:10px 14px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer;">Turn Off</button>
+          <button type="button" onclick="savePsTwoStep()" style="margin-left:auto;width:48px;height:48px;border-radius:50%;border:none;background:#1877f2;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">→</button>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 2: AUTO-DELETE MESSAGES -->
+      <div class="ps-subview" id="ps-sub-autodel">
+        <div class="ps-emblem"><img src="/static/asset/app_icon.png" alt="Siv Mey Chat" /></div>
+        <div style="font-size:13px;font-weight:800;color:#38bdf8;margin-bottom:6px;">Self-Destruct Timer</div>
+        <div id="ps-autodel-options">
+          <div class="ps-radio-row" onclick="savePsAutoDelete(0)"><span>Off</span><span id="ps-ad-chk-0">○</span></div>
+          <div class="ps-radio-row" onclick="savePsAutoDelete(24)"><span>After 1 day</span><span id="ps-ad-chk-24">○</span></div>
+          <div class="ps-radio-row" onclick="savePsAutoDelete(168)"><span>After 1 week</span><span id="ps-ad-chk-168">○</span></div>
+          <div class="ps-radio-row" onclick="savePsAutoDelete(720)"><span>After 1 month</span><span id="ps-ad-chk-720">○</span></div>
+          <div class="ps-radio-row" onclick="promptPsCustomAutoDelete()"><span>Set Custom Time</span><span>›</span></div>
+        </div>
+        <div style="font-size:12px;opacity:0.7;margin-top:12px;line-height:1.45;">If enabled, all new messages in chats you start will be automatically deleted after the selected timer.</div>
+      </div>
+
+      <!-- SUB-VIEW 3: 4-DIGIT PASSCODE LOCK -->
+      <div class="ps-subview" id="ps-sub-passcode">
+        <div id="ps-pc-heading" style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Create a passcode</div>
+        <div style="text-align:center;font-size:12.5px;opacity:0.75;margin-bottom:6px;">Please enter 4 digits that you will unlock Siv Mey Chat App</div>
+        <div class="ps-pin-boxes" id="ps-pc-boxes">
+          <div class="ps-pin-box"></div><div class="ps-pin-box"></div><div class="ps-pin-box"></div><div class="ps-pin-box"></div>
+        </div>
+        <div style="text-align:center;margin-bottom:10px;">
+          <button type="button" id="ps-pc-off-btn" onclick="disablePsPasscode()" style="display:none;padding:7px 14px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;">Turn Off Passcode</button>
+        </div>
+        <div class="ps-keypad">
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('1')">1</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('2')">2</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('3')">3</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('4')">4</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('5')">5</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('6')">6</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('7')">7</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('8')">8</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('9')">9</button>
+          <button type="button" class="ps-key-btn" style="opacity:0.3;" disabled></button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('0')">0</button>
+          <button type="button" class="ps-key-btn" onclick="psPasscodeKey('back')">⌫</button>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 4: PASSKEYS -->
+      <div class="ps-subview" id="ps-sub-passkeys">
+        <div style="font-size:13px;opacity:0.78;margin-bottom:12px;">Use device PassKeys for faster sign-in verification.</div>
+        <button type="button" onclick="addPsPasskey()" style="width:100%;padding:10px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;margin-bottom:12px;">🔑 + Add PassKey</button>
+        <div id="ps-passkeys-list"></div>
+      </div>
+
+      <!-- SUB-VIEW 5: BLOCKED USERS -->
+      <div class="ps-subview" id="ps-sub-blocked">
+        <div id="ps-blocked-list"></div>
+      </div>
+
+      <!-- SUB-VIEW 6: ACTIVE SESSIONS -->
+      <div class="ps-subview" id="ps-sub-sessions">
+        <button type="button" onclick="revokeOtherPsSessions()" style="width:100%;padding:9px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:800;font-size:13px;cursor:pointer;margin-bottom:12px;">🚪 Terminate All Other Sessions</button>
+        <div id="ps-sessions-list"></div>
+      </div>
+
+      <!-- SUB-VIEW 7: CHANGE PASSWORD -->
+      <div class="ps-subview" id="ps-sub-changepw">
+        <div style="font-size:13px;font-weight:800;color:#38bdf8;margin-bottom:10px;">🔑 Change Password / Recovery PIN (Optional)</div>
+        <input id="ps-cpw-old" type="password" placeholder="Old Password (if changing)" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;margin-bottom:10px;box-sizing:border-box;" />
+        <input id="ps-cpw-new" type="password" placeholder="New Password (min 4 chars)" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;margin-bottom:10px;box-sizing:border-box;" />
+        <input id="ps-cpw-pin" type="text" placeholder="Recovery PIN (for Forgot Password)" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;margin-bottom:16px;box-sizing:border-box;" />
+        <div style="display:flex;gap:10px;">
+          <button type="button" onclick="savePsChangePassword()" style="flex:1;padding:10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">✅ Save</button>
+          <button type="button" onclick="showPsMainView()" style="flex:1;padding:10px;border:none;border-radius:8px;background:#64748b;color:#fff;font-weight:800;cursor:pointer;">Close</button>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 8: PRIVACY VISIBILITY PICKER (EVERYBODY / FRIEND / NOBODY) -->
+      <div class="ps-subview" id="ps-sub-privacy-scope">
+        <div id="ps-scope-hdr" style="font-size:13px;font-weight:800;color:#38bdf8;margin-bottom:8px;">Who can see this?</div>
+        <div class="ps-radio-row" onclick="savePsPrivacyScope('everybody')"><span>🌍 Everybody</span><span id="ps-sc-everybody">○</span></div>
+        <div class="ps-radio-row" onclick="savePsPrivacyScope('friends')"><span>👥 Friend</span><span id="ps-sc-friends">○</span></div>
+        <div class="ps-radio-row" onclick="savePsPrivacyScope('nobody')"><span>🔒 Nobody</span><span id="ps-sc-nobody">○</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4-DIGIT APP PASSCODE LOCK SCREEN OVERLAY -->
+  <div id="ps-lock-overlay">
+    <div class="ps-card" style="padding:22px 18px;max-width:360px;">
+      <div class="ps-emblem"><img src="/static/asset/app_icon.png" alt="Siv Mey Chat" /></div>
+      <div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:4px;">Enter Passcode</div>
+      <div id="ps-lock-msg" style="text-align:center;font-size:12px;opacity:0.75;margin-bottom:6px;">Enter your 4-digit passcode to unlock Siv Mey Chat</div>
+      <div class="ps-pin-boxes" id="ps-lock-boxes">
+        <div class="ps-pin-box"></div><div class="ps-pin-box"></div><div class="ps-pin-box"></div><div class="ps-pin-box"></div>
+      </div>
+      <div class="ps-keypad">
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('1')">1</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('2')">2</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('3')">3</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('4')">4</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('5')">5</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('6')">6</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('7')">7</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('8')">8</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('9')">9</button>
+        <button type="button" class="ps-key-btn" style="font-size:12px;" onclick="doLogout();document.getElementById('ps-lock-overlay').style.display='none';">Log Out</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('0')">0</button>
+        <button type="button" class="ps-key-btn" onclick="psUnlockKey('back')">⌫</button>
+      </div>
+    </div>
+  </div>
+
   <audio id="ringtone-audio" loop preload="auto" style="display:none;"></audio>
   <audio id="msg-sound-audio" preload="auto" style="display:none;"></audio>
 
@@ -4676,11 +4930,21 @@ async function doLogin() {
   if (!uid) { errEl.textContent = "សូមបញ្ចូល Account ID!"; return; }
   if (!pw) { errEl.textContent = "សូមបញ្ចូល Password!"; return; }
   try {
-    const res = await fetch("/api/login", {
+    let res = await fetch("/api/login", {
       method: "POST", headers: {"Content-Type":"application/json"},
       body: JSON.stringify({ user_id: uid, password: pw, remember })
     });
-    const data = await res.json();
+    let data = await res.json();
+    if (!res.ok && data.detail && String(data.detail).startsWith("2FA_REQUIRED:")) {
+      const hint = String(data.detail).slice("2FA_REQUIRED:".length);
+      const tfaPw = await appPrompt("🛡️ Two-Step Verification" + (hint ? ` (Hint: ${hint})` : ""), "", "Enter Two-Step Password...");
+      if (!tfaPw) { errEl.textContent = "Two-Step Verification required!"; return; }
+      res = await fetch("/api/login", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ user_id: uid, password: pw, remember, two_step_password: tfaPw })
+      });
+      data = await res.json();
+    }
     if (!res.ok) { errEl.textContent = data.detail || "Login failed"; return; }
     currentUser = data.user;
     if (remember) {
@@ -4738,6 +5002,7 @@ function enterApp() {
   refreshContacts().then(() => handlePendingDeepLink());
   refreshStories();
   refreshNotes();
+  checkAppPasscodeLock();
   initWebPushUI();
   checkPendingIncomingCall();
 }
@@ -9062,475 +9327,6 @@ function _renderLightboxItem() {
     img.src = it.url;
     img.style.display = "block";
   }
-  if (editBtn) editBtn.style.display = isVid ? "none" : "inline-flex";
-  if (rotBtn) rotBtn.style.display = isVid ? "none" : "inline-flex";
-  const zIn = document.getElementById("lb-zin"), zOut = document.getElementById("lb-zout"), zP = document.getElementById("lb-zpct");
-  if (zIn) zIn.style.display = isVid ? "none" : "inline-flex";
-  if (zOut) zOut.style.display = isVid ? "none" : "inline-flex";
-  if (zP) zP.style.display = isVid ? "none" : "inline-block";
-
-  dl.href = it.url;
-  dl.download = it.name || (isVid ? "video.mp4" : "photo.png");
-
-  const multi = _lbItems.length > 1;
-  prevBtn.style.display = multi ? "flex" : "none";
-  nextBtn.style.display = multi ? "flex" : "none";
-  cntEl.textContent = `${isVid ? "Video" : "Photo"} ${_lbIndex + 1} of ${_lbItems.length}`;
-
-  const sender = it.sender_name || "";
-  const dtStr = it.created_at ? _smFmtDateTime(_smParseDate(it.created_at), it.created_at) : "";
-  subEl.textContent = [sender, dtStr].filter(Boolean).join(" • ");
-
-  const hasId = !!it.id;
-  const gBtn = document.getElementById("lb-m-goto");
-  const fBtn = document.getElementById("lb-m-fwd");
-  const dBtn = document.getElementById("lb-m-del");
-  const cBtn = document.getElementById("lb-m-copy");
-  const sBtn = document.getElementById("lb-m-sticker");
-  if (gBtn) gBtn.style.display = hasId ? "flex" : "none";
-  if (fBtn) fBtn.style.display = hasId ? "flex" : "none";
-  if (cBtn) cBtn.style.display = isVid ? "none" : "flex";
-  if (sBtn) sBtn.style.display = isVid ? "none" : "flex";
-  if (dBtn) {
-    const canDel = hasId && currentUser && (currentUser.user_id === "ADMIN" || it.sender_id === currentUser.user_id);
-    dBtn.style.display = canDel ? "flex" : "none";
-  }
-}
-
-function _collectChatLightboxItems(kindFilter) {
-  const list = (typeof messages !== "undefined" && Array.isArray(messages)) ? messages : [];
-  const out = [];
-  list.forEach(m => {
-    if (!m.file_url) return;
-    const k = effectiveMediaKind(m);
-    if (k !== "image" && k !== "video") return;
-    if (kindFilter && k !== kindFilter) return;
-    out.push({
-      id: m.id,
-      kind: k,
-      url: m.file_url,
-      name: m.file_name || "",
-      sender_id: m.sender_id || "",
-      sender_name: m.sender_name || m.sender_id || "",
-      created_at: m.created_at || ""
-    });
-  });
-  return out;
-}
-
-function openLightbox(url) {
-  const allImgs = _collectChatLightboxItems("image");
-  const idx = allImgs.findIndex(x => x.url === url);
-  if (idx >= 0) {
-    _lbItems = allImgs;
-    _lbIndex = idx;
-  } else {
-    _lbItems = [{ kind: "image", url }];
-    _lbIndex = 0;
-  }
-  _renderLightboxItem();
-  document.getElementById("lightbox").style.display = "flex";
-}
-
-function openAlbumLightbox(albKey, idx) {
-  const arr = _renderedAlbumMap[albKey];
-  if (!arr || !arr.length) return;
-  const target = arr[Math.max(0, Math.min(idx || 0, arr.length - 1))];
-  const allMedia = _collectChatLightboxItems(null);
-  const fullIdx = target ? allMedia.findIndex(x => x.id === target.id) : -1;
-  if (fullIdx >= 0) {
-    _lbItems = allMedia;
-    _lbIndex = fullIdx;
-  } else {
-    _lbItems = arr;
-    _lbIndex = Math.max(0, Math.min(idx || 0, arr.length - 1));
-  }
-  _renderLightboxItem();
-  document.getElementById("lightbox").style.display = "flex";
-}
-
-function stepLightbox(delta) {
-  if (_lbItems.length <= 1) return;
-  _lbIndex = (_lbIndex + delta + _lbItems.length) % _lbItems.length;
-  _renderLightboxItem();
-}
-
-function closeLightbox() {
-  const vid = document.getElementById("lb-video");
-  try { vid.pause(); vid.removeAttribute("src"); } catch(e){}
-  const m = document.getElementById("lb-more-menu");
-  if (m) m.style.display = "none";
-  document.getElementById("lightbox").style.display = "none";
-}
-
-async function lbAction(act) {
-  const m = document.getElementById("lb-more-menu");
-  if (m) m.style.display = "none";
-  const it = _lbItems[_lbIndex];
-  if (!it) return;
-  if (act === "goto" && it.id) {
-    closeLightbox();
-    smJumpToMessage(it.id);
-  } else if (act === "copy") {
-    try {
-      const resp = await fetch(it.url);
-      const blob = await resp.blob();
-      if (navigator.clipboard && window.ClipboardItem) {
-        const bmp = await createImageBitmap(blob);
-        const cv = document.createElement("canvas");
-        cv.width = bmp.width; cv.height = bmp.height;
-        cv.getContext("2d").drawImage(bmp, 0, 0);
-        const pngBlob = await new Promise(res => cv.toBlob(res, "image/png"));
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
-        appAlert("📋 Photo copied to clipboard!");
-        return;
-      }
-    } catch (_) {}
-    try { await navigator.clipboard.writeText(location.origin + it.url); appAlert("📋 Photo link copied!"); } catch (_) { appAlert("Copy not supported on this browser."); }
-  } else if (act === "sticker") {
-    openPhotoEditorFromLightbox(true);
-  } else if (act === "forward" && it.id) {
-    closeLightbox();
-    openForwardSheet(it.id);
-  } else if (act === "delete" && it.id) {
-    const ok = await appConfirm("Delete this media message?");
-    if (!ok) return;
-    closeLightbox();
-    deleteMsg(it.id);
-  } else if (act === "save") {
-    const a = document.createElement("a");
-    a.href = it.url; a.download = it.name || "photo.png";
-    document.body.appendChild(a); a.click(); a.remove();
-  } else if (act === "all") {
-    closeLightbox();
-    openSharedMediaPanel(it.kind === "video" ? "videos" : "photos");
-  }
-}
-
-(function initLightboxGestures() {
-  let sx = 0, sy = 0;
-  const st = document.getElementById("lb-stage");
-  if (!st) return;
-  st.addEventListener("wheel", (e) => {
-    const lb = document.getElementById("lightbox");
-    if (!lb || lb.style.display !== "flex") return;
-    if (_lbItems[_lbIndex]?.kind === "video") return;
-    e.preventDefault();
-    lbZoom(e.deltaY < 0 ? 0.2 : -0.2);
-  }, { passive: false });
-  st.addEventListener("touchstart", (e) => {
-    if (e.touches && e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
-  }, { passive: true });
-  st.addEventListener("touchend", (e) => {
-    if (!e.changedTouches || !e.changedTouches.length || _lbZoomLevel > 1.05) return;
-    const dx = e.changedTouches[0].clientX - sx;
-    const dy = Math.abs(e.changedTouches[0].clientY - sy);
-    if (Math.abs(dx) > 55 && dy < 70) stepLightbox(dx < 0 ? 1 : -1);
-  }, { passive: true });
-})();
-
-// ==============================================================================
-// CAPCUT-STYLE MOBILE-FIRST PHOTO EDITOR STUDIO
-// ==============================================================================
-const _PE = {
-  mode: "home", // home | crop | adjust | enhance | filters | removebg | elements | draw | sticker
-  navCat: "home", // filters | enhance | home | elements | removebg
-  rmSub: "remove", // remove | stroke | background
-  elSub: "templates", // templates | fonts | styles | stickers | draw
-  adjTool: "brightness",
-  stickerMode: false,
-  compareOrig: false,
-  origImg: null,
-  origCanvas: null,
-  baseCanvas: null,
-  bgFill: "transparent", // transparent | #hex | grad_* | img:<dataUrl>
-  bgImgObj: null,
-  strokeStyle: "none", // none | paper | glow | pink | gold | black
-  strokeSize: 8,
-  tiltDeg: 0,
-  adj: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, sharpen: 0, blur: 0, vignette: 0 },
-  filterName: "Original",
-  bgTol: 36,
-  bgTool: "wand",
-  bgBrushSize: 28,
-  drawTool: "pen",
-  drawColor: "#ef4444",
-  drawSize: 6,
-  textDraft: "Hello",
-  textStyle: "outline",
-  textFont: "sans",
-  textSize: 46,
-  textColor: "#ffffff",
-  textAccent: "#000000",
-  textBold: true,
-  textItalic: false,
-  textTpl: "default",
-  overlays: [], // { id, type:'text'|'sticker'|'image', x, y, w, h, img, ... }
-  selOverlayId: null,
-  cropRect: null,
-  cropCircle: false,
-  undo: [],
-  redo: [],
-  dragging: null,
-  _subSnap: null
-};
-
-const _PE_FILTERS = {
-  Original: { brightness: 100, contrast: 100, saturate: 100, warmth: 0, sharpen: 0, blur: 0, vignette: 0 },
-  Vivid:    { brightness: 106, contrast: 118, saturate: 145, warmth: 5, sharpen: 15, blur: 0, vignette: 10 },
-  Warm:     { brightness: 105, contrast: 106, saturate: 118, warmth: 32, sharpen: 0, blur: 0, vignette: 12 },
-  Cool:     { brightness: 102, contrast: 108, saturate: 95,  warmth: -26, sharpen: 10, blur: 0, vignette: 10 },
-  "B&W":    { brightness: 104, contrast: 124, saturate: 0,   warmth: 0, sharpen: 15, blur: 0, vignette: 18 },
-  Vintage:  { brightness: 98,  contrast: 92,  saturate: 78,  warmth: 38, sharpen: 0, blur: 0, vignette: 35 },
-  Cinema:   { brightness: 96,  contrast: 126, saturate: 112, warmth: -10, sharpen: 20, blur: 0, vignette: 38 },
-  Bright:   { brightness: 122, contrast: 105, saturate: 112, warmth: 8, sharpen: 10, blur: 0, vignette: 0 },
-  Drama:    { brightness: 92,  contrast: 138, saturate: 125, warmth: 6, sharpen: 25, blur: 0, vignette: 48 }
-};
-
-const _PE_TEXT_TEMPLATES = [
-  { id: "default",  label: "Default",        style: "clean",   font: "sans",   color: "#ffffff", accent: "#000000", bold: true,  italic: false, preview: "color:#fff;font-weight:800;" },
-  { id: "lux",      label: "LUX",            style: "gold",    font: "serif",  color: "#fde047", accent: "#78350f", bold: true,  italic: false, preview: "background:linear-gradient(180deg,#fef08a,#d97706);-webkit-background-clip:text;color:transparent;font-weight:900;font-size:15px;" },
-  { id: "clock",    label: "03:00",          style: "pill",    font: "mono",   color: "#ffffff", accent: "#000000", bold: true,  italic: false, preview: "background:#000;color:#fff;padding:2px 7px;border-radius:6px;font-weight:800;font-family:monospace;" },
-  { id: "sporty",   label: "SPORTY",         style: "outline", font: "impact", color: "#ffffff", accent: "#000000", bold: true,  italic: true,  preview: "color:#fff;font-weight:900;font-style:italic;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000;letter-spacing:1px;" },
-  { id: "minivlog", label: "Mini Vlog",      style: "outline", font: "script", color: "#f472b6", accent: "#ffffff", bold: true,  italic: false, preview: "color:#f472b6;font-weight:900;text-shadow:0 0 4px #fff;" },
-  { id: "friday",   label: "BLACK FRIDAY",   style: "shadow",  font: "impact", color: "#f8fafc", accent: "#12d4ea", bold: true,  italic: false, preview: "color:#fff;font-weight:900;font-size:10px;text-shadow:0 2px 6px #12d4ea;" },
-  { id: "neon",     label: "Neon Cyan",      style: "neon",    font: "sans",   color: "#e0f2fe", accent: "#12d4ea", bold: true,  italic: false, preview: "color:#7dd3fc;font-weight:800;text-shadow:0 0 8px #12d4ea;" },
-  { id: "badge",    label: "Hello August",   style: "pill",    font: "sans",   color: "#0f172a", accent: "#fbcfe8", bold: true,  italic: false, preview: "background:#fbcfe8;color:#0f172a;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;" },
-  { id: "khmer",    label: "សួស្តី",        style: "outline", font: "khmer",  color: "#facc15", accent: "#1e293b", bold: true,  italic: false, preview: "color:#facc15;font-weight:800;text-shadow:0 1px 3px #000;" }
-];
-
-function _peFontFamily(k) {
-  if (k === "serif") return "Georgia, 'Times New Roman', serif";
-  if (k === "script") return "'Brush Script MT', 'Segoe Script', cursive";
-  if (k === "mono") return "'Consolas', 'Courier New', monospace";
-  if (k === "impact") return "Impact, 'Arial Black', sans-serif";
-  if (k === "khmer") return "'Khmer OS Siemreap', 'Noto Sans Khmer', sans-serif";
-  return "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Khmer OS Siemreap', sans-serif";
-}
-
-function openPhotoEditorFromLightbox(isSticker) {
-  const it = _lbItems[_lbIndex];
-  if (!it || it.kind === "video") return;
-  openPhotoEditor(it.url, !!isSticker);
-}
-
-function openPhotoEditor(imgUrl, isSticker) {
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => {
-    const maxDim = isSticker ? 512 : 1280;
-    let w = img.naturalWidth || img.width || 640;
-    let h = img.naturalHeight || img.height || 640;
-    if (Math.max(w, h) > maxDim) {
-      const s = maxDim / Math.max(w, h);
-      w = Math.round(w * s); h = Math.round(h * s);
-    }
-    const base = document.createElement("canvas");
-    base.width = w; base.height = h;
-    base.getContext("2d").drawImage(img, 0, 0, w, h);
-
-    const orig = document.createElement("canvas");
-    orig.width = w; orig.height = h;
-    orig.getContext("2d").drawImage(base, 0, 0);
-
-    _PE.origImg = img;
-    _PE.origCanvas = orig;
-    _PE.baseCanvas = base;
-    _PE.stickerMode = !!isSticker;
-    _PE.compareOrig = false;
-    _PE.bgFill = "transparent";
-    _PE.bgImgObj = null;
-    _PE.strokeStyle = isSticker ? "paper" : "none";
-    _PE.strokeSize = 8;
-    _PE.tiltDeg = 0;
-    _PE.adj = { ..._PE_FILTERS.Original };
-    _PE.filterName = "Original";
-    _PE.overlays = [];
-    _PE.selOverlayId = null;
-    _PE.cropCircle = false;
-    _PE.undo = [];
-    _PE.redo = [];
-
-    const sendBtn = document.getElementById("pe-send-btn");
-    if (sendBtn) sendBtn.textContent = isSticker ? "🎭 Send Sticker" : "📤 Send";
-
-    document.getElementById("photo-editor-modal").style.display = "flex";
-    _pePushUndo();
-    peSetMode(isSticker ? "removebg" : "home", true);
-    if (isSticker) {
-      setTimeout(() => peAutoRemoveBg(), 120);
-    }
-  };
-  img.onerror = () => appAlert("Cannot load photo into editor.");
-  img.src = imgUrl;
-}
-
-function closePhotoEditor() {
-  document.getElementById("photo-editor-modal").style.display = "none";
-  const cb = document.getElementById("pe-crop-box");
-  if (cb) cb.style.display = "none";
-}
-
-function peSetCompare(on) {
-  _PE.compareOrig = !!on;
-  const eb = document.getElementById("pe-eye-btn");
-  if (eb) eb.classList.toggle("active", _PE.compareOrig);
-  peRender();
-}
-
-function _peSnapshotObj() {
-  return {
-    dataUrl: _PE.baseCanvas.toDataURL("image/png"),
-    w: _PE.baseCanvas.width,
-    h: _PE.baseCanvas.height,
-    bgFill: _PE.bgFill,
-    strokeStyle: _PE.strokeStyle,
-    strokeSize: _PE.strokeSize,
-    tiltDeg: _PE.tiltDeg,
-    adj: { ..._PE.adj },
-    filterName: _PE.filterName,
-    overlays: _PE.overlays.map(o => ({ ...o, img: o.img || null }))
-  };
-}
-
-function _pePushUndo() {
-  if (!_PE.baseCanvas) return;
-  _PE.undo.push(_peSnapshotObj());
-  if (_PE.undo.length > 22) _PE.undo.shift();
-  _PE.redo = [];
-}
-
-function _peRestoreSnapshot(snap) {
-  if (!snap) return;
-  const im = new Image();
-  im.onload = () => {
-    const c = document.createElement("canvas");
-    c.width = snap.w; c.height = snap.h;
-    c.getContext("2d").drawImage(im, 0, 0);
-    _PE.baseCanvas = c;
-    _PE.bgFill = snap.bgFill;
-    _PE.strokeStyle = snap.strokeStyle || "none";
-    _PE.strokeSize = snap.strokeSize || 8;
-    _PE.tiltDeg = snap.tiltDeg || 0;
-    _PE.adj = { ...snap.adj };
-    _PE.filterName = snap.filterName || "Original";
-    _PE.overlays = (snap.overlays || []).map(o => ({ ...o }));
-    _PE.selOverlayId = null;
-    peRender();
-    peRenderPanel();
-  };
-  im.src = snap.dataUrl;
-}
-
-function peUndo() {
-  if (_PE.undo.length <= 1) return;
-  const cur = _PE.undo.pop();
-  _PE.redo.push(cur);
-  _peRestoreSnapshot(_PE.undo[_PE.undo.length - 1]);
-}
-function peRedo() {
-  if (!_PE.redo.length) return;
-  const next = _PE.redo.pop();
-  _PE.undo.push(next);
-  _peRestoreSnapshot(next);
-}
-function peResetAll() {
-  if (!_PE.origCanvas) return;
-  const c = document.createElement("canvas");
-  c.width = _PE.origCanvas.width; c.height = _PE.origCanvas.height;
-  c.getContext("2d").drawImage(_PE.origCanvas, 0, 0);
-  _PE.baseCanvas = c;
-  _PE.bgFill = "transparent";
-  _PE.bgImgObj = null;
-  _PE.strokeStyle = "none";
-  _PE.tiltDeg = 0;
-  _PE.adj = { ..._PE_FILTERS.Original };
-  _PE.filterName = "Original";
-  _PE.overlays = [];
-  _PE.selOverlayId = null;
-  _pePushUndo();
-  peRender();
-  peRenderPanel();
-}
-
-function _peDrawBackground(ctx, w, h) {
-  const f = _PE.bgFill;
-  if (!f || f === "transparent") return;
-  if (f === "img" && _PE.bgImgObj) {
-    const iw = _PE.bgImgObj.width, ih = _PE.bgImgObj.height;
-    const sc = Math.max(w / iw, h / ih);
-    ctx.drawImage(_PE.bgImgObj, (w - iw * sc) / 2, (h - ih * sc) / 2, iw * sc, ih * sc);
-    return;
-  }
-  const grads = {
-    grad_sunset:  ["#ff7e5f", "#feb47b", "#86a8e7"],
-    grad_sky:     ["#56ccf2", "#2f80ed"],
-    grad_cosmic:  ["#1e1b4b", "#6d28d9", "#ec4899"],
-    grad_aurora:  ["#0f2027", "#203a43", "#10b981"],
-    grad_gold:    ["#f59e0b", "#fef08a"],
-    grad_purple:  ["#4f46e5", "#ec4899"],
-    grad_ocean:   ["#0284c7", "#22d3ee"]
-  };
-  if (grads[f]) {
-    const stops = grads[f];
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    stops.forEach((col, idx) => g.addColorStop(idx / Math.max(1, stops.length - 1), col));
-    ctx.fillStyle = g;
-  } else {
-    ctx.fillStyle = f;
-  }
-  ctx.fillRect(0, 0, w, h);
-}
-
-let _peStrokeBuf = null;
-function _peDrawCutoutWithStroke(ctx, srcCanvas, w, h) {
-  const st = _PE.strokeStyle || "none";
-  if (st === "none") {
-    ctx.drawImage(srcCanvas, 0, 0, w, h);
-    return;
-  }
-  if (st === "glow" || st === "pink") {
-    ctx.save();
-    ctx.shadowColor = st === "glow" ? "#12d4ea" : "#ec4899";
-    ctx.shadowBlur = Math.max(10, _PE.strokeSize * 2.2);
-    ctx.drawImage(srcCanvas, 0, 0, w, h);
-    ctx.drawImage(srcCanvas, 0, 0, w, h);
-    ctx.restore();
-    return;
-  }
-  const colMap = { paper: "#ffffff", gold: "#facc15", black: "#0f172a" };
-  const sCol = colMap[st] || "#ffffff";
-  if (!_peStrokeBuf) _peStrokeBuf = document.createElement("canvas");
-  _peStrokeBuf.width = w; _peStrokeBuf.height = h;
-  const sctx = _peStrokeBuf.getContext("2d");
-  sctx.clearRect(0, 0, w, h);
-  sctx.drawImage(srcCanvas, 0, 0, w, h);
-  sctx.globalCompositeOperation = "source-in";
-  sctx.fillStyle = sCol;
-  sctx.fillRect(0, 0, w, h);
-  sctx.globalCompositeOperation = "source-over";
-
-  const rad = Math.max(2, _PE.strokeSize);
-  for (let a = 0; a < 12; a++) {
-    const ang = (a * Math.PI * 2) / 12;
-    ctx.drawImage(_peStrokeBuf, Math.cos(ang) * rad, Math.sin(ang) * rad);
-  }
-  ctx.drawImage(srcCanvas, 0, 0, w, h);
-}
-
-function _peDrawToTarget(ctx, w, h, includeSelection) {
-  ctx.clearRect(0, 0, w, h);
-  if (_PE.compareOrig && _PE.origCanvas) {
-    ctx.drawImage(_PE.origCanvas, 0, 0, w, h);
-    return;
-  }
-
-  _peDrawBackground(ctx, w, h);
-
-  const a = _PE.adj;
-  const sharpContrast = (a.sharpen || 0) * 0.25;
-  const filters = [
-    `brightness(${a.brightness}%)`,
     `contrast(${Math.round(a.contrast + sharpContrast)}%)`,
     `saturate(${a.saturate}%)`
   ];
@@ -12114,6 +11910,10 @@ function showMainMenuView() {
   if (mv) mv.style.display = "block";
 }
 async function openSettingsSection(sec) {
+  if (sec === "privacy") {
+    openPrivacySecurityModal();
+    return;
+  }
   await editProfile();
   const modal = document.getElementById("settings-modal");
   const title = document.getElementById("settings-modal-title");
@@ -15944,6 +15744,428 @@ function openChatFromNoteViewer() {
   closeNoteViewerModal();
   const c = (contacts || []).find(x => x.type === "user" && x.id === targetUid);
   if (c) openChat(c);
+}
+
+// =============================================================================
+// PRIVACY & SECURITY HUB + ALL 7 SECURITY & 3 PRIVACY SUB-SCREENS
+// =============================================================================
+let _psState = {
+  two_step_enabled: false, two_step_hint: "", auto_delete_hours: 0,
+  passcode_enabled: false, passkeys: [], passkeys_count: 0,
+  blocked_users: [], blocked_count: 0, active_sessions: [], active_sessions_count: 0,
+  privacy_email: "friends", privacy_phone: "friends", privacy_last_seen: "everybody"
+};
+let _psCurrentView = "main";
+let _psPinDraft = "";
+let _psUnlockDraft = "";
+let _psScopeField = "email";
+
+function _fmtPrivacyScope(val) {
+  const v = String(val || "friends").toLowerCase();
+  if (v === "everybody") return "Everybody";
+  if (v === "nobody") return "Nobody";
+  return "Friend";
+}
+
+function _fmtAutoDel(hrs) {
+  const h = Number(hrs || 0);
+  if (!h) return "Off";
+  if (h === 24) return "1 day";
+  if (h === 168) return "1 week";
+  if (h === 720) return "1 month";
+  return h >= 24 && h % 24 === 0 ? `${h / 24} days` : `${h}h`;
+}
+
+async function openPrivacySecurityModal() {
+  if (!currentUser) return;
+  showPsMainView();
+  document.getElementById("privacy-security-modal").style.display = "flex";
+  await refreshPrivacySecurityState();
+}
+
+function closePrivacySecurityModal() {
+  document.getElementById("privacy-security-modal").style.display = "none";
+}
+
+async function refreshPrivacySecurityState() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch(`/api/privacy_security/${encodeURIComponent(currentUser.user_id)}`);
+    if (!res.ok) return;
+    _psState = await res.json();
+    renderPrivacySecurityHub();
+  } catch (_) {}
+}
+
+function renderPrivacySecurityHub() {
+  document.getElementById("ps-val-2fa").textContent = _psState.two_step_enabled ? "On" : "Off";
+  document.getElementById("ps-val-autodel").textContent = _fmtAutoDel(_psState.auto_delete_hours);
+  document.getElementById("ps-val-passcode").textContent = _psState.passcode_enabled ? "On" : "Off";
+  document.getElementById("ps-val-passkeys").textContent = String(_psState.passkeys_count || 0);
+  document.getElementById("ps-val-blocked").textContent = String(_psState.blocked_count || 0);
+  document.getElementById("ps-val-sessions").textContent = String(_psState.active_sessions_count || 0);
+  document.getElementById("ps-val-priv-email").textContent = _fmtPrivacyScope(_psState.privacy_email);
+  document.getElementById("ps-val-priv-phone").textContent = _fmtPrivacyScope(_psState.privacy_phone);
+  document.getElementById("ps-val-priv-lastseen").textContent = _fmtPrivacyScope(_psState.privacy_last_seen);
+}
+
+function showPsMainView() {
+  _psCurrentView = "main";
+  document.getElementById("ps-title").textContent = "Privacy and Security";
+  document.getElementById("ps-main-view").style.display = "block";
+  document.querySelectorAll("#privacy-security-modal .ps-subview").forEach(el => { el.style.display = "none"; });
+}
+
+function psBackAction() {
+  if (_psCurrentView === "main") closePrivacySecurityModal();
+  else showPsMainView();
+}
+
+function openPsSubView(view) {
+  _psCurrentView = view;
+  document.getElementById("ps-main-view").style.display = "none";
+  document.querySelectorAll("#privacy-security-modal .ps-subview").forEach(el => { el.style.display = "none"; });
+  const mapTitle = {
+    "2fa": "Two-Step Verification",
+    "autodel": "Auto-Delete Messages",
+    "passcode": "Passcode Lock",
+    "passkeys": "PassKeys",
+    "blocked": "Blocked Users",
+    "sessions": "Active Sessions",
+    "changepw": "Change Password"
+  };
+  document.getElementById("ps-title").textContent = mapTitle[view] || "Privacy and Security";
+  const el = document.getElementById("ps-sub-" + view);
+  if (el) el.style.display = "flex";
+
+  if (view === "2fa") {
+    document.getElementById("ps-2fa-pw").value = "";
+    document.getElementById("ps-2fa-hint").value = _psState.two_step_hint || "";
+    document.getElementById("ps-2fa-heading").textContent = _psState.two_step_enabled ? "Two-Step Verification is On" : "Create a Password";
+    document.getElementById("ps-2fa-off-btn").style.display = _psState.two_step_enabled ? "inline-block" : "none";
+  } else if (view === "autodel") {
+    const h = Number(_psState.auto_delete_hours || 0);
+    [0, 24, 168, 720].forEach(v => {
+      const c = document.getElementById("ps-ad-chk-" + v);
+      if (c) c.textContent = (h === v) ? "🔵" : "○";
+    });
+  } else if (view === "passcode") {
+    _psPinDraft = "";
+    _renderPinBoxes("ps-pc-boxes", "");
+    document.getElementById("ps-pc-heading").textContent = _psState.passcode_enabled ? "Change Passcode (4 digits)" : "Create a passcode";
+    document.getElementById("ps-pc-off-btn").style.display = _psState.passcode_enabled ? "inline-block" : "none";
+  } else if (view === "passkeys") {
+    renderPsPasskeys();
+  } else if (view === "blocked") {
+    renderPsBlockedUsers();
+  } else if (view === "sessions") {
+    renderPsActiveSessions();
+  } else if (view === "changepw") {
+    document.getElementById("ps-cpw-old").value = "";
+    document.getElementById("ps-cpw-new").value = "";
+    document.getElementById("ps-cpw-pin").value = "";
+  }
+}
+
+async function savePsTwoStep() {
+  const pw = document.getElementById("ps-2fa-pw").value.trim();
+  const hint = document.getElementById("ps-2fa-hint").value.trim();
+  if (!pw || pw.length < 3) { appAlert("Please enter a 2FA password (min 3 characters)."); return; }
+  const res = await fetch("/api/privacy_security/update", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, two_step_enabled: true, two_step_password: pw, two_step_hint: hint })
+  });
+  if (res.ok) {
+    _psState = await res.json();
+    renderPrivacySecurityHub();
+    showPsMainView();
+    appAlert("✅ Two-Step Verification enabled!");
+  }
+}
+
+async function disablePsTwoStep() {
+  const res = await fetch("/api/privacy_security/update", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, two_step_enabled: false })
+  });
+  if (res.ok) {
+    _psState = await res.json();
+    renderPrivacySecurityHub();
+    showPsMainView();
+    appAlert("Two-Step Verification turned Off.");
+  }
+}
+
+async function savePsAutoDelete(hours) {
+  const res = await fetch("/api/privacy_security/update", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, auto_delete_hours: Number(hours || 0) })
+  });
+  if (res.ok) {
+    _psState = await res.json();
+    renderPrivacySecurityHub();
+    showPsMainView();
+  }
+}
+
+async function promptPsCustomAutoDelete() {
+  const d = await appPrompt("Set Custom Time (Days)", "7", "Enter days (e.g. 3)");
+  if (!d || isNaN(Number(d)) || Number(d) <= 0) return;
+  await savePsAutoDelete(Math.round(Number(d) * 24));
+}
+
+function _renderPinBoxes(containerId, val) {
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  Array.from(box.children).forEach((el, idx) => {
+    const filled = idx < val.length;
+    el.classList.toggle("filled", filled);
+    el.textContent = filled ? "●" : "";
+  });
+}
+
+async function psPasscodeKey(k) {
+  if (k === "back") {
+    _psPinDraft = _psPinDraft.slice(0, -1);
+    _renderPinBoxes("ps-pc-boxes", _psPinDraft);
+    return;
+  }
+  if (_psPinDraft.length >= 4) return;
+  _psPinDraft += k;
+  _renderPinBoxes("ps-pc-boxes", _psPinDraft);
+  if (_psPinDraft.length === 4) {
+    const pin = _psPinDraft;
+    const res = await fetch("/api/privacy_security/update", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: currentUser.user_id, passcode_enabled: true, passcode: pin })
+    });
+    if (res.ok) {
+      try { localStorage.setItem(`tc_passcode_${currentUser.user_id}`, pin); } catch (_) {}
+      _psState = await res.json();
+      renderPrivacySecurityHub();
+      showPsMainView();
+      appAlert("✅ 4-digit Passcode Lock enabled!");
+    }
+  }
+}
+
+async function disablePsPasscode() {
+  const res = await fetch("/api/privacy_security/update", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, passcode_enabled: false })
+  });
+  if (res.ok) {
+    try { localStorage.removeItem(`tc_passcode_${currentUser.user_id}`); } catch (_) {}
+    _psState = await res.json();
+    renderPrivacySecurityHub();
+    showPsMainView();
+  }
+}
+
+function checkAppPasscodeLock() {
+  if (!currentUser) return;
+  const savedPin = localStorage.getItem(`tc_passcode_${currentUser.user_id}`) || "";
+  if (savedPin.length === 4) {
+    _psUnlockDraft = "";
+    _renderPinBoxes("ps-lock-boxes", "");
+    document.getElementById("ps-lock-overlay").style.display = "flex";
+  }
+}
+
+function psUnlockKey(k) {
+  if (!currentUser) return;
+  if (k === "back") {
+    _psUnlockDraft = _psUnlockDraft.slice(0, -1);
+    _renderPinBoxes("ps-lock-boxes", _psUnlockDraft);
+    return;
+  }
+  if (_psUnlockDraft.length >= 4) return;
+  _psUnlockDraft += k;
+  _renderPinBoxes("ps-lock-boxes", _psUnlockDraft);
+  if (_psUnlockDraft.length === 4) {
+    const expected = localStorage.getItem(`tc_passcode_${currentUser.user_id}`) || "";
+    if (_psUnlockDraft === expected) {
+      document.getElementById("ps-lock-overlay").style.display = "none";
+      _psUnlockDraft = "";
+    } else {
+      document.getElementById("ps-lock-msg").textContent = "❌ Incorrect passcode. Try again.";
+      _psUnlockDraft = "";
+      setTimeout(() => _renderPinBoxes("ps-lock-boxes", ""), 200);
+    }
+  }
+}
+
+function renderPsPasskeys() {
+  const list = document.getElementById("ps-passkeys-list");
+  if (!list) return;
+  const pks = _psState.passkeys || [];
+  if (!pks.length) {
+    list.innerHTML = `<div style="text-align:center;opacity:0.65;padding:18px;font-size:13px;">No PassKeys registered yet (0).</div>`;
+    return;
+  }
+  list.innerHTML = pks.map(p => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.06);margin-bottom:8px;">
+      <div>
+        <div style="font-weight:700;font-size:13.5px;">🔑 ${esc(p.label || "Device PassKey")}</div>
+        <div style="font-size:11px;opacity:0.65;">${esc(p.created_at || "")}</div>
+      </div>
+      <button type="button" onclick="deletePsPasskey('${esc(p.id)}')" style="border:none;border-radius:8px;background:#dc2626;color:#fff;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;">Delete</button>
+    </div>
+  `).join("");
+}
+
+async function addPsPasskey() {
+  const lbl = await appPrompt("PassKey Name", navigator.platform || "My Device", "e.g. iPhone FaceID / Laptop");
+  if (!lbl) return;
+  const res = await fetch("/api/privacy_security/passkeys/add", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, label: lbl })
+  });
+  if (res.ok) {
+    const d = await res.json();
+    _psState.passkeys = d.passkeys || [];
+    _psState.passkeys_count = d.passkeys_count || 0;
+    renderPsPasskeys();
+    renderPrivacySecurityHub();
+  }
+}
+
+async function deletePsPasskey(pkId) {
+  const res = await fetch(`/api/privacy_security/passkeys/${encodeURIComponent(currentUser.user_id)}/${encodeURIComponent(pkId)}`, { method: "DELETE" });
+  if (res.ok) {
+    const d = await res.json();
+    _psState.passkeys = d.passkeys || [];
+    _psState.passkeys_count = d.passkeys_count || 0;
+    renderPsPasskeys();
+    renderPrivacySecurityHub();
+  }
+}
+
+function renderPsBlockedUsers() {
+  const list = document.getElementById("ps-blocked-list");
+  if (!list) return;
+  const arr = _psState.blocked_users || [];
+  if (!arr.length) {
+    list.innerHTML = `<div style="text-align:center;opacity:0.65;padding:24px;font-size:13.5px;">No blocked users (0).</div>`;
+    return;
+  }
+  list.innerHTML = arr.map(u => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.06);margin-bottom:8px;">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        ${renderAvatarHtml(u.username || u.user_id, u.avatar_url, true)}
+        <div style="min-width:0;">
+          <div style="font-weight:700;font-size:13.5px;">${esc(u.username || u.user_id)}</div>
+          <div style="font-size:11px;opacity:0.65;">ID: ${esc(u.user_id)}</div>
+        </div>
+      </div>
+      <button type="button" onclick="unblockPsUser('${esc(u.user_id)}')" style="border:none;border-radius:8px;background:#0284c7;color:#fff;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Unblock</button>
+    </div>
+  `).join("");
+}
+
+async function unblockPsUser(tid) {
+  const res = await fetch("/api/privacy_security/unblock", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, target_id: tid })
+  });
+  if (res.ok) {
+    _psState = await res.json();
+    renderPsBlockedUsers();
+    renderPrivacySecurityHub();
+    refreshContacts();
+  }
+}
+
+function renderPsActiveSessions() {
+  const list = document.getElementById("ps-sessions-list");
+  if (!list) return;
+  const arr = _psState.active_sessions || [];
+  if (!arr.length) {
+    list.innerHTML = `<div style="text-align:center;opacity:0.65;padding:24px;font-size:13.5px;">No active session history recorded.</div>`;
+    return;
+  }
+  list.innerHTML = arr.map(s => {
+    const loc = [s.city, s.country].filter(Boolean).join(", ") || s.ip || "Unknown";
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.06);margin-bottom:8px;">
+      <div style="min-width:0;">
+        <div style="font-weight:700;font-size:13px;">💻 ${esc(s.device_label || s.platform || "Device")}</div>
+        <div style="font-size:11px;opacity:0.7;">🌐 ${esc(loc)} • 🕒 ${esc(s.last_seen || "")}</div>
+      </div>
+      ${s.id ? `<button type="button" onclick="revokePsSession(${s.id})" style="border:none;border-radius:8px;background:#ef4444;color:#fff;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0;">Terminate</button>` : ""}
+    </div>`;
+  }).join("");
+}
+
+async function revokePsSession(sid) {
+  const res = await fetch("/api/privacy_security/sessions/revoke", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, session_id: sid })
+  });
+  if (res.ok) {
+    _psState = await res.json();
+    renderPsActiveSessions();
+    renderPrivacySecurityHub();
+  }
+}
+
+async function revokeOtherPsSessions() {
+  const tok = (localStorage.getItem("tool_chat_token") || "").trim();
+  const res = await fetch("/api/privacy_security/sessions/revoke", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, revoke_all_others: true, current_token: tok })
+  });
+  if (res.ok) {
+    _psState = await res.json();
+    renderPsActiveSessions();
+    renderPrivacySecurityHub();
+    appAlert("✅ All other sessions terminated.");
+  }
+}
+
+async function savePsChangePassword() {
+  const oldPw = document.getElementById("ps-cpw-old").value.trim();
+  const newPw = document.getElementById("ps-cpw-new").value.trim();
+  const recPin = document.getElementById("ps-cpw-pin").value.trim();
+  if (!newPw && !recPin) { appAlert("Please enter a new password or recovery PIN."); return; }
+  const res = await fetch("/api/password/change", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: currentUser.user_id, old_password: oldPw, new_password: newPw, recovery_code: recPin || null })
+  });
+  const d = await res.json();
+  if (!res.ok) { appAlert(d.detail || "Password update failed!"); return; }
+  appAlert("✅ Password updated!");
+  showPsMainView();
+}
+
+function openPsPrivacyScope(field, label) {
+  _psScopeField = field;
+  _psCurrentView = "scope";
+  document.getElementById("ps-main-view").style.display = "none";
+  document.querySelectorAll("#privacy-security-modal .ps-subview").forEach(el => { el.style.display = "none"; });
+  document.getElementById("ps-title").textContent = label;
+  document.getElementById("ps-scope-hdr").textContent = `Who can see my ${label.toLowerCase()}?`;
+  const curVal = field === "email" ? _psState.privacy_email : (field === "phone" ? _psState.privacy_phone : _psState.privacy_last_seen);
+  ["everybody", "friends", "nobody"].forEach(sc => {
+    const chk = document.getElementById("ps-sc-" + sc);
+    if (chk) chk.textContent = (curVal === sc) ? "🔵" : "○";
+  });
+  document.getElementById("ps-sub-privacy-scope").style.display = "flex";
+}
+
+async function savePsPrivacyScope(scope) {
+  const payload = { user_id: currentUser.user_id };
+  if (_psScopeField === "email") payload.privacy_email = scope;
+  else if (_psScopeField === "phone") payload.privacy_phone = scope;
+  else payload.privacy_last_seen = scope;
+  const res = await fetch("/api/privacy_security/update", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    _psState = await res.json();
+    renderPrivacySecurityHub();
+    showPsMainView();
+  }
 }
 
 </script>
