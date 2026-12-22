@@ -10016,6 +10016,465 @@ function _collectChatSharedMedia() {
     if (url) {
       if (mt === "voice" || mt === "audio" || fl.startsWith("voice_") || ["wav","mp3","ogg","m4a","aac","opus"].includes(ext)) {
         voice.push(base);
+      } else if (mt === "image" || ["png","jpg","jpeg","gif","webp","bmp","svg"].includes(ext)) {
+        photos.push(base);
+      } else if (mt === "video" || ["mp4","mov","webm","mkv","avi","m4v","3gp"].includes(ext)) {
+        videos.push(base);
+      } else {
+        files.push(base);
+      }
+    }
+    if (m.content) {
+      const found = m.content.match(urlRe);
+      if (found) {
+        found.forEach(raw => {
+          const clean = raw.replace(/[.,;:!?)\]}"']+$/, "");
+          const href = /^https?:\/\//i.test(clean) ? clean : ("https://" + clean);
+          let host = clean;
+          try { host = new URL(href).hostname.replace(/^www\./i, ""); } catch(_) {}
+          links.push({ ...base, href, raw_url: clean, host });
+        });
+      }
+    }
+  }
+  return { photos, videos, files, links, voice };
+}
+function _buildSharedMediaStatsHtml() {
+  const data = _collectChatSharedMedia();
+  return `
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('photos')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <span>${data.photos.length} photos</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('videos')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 6l2-3"/><path d="M13 6l2-3"/><polygon points="10 13 15 16 10 19 10 13" fill="currentColor" stroke="none"/></svg>
+      <span>${data.videos.length} videos</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('files')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      <span>${data.files.length} files</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('links')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      <span>${data.links.length} shared links</span>
+    </button>
+    <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('voice')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+      <span>${data.voice.length} voice messages</span>
+    </button>
+  `;
+}
+function _smStopVoice() {
+  if (_smAudioEl) {
+    try { _smAudioEl.pause(); } catch(_) {}
+    _smAudioEl = null;
+  }
+  _smPlayingIdx = -1;
+  document.querySelectorAll(".sm-voice-btn.playing").forEach(b => {
+    b.classList.remove("playing");
+    b.textContent = "▶";
+  });
+}
+function openSharedMediaPanel(tab) {
+  _smStopVoice();
+  _smCurrentTab = tab || "photos";
+  _smCachedMedia = _collectChatSharedMedia();
+  const fpm = document.getElementById("friend-profile-modal");
+  if (fpm) fpm.style.display = "none";
+  const panel = document.getElementById("shared-media-panel");
+  const bd = document.getElementById("sm-backdrop");
+  const titles = { photos: "Photos", videos: "Videos", files: "Files", links: "Shared links", voice: "Voice messages" };
+  document.getElementById("sm-title").textContent = titles[_smCurrentTab] || "Shared Media";
+
+  const isGrid = (_smCurrentTab === "photos" || _smCurrentTab === "videos");
+  const isSearchable = (_smCurrentTab === "files" || _smCurrentTab === "links");
+  document.getElementById("sm-search-btn").style.display = isSearchable ? "inline-flex" : "none";
+  document.getElementById("sm-dots-btn").style.display = isSearchable ? "none" : "inline-flex";
+  document.getElementById("sm-opt-zoomin").style.display = isGrid ? "flex" : "none";
+  document.getElementById("sm-opt-zoomout").style.display = isGrid ? "flex" : "none";
+  document.getElementById("sm-opt-search").style.display = (_smCurrentTab === "voice") ? "flex" : "none";
+  document.getElementById("sm-menu").style.display = "none";
+  document.getElementById("sm-search-wrap").style.display = "none";
+  const sinp = document.getElementById("sm-search-input");
+  if (sinp) sinp.value = "";
+
+  document.querySelectorAll("#sm-tabs .sm-tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === _smCurrentTab);
+  });
+
+  renderSharedMediaTab();
+  if (bd) bd.style.display = "block";
+  if (panel) panel.style.right = "0px";
+}
+function closeSharedMediaPanel() {
+  _smStopVoice();
+  const panel = document.getElementById("shared-media-panel");
+  const bd = document.getElementById("sm-backdrop");
+  const menu = document.getElementById("sm-menu");
+  if (menu) menu.style.display = "none";
+  if (panel) panel.style.right = "-420px";
+  if (bd) bd.style.display = "none";
+}
+function toggleSmMenu(e) {
+  if (e) e.stopPropagation();
+  const m = document.getElementById("sm-menu");
+  if (!m) return;
+  m.style.display = (m.style.display === "block") ? "none" : "block";
+}
+document.addEventListener("click", (e) => {
+  const m = document.getElementById("sm-menu");
+  if (m && m.style.display === "block" && !m.contains(e.target) && e.target.id !== "sm-dots-btn") {
+    m.style.display = "none";
+  }
+});
+function toggleSmSearch(forceOpen) {
+  const wrap = document.getElementById("sm-search-wrap");
+  const inp = document.getElementById("sm-search-input");
+  if (!wrap) return;
+  const show = (typeof forceOpen === "boolean") ? forceOpen : (wrap.style.display !== "block");
+  wrap.style.display = show ? "block" : "none";
+  if (show && inp) { inp.focus(); }
+  else if (inp) { inp.value = ""; renderSharedMediaTab(); }
+}
+function smZoom(delta) {
+  _smGridCols = Math.max(2, Math.min(5, _smGridCols + delta));
+  renderSharedMediaTab();
+}
+function openSmLightbox(tab, idx) {
+  const items = (_smCachedMedia && _smCachedMedia[tab]) ? _smCachedMedia[tab] : [];
+  if (!items.length) return;
+  const kind = tab === "videos" ? "video" : "image";
+  _lbItems = items.map(it => ({
+    id: it.id,
+    kind,
+    url: it.url,
+    name: it.file_name || "",
+    sender_id: it.sender_id || "",
+    sender_name: it.sender_name || "",
+    created_at: it.created_at || ""
+  }));
+  _lbIndex = Math.max(0, Math.min(idx, _lbItems.length - 1));
+  _renderLightboxItem();
+  document.getElementById("lightbox").style.display = "flex";
+}
+function smJumpToMessage(msgId) {
+  closeSharedMediaPanel();
+  toggleGroupInfoSidebar(false);
+  const el = document.querySelector(`[data-msg-id="${msgId}"]`) || document.getElementById(`msg-${msgId}`);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("msg-jump-flash");
+    void el.offsetWidth;
+    el.classList.add("msg-jump-flash");
+  }
+}
+function smToggleVoicePlay(idx, url) {
+  const btn = document.getElementById(`sm-vbtn-${idx}`);
+  const prog = document.getElementById(`sm-vprog-${idx}`);
+  const bar = prog ? prog.firstElementChild : null;
+  if (_smPlayingIdx === idx && _smAudioEl) {
+    _smStopVoice();
+    return;
+  }
+  _smStopVoice();
+  const audio = new Audio(url);
+  audio.volume = (typeof getSavedMediaVol === "function") ? (getSavedMediaVol() / 100.0) : 1.0;
+  _smAudioEl = audio;
+  _smPlayingIdx = idx;
+  if (btn) { btn.classList.add("playing"); btn.textContent = "⏸"; }
+  if (prog) prog.style.display = "block";
+  audio.ontimeupdate = () => {
+    if (bar && audio.duration) bar.style.width = Math.min(100, (audio.currentTime / audio.duration) * 100) + "%";
+  };
+  audio.onended = () => {
+    if (bar) bar.style.width = "0%";
+    if (prog) prog.style.display = "none";
+    _smStopVoice();
+  };
+  audio.onerror = () => { _smStopVoice(); appAlert("Cannot play voice message."); };
+  audio.play().catch(() => { _smStopVoice(); });
+}
+function openSmCalendar() {
+  const items = (_smCachedMedia && _smCachedMedia[_smCurrentTab]) ? _smCachedMedia[_smCurrentTab] : [];
+  const months = [];
+  const seen = new Set();
+  items.forEach(it => {
+    if (!seen.has(it.month_key)) {
+      seen.add(it.month_key);
+      months.push({ key: it.month_key, label: it.month_label });
+    }
+  });
+  const box = document.getElementById("sm-cal-months");
+  if (box) {
+    box.innerHTML = months.length
+      ? months.map(m => `<button type="button" class="sm-cal-pill" onclick="jumpToSmMonth('${esc(m.key)}')" style="padding:6px 11px;border:none;border-radius:8px;background:rgba(56,189,248,0.16);color:#38bdf8;font-weight:700;font-size:12.5px;cursor:pointer;">${esc(m.label)}</button>`).join("")
+      : `<div style="opacity:0.65;font-size:12.5px;">No items in this section yet.</div>`;
+  }
+  const modal = document.getElementById("sm-calendar-modal");
+  if (modal) modal.style.display = "flex";
+}
+function jumpToSmMonth(mKey) {
+  const modal = document.getElementById("sm-calendar-modal");
+  if (modal) modal.style.display = "none";
+  const hdr = document.querySelector(`#sm-body [data-month="${mKey}"]`);
+  if (hdr) hdr.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function jumpToSmDate(ymd) {
+  if (!ymd) return;
+  const modal = document.getElementById("sm-calendar-modal");
+  if (modal) modal.style.display = "none";
+  const exact = document.querySelector(`#sm-body [data-day="${ymd}"]`);
+  if (exact) { exact.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  const mKey = ymd.slice(0, 7);
+  const hdr = document.querySelector(`#sm-body [data-month="${mKey}"]`);
+  if (hdr) hdr.scrollIntoView({ behavior: "smooth", block: "start" });
+  else appAlert(`No ${_smCurrentTab} found on ${ymd}.`);
+}
+function renderSharedMediaTab() {
+  const body = document.getElementById("sm-body");
+  if (!body) return;
+  if (!_smCachedMedia) _smCachedMedia = _collectChatSharedMedia();
+  const q = (document.getElementById("sm-search-input")?.value || "").trim().toLowerCase();
+  const rawList = _smCachedMedia[_smCurrentTab] || [];
+  const list = q ? rawList.filter(it =>
+    (it.file_name || "").toLowerCase().includes(q) ||
+    (it.sender_name || "").toLowerCase().includes(q) ||
+    (it.content || "").toLowerCase().includes(q) ||
+    (it.host || "").toLowerCase().includes(q) ||
+    (it.raw_url || "").toLowerCase().includes(q)
+  ) : rawList;
+
+  if (!list.length) {
+    body.innerHTML = `<div style="padding:40px 20px;text-align:center;opacity:0.6;font-size:13.5px;">No ${_smCurrentTab} found in this chat.</div>`;
+    return;
+  }
+
+  // Group items by month (or by day for links, matching Telegram)
+  const useDay = (_smCurrentTab === "links");
+  const groups = [];
+  const gMap = {};
+  list.forEach((it, idx) => {
+    const gk = useDay ? (it.day_key || it.month_key) : it.month_key;
+    const gl = useDay ? it.day_label : it.month_label;
+    if (!gMap[gk]) {
+      gMap[gk] = { key: gk, month_key: it.month_key, label: gl, items: [] };
+      groups.push(gMap[gk]);
+    }
+    gMap[gk].items.push({ it, origIdx: rawList.indexOf(it), idx });
+  });
+
+  if (_smCurrentTab === "photos" || _smCurrentTab === "videos") {
+    const isVid = (_smCurrentTab === "videos");
+    body.innerHTML = groups.map(g => {
+      const tiles = g.items.map(({ it, origIdx }) => {
+        if (isVid) {
+          return `<div class="sm-tile" data-day="${esc(it.day_key)}" onclick="openSmLightbox('videos', ${origIdx})">
+            <video muted playsinline preload="metadata" src="${esc(it.url)}#t=0.1" onloadedmetadata="const d=Math.round(this.duration||0);if(d>0){const b=this.nextElementSibling;if(b)b.textContent='▶ '+String(Math.floor(d/60)).padStart(2,'0')+':'+String(d%60).padStart(2,'0');}"></video>
+            <span class="sm-vid-badge">▶ Video</span>
+            <button type="button" class="sm-jump-btn" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+          </div>`;
+        }
+        return `<div class="sm-tile" data-day="${esc(it.day_key)}" onclick="openSmLightbox('photos', ${origIdx})">
+          <img src="${esc(it.url)}" loading="lazy" alt="" />
+          <button type="button" class="sm-jump-btn" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>
+        <div class="sm-grid" style="grid-template-columns:repeat(${_smGridCols}, 1fr);">${tiles}</div>`;
+    }).join("");
+    return;
+  }
+
+  if (_smCurrentTab === "files") {
+    body.innerHTML = groups.map(g => {
+      const rows = g.items.map(({ it }) => {
+        const bg = _smFileBadgeColor(it.ext);
+        const badge = it.ext ? esc(it.ext.slice(0, 4)) : "↓";
+        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="window.open('${esc(it.url)}','_blank')">
+          <div class="sm-file-ico" style="background:${bg};">${badge}</div>
+          <div class="sm-row-body">
+            <div class="sm-row-title">${esc(it.file_name || "File")}</div>
+            <div class="sm-row-sub">${esc((it.ext || "file").toUpperCase())} • ${esc(it.sender_name)}</div>
+            <div class="sm-row-sub">${esc(it.time_label)}</div>
+          </div>
+          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
+    }).join("");
+    return;
+  }
+
+  if (_smCurrentTab === "links") {
+    body.innerHTML = groups.map(g => {
+      const rows = g.items.map(({ it }) => {
+        const col = _smColorForKey(it.host);
+        const letter = (it.host || "L").charAt(0).toUpperCase();
+        const snippet = (it.content || "").replace(it.raw_url, "").trim().slice(0, 120);
+        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="window.open('${esc(it.href)}','_blank')">
+          <div class="sm-file-ico" style="background:${col};font-size:19px;text-transform:uppercase;">${esc(letter)}</div>
+          <div class="sm-row-body">
+            <div class="sm-row-title">${esc(it.host || "Link")}</div>
+            ${snippet ? `<div class="sm-row-sub">${esc(snippet)}</div>` : ""}
+            <span class="sm-row-link">${esc(it.raw_url)}</span>
+          </div>
+          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
+    }).join("");
+    return;
+  }
+
+  if (_smCurrentTab === "voice") {
+    body.innerHTML = groups.map(g => {
+      const rows = g.items.map(({ it, idx }) => {
+        const dur = (it.content && /\d+:\d+/.test(it.content)) ? ` • ${it.content}` : "";
+        return `<div class="sm-row" data-day="${esc(it.day_key)}" onclick="smToggleVoicePlay(${idx}, '${esc(it.url)}')">
+          <button type="button" class="sm-voice-btn" id="sm-vbtn-${idx}" onclick="event.stopPropagation();smToggleVoicePlay(${idx}, '${esc(it.url)}')">▶</button>
+          <div class="sm-row-body">
+            <div class="sm-row-title">${esc(it.sender_name)}</div>
+            <div class="sm-row-sub">${esc(it.time_label)}${esc(dur)} <span style="color:#38bdf8;">•</span></div>
+            <div class="sm-voice-prog" id="sm-vprog-${idx}"><div></div></div>
+          </div>
+          <button type="button" class="sm-row-jump" title="Show in chat" onclick="event.stopPropagation();smJumpToMessage(${it.id})">↗</button>
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.month_key)}">${esc(g.label)}</div>${rows}`;
+    }).join("");
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  const pe = document.getElementById("photo-editor-modal");
+  if (pe && pe.style.display === "flex") {
+    if (e.key === "Escape") closePhotoEditor();
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); peUndo(); }
+    return;
+  }
+  const lb = document.getElementById("lightbox");
+  if (!lb || lb.style.display !== "flex") return;
+  if (e.key === "Escape") closeLightbox();
+  else if (e.key === "ArrowLeft") stepLightbox(-1);
+  else if (e.key === "ArrowRight") stepLightbox(1);
+});
+
+async function shareLocation() {
+  if (!activeTarget) return;
+
+  const sendMapsUrl = (url, lat, lon, source) => {
+    if (lat != null && lon != null && currentUser) {
+      fetch("/api/user/location", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ user_id: currentUser.user_id, lat, lon, source })
+      }).catch(() => {});
+    }
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({
+        action: "send_message",
+        target_type: activeTarget.type,
+        target_id: activeTarget.id,
+        msg_type: "location",
+        content: url
+      }));
+    }
+  };
+
+  // 1. Try high-accuracy GPS on Phone / HTTPS browser (auto-detect!)
+  if (navigator.geolocation && window.isSecureContext) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const url = `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
+        sendMapsUrl(url, lat, lon, "gps");
+      },
+      async () => {
+        // Fallback to IP auto-detect if GPS denied/unavailable
+        try {
+          const r = await fetch("https://ipwho.is/");
+          const d = await r.json();
+          if (d && d.success && d.latitude != null) {
+            const url = `https://www.google.com/maps?q=${Number(d.latitude).toFixed(6)},${Number(d.longitude).toFixed(6)}`;
+            sendMapsUrl(url, Number(d.latitude), Number(d.longitude), "web_ip");
+            return;
+          }
+        } catch(e){}
+        const loc = prompt("Enter location or Google Maps link:");
+        if (loc && loc.trim()) sendMapsUrl(loc.trim(), null, null, "manual");
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+    );
+    return;
+  }
+
+  // 2. HTTP / Desktop fallback: Auto-detect via IP geolocation
+  try {
+    const r = await fetch("https://ipwho.is/");
+    const d = await r.json();
+    if (d && d.success && d.latitude != null) {
+      const url = `https://www.google.com/maps?q=${Number(d.latitude).toFixed(6)},${Number(d.longitude).toFixed(6)}`;
+      sendMapsUrl(url, Number(d.latitude), Number(d.longitude), "web_ip");
+      return;
+    }
+  } catch(e){}
+
+  const loc = prompt("Enter location or Google Maps link:");
+  if (loc && loc.trim()) sendMapsUrl(loc.trim(), null, null, "manual");
+}
+async function searchChat() {
+  const kw = await appPrompt("Search Chat", "", "Enter keyword...");
+  if (!kw) return;
+  const found = messages.find(m => (m.content || "").toLowerCase().includes(kw.toLowerCase()));
+  if (found) appAlert(`Found: ${found.sender_name}: ${found.content}`);
+  else appAlert("No matching message found.");
+}
+async function clearChat() {
+  if (!activeTarget || !(await appConfirm(`Clear all messages in '${activeTarget.name}'?`))) return;
+  await fetch("/api/messages/clear", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, target_type: activeTarget.type, target_id: activeTarget.id })
+  });
+}
+async function addFriend() {
+  const fid = await appPrompt("Add Friend", "", "Enter Friend ID or Phone Number");
+  if (!fid || !fid.trim()) return;
+  const res = await fetch("/api/friends/add", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ user_id: currentUser.user_id, friend_id: fid.trim().toUpperCase() })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    if (data.status === "already_friends") {
+      appAlert("You are already friends with " + data.username + ".");
+    } else if (data.status === "accepted") {
+      appAlert("Confirmed friend request with " + data.username + "!");
+      refreshContacts();
+    } else {
+      appAlert("Friend request sent to " + data.username + ". Waiting for confirmation.");
+    }
+  }
+  else appAlert(data.detail || "Failed");
+}
+let _pendingFriendRequests = [];
+let _frToastTimer = null;
+function showFriendReqToast(fromName, fromId) {
+  const t = document.getElementById("friend-req-toast");
+  const tm = document.getElementById("friend-req-toast-msg");
+  if (!t || !tm) return;
+  tm.textContent = `${fromName} (${fromId}) sent you a friend request. Tap to view & Confirm.`;
+  t.onclick = () => {
+    t.style.display = "none";
+    openFriendReqChat(fromId);
+  };
+  t.style.display = "block";
+  if (_frToastTimer) clearTimeout(_frToastTimer);
+  _frToastTimer = setTimeout(() => { t.style.display = "none"; }, 6500);
+}
+function openFriendReqChat(uid) {
+  const existing = (contacts || []).find(c => c.type === "user" && String(c.id).toUpperCase() === String(uid).toUpperCase());
+  if (existing) {
     openChat(existing);
     return;
   }
