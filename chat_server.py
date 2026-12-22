@@ -286,6 +286,18 @@ def init_db():
                 PRIMARY KEY (story_id, viewer_id)
             );
             CREATE INDEX IF NOT EXISTS idx_story_views_sid ON story_views(story_id);
+
+            CREATE TABLE IF NOT EXISTS user_notes (
+                user_id TEXT PRIMARY KEY,
+                text_content TEXT DEFAULT '',
+                music_url TEXT DEFAULT '',
+                music_title TEXT DEFAULT '',
+                music_artist TEXT DEFAULT '',
+                privacy TEXT DEFAULT 'friends',
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_user_notes_exp ON user_notes(expires_at);
             """
         )
         # Auto-migrate existing DBs to include seen_by, album_id, auth & story media columns
@@ -6014,6 +6026,215 @@ async def serve_story_music(filename: str):
             mt = _AUDIO_MIME_MAP.get(ext, "audio/mpeg")
             return FileResponse(p, media_type=mt, headers={"Cache-Control": "public, max-age=86400"})
     raise HTTPException(status_code=404, detail="Song not found")
+
+
+# ==============================================================================
+# MESSENGER / FACEBOOK-STYLE 24H NOTES ("ADD THINK") ENDPOINTS
+# ==============================================================================
+class NoteUpsertReq(BaseModel):
+    user_id: str
+    text_content: Optional[str] = ""
+    music_url: Optional[str] = ""
+    music_title: Optional[str] = ""
+    music_artist: Optional[str] = ""
+    privacy: Optional[str] = "friends"
+
+
+class NoteReplyReq(BaseModel):
+    sender_id: str
+    target_user_id: str
+    reply_text: str
+
+
+@app.get("/api/notes")
+async def list_notes(user_id: str):
+    uid = user_id.strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        f_rows = conn.execute(
+            "SELECT friend_id AS fid FROM friends WHERE user_id = ? UNION SELECT user_id AS fid FROM friends WHERE friend_id = ?",
+            (uid, uid),
+        ).fetchall()
+        friend_ids = {r["fid"] for r in f_rows}
+
+        rows = conn.execute(
+            """
+            SELECT n.*, u.username, u.avatar_url
+            FROM user_notes n
+            LEFT JOIN users u ON u.user_id = n.user_id
+            WHERE n.expires_at > ?
+            ORDER BY n.created_at DESC
+            """,
+            (now,),
+        ).fetchall()
+
+        notes = []
+        my_note = None
+        for r in rows:
+            author = r["user_id"]
+            privacy = (r["privacy"] or "friends").lower()
+            is_mine = (author == uid)
+            if not is_mine:
+                i_blk, p_blk = _is_blocked_pair(conn, uid, author)
+                if i_blk or p_blk:
+                    continue
+                if privacy == "friends" and (author not in friend_ids and uid != "ADMIN"):
+                    continue
+            item = {
+                "user_id": author,
+                "username": r["username"] or author,
+                "avatar_url": r["avatar_url"] or "",
+                "text_content": r["text_content"] or "",
+                "music_url": r["music_url"] or "",
+                "music_title": r["music_title"] or "",
+                "music_artist": r["music_artist"] or "",
+                "privacy": privacy,
+                "created_at": r["created_at"],
+                "expires_at": r["expires_at"],
+                "time_ago": _story_time_ago(r["created_at"]),
+                "is_mine": is_mine,
+            }
+            if is_mine:
+                my_note = item
+            else:
+                notes.append(item)
+        conn.close()
+    return {"ok": True, "my_note": my_note, "notes": notes}
+
+
+@app.post("/api/notes")
+async def upsert_note(req: NoteUpsertReq):
+    uid = req.user_id.strip().upper()
+    txt = (req.text_content or "").strip()[:120]
+    m_url = (req.music_url or "").strip()[:300]
+    m_title = (req.music_title or "").strip()[:120]
+    m_artist = (req.music_artist or "").strip()[:120]
+    privacy = (req.privacy or "friends").strip().lower()
+    if privacy not in ("friends", "public"):
+        privacy = "friends"
+    if not txt and not m_url:
+        raise HTTPException(status_code=400, detail="Please type a thought or attach a song.")
+
+    now_dt = _now_dt()
+    created_at = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+    expires_at = (now_dt + datetime.timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    with _db_lock:
+        conn = _get_conn()
+        u_row = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not u_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found.")
+        conn.execute(
+            """
+            INSERT INTO user_notes (user_id, text_content, music_url, music_title, music_artist, privacy, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                text_content = excluded.text_content,
+                music_url = excluded.music_url,
+                music_title = excluded.music_title,
+                music_artist = excluded.music_artist,
+                privacy = excluded.privacy,
+                created_at = excluded.created_at,
+                expires_at = excluded.expires_at
+            """,
+            (uid, txt, m_url, m_title, m_artist, privacy, created_at, expires_at),
+        )
+        f_rows = conn.execute(
+            "SELECT friend_id AS fid FROM friends WHERE user_id = ? UNION SELECT user_id AS fid FROM friends WHERE friend_id = ?",
+            (uid, uid),
+        ).fetchall()
+        friend_ids = {r["fid"] for r in f_rows}
+        conn.commit()
+        conn.close()
+
+    ev = {"event": "notes_updated", "user_id": uid}
+    if privacy == "public":
+        await manager.broadcast_all(ev)
+    else:
+        for fid in friend_ids | {uid, "ADMIN"}:
+            await manager.send_to_user(fid, ev)
+    return {"ok": True, "created_at": created_at, "expires_at": expires_at}
+
+
+@app.delete("/api/notes/{user_id}")
+async def delete_note(user_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        conn.execute("DELETE FROM user_notes WHERE user_id = ?", (uid,))
+        conn.commit()
+        conn.close()
+    await manager.broadcast_all({"event": "notes_updated", "user_id": uid})
+    return {"ok": True}
+
+
+@app.post("/api/notes/reply")
+async def reply_to_note(req: NoteReplyReq):
+    uid = req.sender_id.strip().upper()
+    author = req.target_user_id.strip().upper()
+    txt = (req.reply_text or "").strip()[:2000]
+    if not txt:
+        raise HTTPException(status_code=400, detail="Reply text cannot be empty.")
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        i_blk, p_blk = _is_blocked_pair(conn, uid, author)
+        if i_blk or p_blk:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Cannot reply: chat is blocked.")
+        n_row = conn.execute("SELECT text_content, music_title FROM user_notes WHERE user_id = ?", (author,)).fetchone()
+        preview = ""
+        if n_row:
+            preview = (n_row["text_content"] or "").strip() or (f"🎵 {n_row['music_title']}" if n_row["music_title"] else "Thought")
+        preview = (preview or "Thought")[:60]
+        full_content = f"💭 Replied to Note ({preview}):\n{txt}"
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, created_at)
+            VALUES (?, 'user', ?, 'text', ?, '', '', ?)
+            """,
+            (uid, author, full_content, now),
+        )
+        msg_id = cur.lastrowid
+        cur.execute("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)", (uid, author, now))
+        cur.execute("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)", (author, uid, now))
+        cur.execute(
+            "UPDATE chat_prefs SET hidden = 0 WHERE target_type = 'user' AND ((user_id = ? AND target_id = ?) OR (user_id = ? AND target_id = ?))",
+            (uid, author, author, uid),
+        )
+        s_user = cur.execute("SELECT username, avatar_url FROM users WHERE user_id = ?", (uid,)).fetchone()
+        sender_name = s_user["username"] if s_user else uid
+        sender_avatar = (s_user["avatar_url"] or "") if s_user else ""
+        conn.commit()
+        conn.close()
+
+    msg_payload = {
+        "event": "new_message",
+        "message": {
+            "id": msg_id,
+            "sender_id": uid,
+            "sender_name": sender_name,
+            "sender_avatar": sender_avatar,
+            "target_type": "user",
+            "target_id": author,
+            "msg_type": "text",
+            "content": full_content,
+            "file_url": "",
+            "file_name": "",
+            "album_id": "",
+            "transcript": "",
+            "seen_by": [],
+            "created_at": now,
+            "time_short": _time_short(now),
+        },
+    }
+    for r_uid in {uid, author}:
+        await manager.send_to_user(r_uid, msg_payload)
+    if author != uid and not _is_chat_muted_db(author, "user", uid):
+        asyncio.create_task(_push_to_user_offline(author, sender_name, full_content[:120], uid, "user", uid))
+    return {"ok": True, "message_id": msg_id}
 
 
 @app.post("/api/upload")

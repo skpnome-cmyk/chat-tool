@@ -581,31 +581,104 @@
       100% { transform: translate(-50%, -140px) scale(0.95); opacity: 0; }
     }
 
-    /* LIVE ONLINE HORIZONTAL STRIP (TELEGRAM STYLE) */
+    /* LIVE ONLINE HORIZONTAL STRIP (TELEGRAM + FACEBOOK NOTES STYLE) */
     .live-online-strip {
       display: flex;
       align-items: flex-start;
-      gap: 11px;
-      padding: 8px 12px 4px;
+      gap: 12px;
+      padding: 34px 12px 6px;
       overflow-x: auto;
-      overflow-y: hidden;
+      overflow-y: visible;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
       flex-shrink: 0;
     }
     .live-online-strip::-webkit-scrollbar { display: none; }
     .live-story-item {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 4px;
-      width: 60px;
+      width: 62px;
       flex-shrink: 0;
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
       transition: transform 0.12s;
     }
+    .live-note-bubble {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 4;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 14px;
+      padding: 4px 8px;
+      min-width: 48px;
+      max-width: 72px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.28);
+      border: 1px solid rgba(15,23,42,0.08);
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      text-align: center;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+      cursor: pointer;
+    }
+    .live-note-bubble.placeholder {
+      color: #64748b;
+      font-weight: 700;
+    }
+    .live-note-tail-1 {
+      position: absolute;
+      top: -4px;
+      left: 34%;
+      width: 9px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+      z-index: 4;
+      pointer-events: none;
+    }
+    .live-note-tail-2 {
+      position: absolute;
+      top: 2px;
+      left: 39%;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+      z-index: 4;
+      pointer-events: none;
+    }
+    .live-note-plus {
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #1da1f2;
+      color: #fff;
+      border: 2.5px solid var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    }
+    body.light-mode .live-note-plus { border-color: #ffffff !important; }
     .live-story-item:active { transform: scale(0.93); }
     .live-story-ring {
       position: relative;
@@ -3853,6 +3926,85 @@
     <button type="button" class="fb-sv-nav-arrow" style="right:18px;" onclick="nextStorySegment()" title="Next">›</button>
   </div>
 
+  <!-- MESSENGER / FACEBOOK NOTE ("ADD THINK") COMPOSER MODAL -->
+  <div id="fb-note-modal" onclick="if(event.target===this)closeNoteModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:10038;align-items:center;justify-content:center;padding:14px;">
+    <div style="width:100%;max-width:360px;background:#1e293b;color:#f1f5f9;border-radius:18px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.14);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div style="font-size:16px;font-weight:800;">💭 New Thought / Note</div>
+        <button type="button" onclick="closeNoteModal()" style="background:rgba(255,255,255,0.14);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;margin:10px 0 14px;position:relative;">
+        <div style="position:relative;background:#ffffff;color:#0f172a;border-radius:18px;padding:10px 14px;min-width:160px;max-width:250px;text-align:center;font-size:13.5px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,0.32);margin-bottom:10px;">
+          <div id="fb-note-live-preview" style="word-break:break-word;">Share a thought...</div>
+          <div style="position:absolute;bottom:-6px;left:38%;width:12px;height:9px;border-radius:50%;background:#ffffff;"></div>
+          <div style="position:absolute;bottom:-12px;left:43%;width:7px;height:7px;border-radius:50%;background:#ffffff;"></div>
+        </div>
+        <div id="fb-note-my-av" class="avatar" style="width:66px;height:66px;font-size:24px;border:3px solid #1877f2;">U</div>
+      </div>
+      <div style="position:relative;margin-bottom:8px;">
+        <input id="fb-note-input" type="text" maxlength="120" oninput="updateNoteLivePreview()" placeholder="What's on your mind..." style="width:100%;padding:10px 44px 10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,23,42,0.55);color:#fff;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;" />
+        <span id="fb-note-count" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;opacity:0.65;">0/120</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;">
+        <button type="button" onclick="appendNoteEmoji('😊')" style="border:none;background:rgba(255,255,255,0.12);border-radius:999px;padding:4px 9px;font-size:16px;cursor:pointer;">😊</button>
+        <button type="button" onclick="appendNoteEmoji('❤️')" style="border:none;background:rgba(255,255,255,0.12);border-radius:999px;padding:4px 9px;font-size:16px;cursor:pointer;">❤️</button>
+        <button type="button" onclick="appendNoteEmoji('🔥')" style="border:none;background:rgba(255,255,255,0.12);border-radius:999px;padding:4px 9px;font-size:16px;cursor:pointer;">🔥</button>
+        <button type="button" onclick="appendNoteEmoji('☕')" style="border:none;background:rgba(255,255,255,0.12);border-radius:999px;padding:4px 9px;font-size:16px;cursor:pointer;">☕</button>
+        <button type="button" onclick="appendNoteEmoji('🎧')" style="border:none;background:rgba(255,255,255,0.12);border-radius:999px;padding:4px 9px;font-size:16px;cursor:pointer;">🎧</button>
+        <button type="button" onclick="appendNoteEmoji('💼')" style="border:none;background:rgba(255,255,255,0.12);border-radius:999px;padding:4px 9px;font-size:16px;cursor:pointer;">💼</button>
+        <button type="button" onclick="appendNoteEmoji('😴')" style="border:none;background:rgba(255,255,255,0.12);border-radius:999px;padding:4px 9px;font-size:16px;cursor:pointer;">😴</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+        <span style="font-size:13px;">🎵</span>
+        <select id="fb-note-music-sel" onchange="updateNoteLivePreview()" style="flex:1;padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,0.2);background:rgba(15,23,42,0.55);color:#fff;font-size:12px;font-weight:600;outline:none;">
+          <option value="">No music attached</option>
+        </select>
+        <select id="fb-note-privacy" style="padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,0.2);background:rgba(15,23,42,0.55);color:#fff;font-size:12px;font-weight:600;">
+          <option value="friends">👥 Friends</option>
+          <option value="public">🌍 Public</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="fb-note-del-btn" onclick="deleteMyNote()" style="display:none;padding:9px 12px;border:none;border-radius:10px;background:#ef4444;color:#fff;font-weight:800;font-size:13px;cursor:pointer;">🗑️</button>
+        <button type="button" onclick="closeNoteModal()" style="flex:1;padding:9px;border:none;border-radius:10px;background:rgba(255,255,255,0.14);color:#fff;font-weight:700;cursor:pointer;">Cancel</button>
+        <button type="button" id="fb-note-save-btn" onclick="submitNote()" style="flex:2;padding:9px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;">Share</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FRIEND NOTE VIEWER & REPLY MODAL -->
+  <div id="fb-note-viewer-modal" onclick="if(event.target===this)closeNoteViewerModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:10039;align-items:center;justify-content:center;padding:14px;">
+    <div style="width:100%;max-width:350px;background:#1e293b;color:#f1f5f9;border-radius:18px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.14);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+          <div id="fb-nv-av" class="avatar avatar-sm">U</div>
+          <div style="min-width:0;">
+            <div id="fb-nv-name" style="font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Friend</div>
+            <div id="fb-nv-time" style="font-size:11px;opacity:0.7;">Just now</div>
+          </div>
+        </div>
+        <button type="button" onclick="closeNoteViewerModal()" style="background:rgba(255,255,255,0.14);border:none;color:#fff;width:28px;height:28px;border-radius:50%;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div style="background:#ffffff;color:#0f172a;border-radius:16px;padding:14px;text-align:center;font-size:15px;font-weight:700;margin-bottom:10px;box-shadow:0 4px 14px rgba(0,0,0,0.28);">
+        <div id="fb-nv-text" style="word-break:break-word;"></div>
+        <div id="fb-nv-music" style="display:none;margin-top:8px;padding:5px 10px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:800;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-around;margin-bottom:10px;">
+        <button type="button" onclick="sendQuickNoteReaction('👍')" style="border:none;background:rgba(255,255,255,0.12);border-radius:50%;width:38px;height:38px;font-size:19px;cursor:pointer;">👍</button>
+        <button type="button" onclick="sendQuickNoteReaction('❤️')" style="border:none;background:rgba(255,255,255,0.12);border-radius:50%;width:38px;height:38px;font-size:19px;cursor:pointer;">❤️</button>
+        <button type="button" onclick="sendQuickNoteReaction('😂')" style="border:none;background:rgba(255,255,255,0.12);border-radius:50%;width:38px;height:38px;font-size:19px;cursor:pointer;">😂</button>
+        <button type="button" onclick="sendQuickNoteReaction('😮')" style="border:none;background:rgba(255,255,255,0.12);border-radius:50%;width:38px;height:38px;font-size:19px;cursor:pointer;">😮</button>
+        <button type="button" onclick="sendQuickNoteReaction('🔥')" style="border:none;background:rgba(255,255,255,0.12);border-radius:50%;width:38px;height:38px;font-size:19px;cursor:pointer;">🔥</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <input id="fb-nv-reply-input" type="text" placeholder="Reply to thought..." onkeydown="if(event.key==='Enter')sendNoteReply()" style="flex:1;padding:9px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.55);color:#fff;font-size:13px;outline:none;" />
+        <button type="button" onclick="sendNoteReply()" style="width:38px;height:38px;border-radius:50%;border:none;background:#1877f2;color:#fff;font-weight:800;cursor:pointer;">➤</button>
+      </div>
+      <button type="button" onclick="openChatFromNoteViewer()" style="width:100%;padding:8px;border:none;border-radius:10px;background:rgba(255,255,255,0.14);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">💬 Open Chat</button>
+      <audio id="fb-nv-music-audio" loop preload="none" style="display:none;"></audio>
+    </div>
+  </div>
+
   <audio id="ringtone-audio" loop preload="auto" style="display:none;"></audio>
   <audio id="msg-sound-audio" preload="auto" style="display:none;"></audio>
 
@@ -4337,6 +4489,7 @@ function enterApp() {
   applyChatBackground();
   refreshContacts().then(() => handlePendingDeepLink());
   refreshStories();
+  refreshNotes();
   initWebPushUI();
   checkPendingIncomingCall();
 }
@@ -4700,6 +4853,7 @@ function connectWS() {
   ws.onopen = () => {
     refreshContacts();
     if (typeof refreshStories === "function") refreshStories();
+    if (typeof refreshNotes === "function") refreshNotes();
   };
   ws.onmessage = (evt) => {
     try { handleWsEvent(JSON.parse(evt.data)); } catch(e){}
@@ -4855,6 +5009,8 @@ function handleWsEvent(data) {
     handleChatActivityEvent(data);
   } else if (ev === "stories_updated") {
     if (typeof refreshStories === "function") refreshStories();
+  } else if (ev === "notes_updated") {
+    if (typeof refreshNotes === "function") refreshNotes();
   } else if (ev === "error_alert") {
     appAlert(data.detail || "Action not allowed.");
   }
@@ -5177,7 +5333,7 @@ function renderLiveOnlineBar() {
   }
   strip.style.display = "flex";
 
-  const appendCircle = ({ name, avatarUrl, isGroup, isLiveCall, titleText, onClick }) => {
+  const appendCircle = ({ name, avatarUrl, isGroup, isLiveCall, isOnline, isSelf, noteObj, titleText, onClick, onBubbleClick }) => {
     const item = document.createElement("div");
     item.className = "live-story-item";
     item.title = titleText || name || "Online";
@@ -5186,46 +5342,92 @@ function renderLiveOnlineBar() {
           ? `<div class="avatar"><img src="${esc(avatarUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>`
           : `<div class="avatar">👥</div>`)
       : renderAvatarHtml(name || "U", avatarUrl);
-    const badgeHtml = isLiveCall
-      ? `<span class="live-story-badge">LIVE</span>`
-      : `<span class="live-story-dot"></span>`;
+
+    let badgeHtml = "";
+    if (isLiveCall) {
+      badgeHtml = `<span class="live-story-badge">LIVE</span>`;
+    } else if (isSelf && !noteObj) {
+      badgeHtml = `<span class="live-note-plus">+</span>`;
+    } else if (isOnline) {
+      badgeHtml = `<span class="live-story-dot"></span>`;
+    }
+
+    let bubbleHtml = "";
+    if (noteObj) {
+      const nTxt = (noteObj.text_content || "").trim();
+      const mTxt = noteObj.music_title ? `🎵 ${noteObj.music_title}` : "";
+      const bText = nTxt || mTxt;
+      bubbleHtml = `<div class="live-note-bubble">${esc(bText)}</div><div class="live-note-tail-1"></div><div class="live-note-tail-2"></div>`;
+    } else if (isSelf) {
+      bubbleHtml = `<div class="live-note-bubble placeholder">Note...</div><div class="live-note-tail-1"></div><div class="live-note-tail-2"></div>`;
+    }
+
+    const ringStyle = (!isOnline && !isSelf && !isGroup) ? "background:#64748b;" : "";
     item.innerHTML = `
-      <div class="live-story-ring ${isGroup ? "group-ring" : ""}">
+      ${bubbleHtml}
+      <div class="live-story-ring ${isGroup ? "group-ring" : ""}" style="${ringStyle}">
         <div class="live-story-inner">${avHtml}</div>
         ${badgeHtml}
       </div>
       <div class="live-story-name">${esc(name || "")}</div>
     `;
+    const bEl = item.querySelector(".live-note-bubble");
+    if (bEl && onBubbleClick) {
+      bEl.onclick = (e) => { e.stopPropagation(); onBubbleClick(); };
+    }
     item.onclick = onClick;
     strip.appendChild(item);
   };
 
-  if (onlineContacts.length > 0) {
-    onlineContacts.forEach(c => {
-      const isGrp = c.type === "group";
-      const hasCall = !!(isGrp && _activeGroupCallsMap[c.id]);
-      const tip = isGrp
-        ? `${c.name} (${c.online_count || 1} online${hasCall ? " • LIVE Call" : ""})`
-        : `${c.name} • Online`;
-      appendCircle({
-        name: c.name || c.id,
-        avatarUrl: c.avatar_url || "",
-        isGroup: isGrp,
-        isLiveCall: hasCall,
-        titleText: tip,
-        onClick: () => openChat(c),
-      });
-    });
-  } else if (currentUser) {
+  // 1. Always render logged-in user's own Add Think / Note circle first (Messenger style!)
+  if (currentUser) {
     appendCircle({
-      name: currentUser.username || currentUser.user_id || "You",
+      name: _myNote ? "Your note" : "Share note",
       avatarUrl: currentUser.avatar_url || "",
       isGroup: false,
       isLiveCall: false,
-      titleText: `${currentUser.username || currentUser.user_id} • Live Online`,
-      onClick: () => { if (typeof openProfileModal === "function") openProfileModal(); },
+      isOnline: true,
+      isSelf: true,
+      noteObj: _myNote || null,
+      titleText: "Share a 24h thought / note",
+      onClick: () => openNoteModal(),
+      onBubbleClick: () => openNoteModal(),
     });
   }
+
+  // 2. Render Online contacts + Friends who posted an active 24h Note
+  const onlineSet = new Set(onlineContacts.map(c => `${c.type}:${c.id}`));
+  const noteFriends = [];
+  (_friendNotesMap && Object.values(_friendNotesMap) || []).forEach(n => {
+    if (!onlineSet.has(`user:${n.user_id}`)) {
+      const cMatch = (contacts || []).find(c => c.type === "user" && c.id === n.user_id);
+      if (cMatch && !cMatch.blocked && !cMatch.blocked_by_peer) {
+        noteFriends.push(cMatch);
+      }
+    }
+  });
+
+  [...onlineContacts, ...noteFriends].forEach(c => {
+    const isGrp = c.type === "group";
+    const hasCall = !!(isGrp && _activeGroupCallsMap[c.id]);
+    const noteObj = (!isGrp && _friendNotesMap) ? (_friendNotesMap[c.id] || null) : null;
+    const isOn = !!onlineSet.has(`${c.type}:${c.id}`);
+    const tip = isGrp
+      ? `${c.name} (${c.online_count || 1} online${hasCall ? " • LIVE Call" : ""})`
+      : `${c.name}${isOn ? " • Online" : ""}`;
+    appendCircle({
+      name: c.name || c.id,
+      avatarUrl: c.avatar_url || "",
+      isGroup: isGrp,
+      isLiveCall: hasCall,
+      isOnline: isOn,
+      isSelf: false,
+      noteObj: noteObj,
+      titleText: tip,
+      onClick: () => noteObj ? openNoteViewerModal(noteObj) : openChat(c),
+      onBubbleClick: noteObj ? () => openNoteViewerModal(noteObj) : null,
+    });
+  });
 }
 
 function renderContacts() {
@@ -14783,6 +14985,215 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") nextStorySegment();
   else if (e.key === "ArrowLeft") prevStorySegment();
 });
+
+// =============================================================================
+// MESSENGER / FACEBOOK-STYLE 24H NOTES ("ADD THINK")
+// =============================================================================
+let _myNote = null;
+let _friendNotesMap = {};
+let _activeNoteViewed = null;
+
+async function refreshNotes() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch(`/api/notes?user_id=${encodeURIComponent(currentUser.user_id)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    _myNote = data.my_note || null;
+    const map = {};
+    (data.notes || []).forEach(n => { map[n.user_id] = n; });
+    _friendNotesMap = map;
+    renderLiveOnlineBar();
+  } catch (_) {}
+}
+
+async function openNoteModal() {
+  if (!currentUser) return;
+  const av = document.getElementById("fb-note-my-av");
+  if (av) {
+    if (currentUser.avatar_url) av.innerHTML = `<img src="${esc(currentUser.avatar_url)}" alt="" />`;
+    else av.textContent = (currentUser.username || "U").charAt(0).toUpperCase();
+  }
+  const inp = document.getElementById("fb-note-input");
+  const priv = document.getElementById("fb-note-privacy");
+  const delBtn = document.getElementById("fb-note-del-btn");
+  const musSel = document.getElementById("fb-note-music-sel");
+  if (inp) inp.value = (_myNote && _myNote.text_content) ? _myNote.text_content : "";
+  if (priv) priv.value = (_myNote && _myNote.privacy) ? _myNote.privacy : "friends";
+  if (delBtn) delBtn.style.display = _myNote ? "inline-block" : "none";
+
+  if (musSel) {
+    musSel.innerHTML = `<option value="">No music attached</option>`;
+    try {
+      if (!_csMusicCatalog.length) {
+        const mr = await fetch("/api/story_music");
+        if (mr.ok) { const md = await mr.json(); _csMusicCatalog = md.tracks || []; }
+      }
+      _csMusicCatalog.forEach(tr => {
+        const opt = document.createElement("option");
+        opt.value = JSON.stringify({ url: tr.url, title: tr.title, artist: tr.artist });
+        opt.textContent = `🎵 ${tr.title} (${tr.artist})`;
+        if (_myNote && _myNote.music_url === tr.url) opt.selected = true;
+        musSel.appendChild(opt);
+      });
+    } catch (_) {}
+  }
+
+  updateNoteLivePreview();
+  const modal = document.getElementById("fb-note-modal");
+  if (modal) modal.style.display = "flex";
+  if (inp) setTimeout(() => inp.focus(), 60);
+}
+
+function closeNoteModal() {
+  const modal = document.getElementById("fb-note-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function appendNoteEmoji(em) {
+  const inp = document.getElementById("fb-note-input");
+  if (!inp) return;
+  inp.value = (inp.value + em).slice(0, 120);
+  updateNoteLivePreview();
+  inp.focus();
+}
+
+function updateNoteLivePreview() {
+  const inp = document.getElementById("fb-note-input");
+  const prev = document.getElementById("fb-note-live-preview");
+  const cnt = document.getElementById("fb-note-count");
+  const musSel = document.getElementById("fb-note-music-sel");
+  const val = inp ? inp.value : "";
+  if (cnt) cnt.textContent = `${val.length}/120`;
+  let musicLabel = "";
+  if (musSel && musSel.value) {
+    try { const m = JSON.parse(musSel.value); if (m.title) musicLabel = `🎵 ${m.title}`; } catch (_) {}
+  }
+  if (prev) {
+    const trimmed = val.trim();
+    if (trimmed && musicLabel) prev.textContent = `${trimmed} • ${musicLabel}`;
+    else prev.textContent = trimmed || musicLabel || "Share a thought...";
+  }
+}
+
+async function submitNote() {
+  if (!currentUser) return;
+  const inp = document.getElementById("fb-note-input");
+  const priv = (document.getElementById("fb-note-privacy") || {}).value || "friends";
+  const musSel = document.getElementById("fb-note-music-sel");
+  const txt = (inp ? inp.value : "").trim();
+  let music = { url: "", title: "", artist: "" };
+  if (musSel && musSel.value) {
+    try { music = JSON.parse(musSel.value); } catch (_) {}
+  }
+  if (!txt && !music.url) {
+    appAlert("Please type a thought or attach music.");
+    return;
+  }
+  const btn = document.getElementById("fb-note-save-btn");
+  if (btn) { btn.disabled = true; btn.textContent = "Sharing..."; }
+  try {
+    const res = await fetch("/api/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: currentUser.user_id,
+        text_content: txt,
+        music_url: music.url || "",
+        music_title: music.title || "",
+        music_artist: music.artist || "",
+        privacy: priv
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to share note");
+    }
+    closeNoteModal();
+    await refreshNotes();
+  } catch (e) {
+    appAlert(e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Share"; }
+  }
+}
+
+async function deleteMyNote() {
+  if (!currentUser) return;
+  try {
+    await fetch(`/api/notes/${encodeURIComponent(currentUser.user_id)}`, { method: "DELETE" });
+    closeNoteModal();
+    await refreshNotes();
+  } catch (_) {}
+}
+
+function openNoteViewerModal(noteObj) {
+  if (!noteObj) return;
+  _activeNoteViewed = noteObj;
+  const av = document.getElementById("fb-nv-av");
+  if (av) {
+    if (noteObj.avatar_url) av.innerHTML = `<img src="${esc(noteObj.avatar_url)}" alt="" />`;
+    else av.textContent = (noteObj.username || "U").charAt(0).toUpperCase();
+  }
+  document.getElementById("fb-nv-name").textContent = noteObj.username || noteObj.user_id;
+  document.getElementById("fb-nv-time").textContent = noteObj.time_ago || "";
+  document.getElementById("fb-nv-text").textContent = noteObj.text_content || "";
+  const musEl = document.getElementById("fb-nv-music");
+  const ma = document.getElementById("fb-nv-music-audio");
+  if (ma) { try { ma.pause(); ma.src = ""; } catch (_) {} }
+  if (noteObj.music_url) {
+    musEl.style.display = "inline-block";
+    musEl.textContent = `🎵 ${noteObj.music_title || "Music"}${noteObj.music_artist ? " • " + noteObj.music_artist : ""}`;
+    if (ma) { ma.src = noteObj.music_url; ma.play().catch(() => {}); }
+  } else {
+    musEl.style.display = "none";
+  }
+  const rInp = document.getElementById("fb-nv-reply-input");
+  if (rInp) rInp.value = "";
+  document.getElementById("fb-note-viewer-modal").style.display = "flex";
+}
+
+function closeNoteViewerModal() {
+  document.getElementById("fb-note-viewer-modal").style.display = "none";
+  const ma = document.getElementById("fb-nv-music-audio");
+  if (ma) { try { ma.pause(); ma.src = ""; } catch (_) {} }
+}
+
+function sendQuickNoteReaction(emoji) {
+  const rInp = document.getElementById("fb-nv-reply-input");
+  if (rInp) rInp.value = emoji;
+  sendNoteReply();
+}
+
+async function sendNoteReply() {
+  if (!_activeNoteViewed || !currentUser) return;
+  const rInp = document.getElementById("fb-nv-reply-input");
+  const txt = (rInp ? rInp.value : "").trim();
+  if (!txt) return;
+  try {
+    const res = await fetch("/api/notes/reply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sender_id: currentUser.user_id,
+        target_user_id: _activeNoteViewed.user_id,
+        reply_text: txt
+      })
+    });
+    if (res.ok) {
+      closeNoteViewerModal();
+      refreshContacts();
+    }
+  } catch (_) {}
+}
+
+function openChatFromNoteViewer() {
+  if (!_activeNoteViewed) return;
+  const targetUid = _activeNoteViewed.user_id;
+  closeNoteViewerModal();
+  const c = (contacts || []).find(x => x.type === "user" && x.id === targetUid);
+  if (c) openChat(c);
+}
 
 </script>
 </body>
