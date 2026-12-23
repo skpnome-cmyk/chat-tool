@@ -1,0 +1,17 @@
+services:
+  tool-chat:
+    build: .
+    container_name: tool-chat
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./chat_server.py:/app/chat_server.py
+      - ./supabase_sync.py:/app/supabase_sync.py
+      - ./web_chat.html:/app/web_chat.html
+      - ./chat_data.db:/app/chat_data.db
+      - ./uploads:/app/uploads
+      - ./downloads:/app/downloads
+      - ./Ring:/app/Ring
+      - "./Story Song:/app/Story Song"
+      - ./vapid_keys.json:/app/vapid_keys.json

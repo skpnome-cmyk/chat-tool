@@ -7565,6 +7565,9 @@ def _get_story_music_dirs() -> List[str]:
     os.makedirs(sm_up, exist_ok=True)
     for d in (
         sm_up,
+        os.path.join(DATA_DIR, "Story Song"),
+        os.path.join(BASE_DIR, "Story Song"),
+        os.path.join(_BUNDLE_DIR, "Story Song"),
         os.path.join(DATA_DIR, "Music"),
         os.path.join(BASE_DIR, "Music"),
         os.path.join(_BUNDLE_DIR, "Music"),
