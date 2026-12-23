@@ -512,7 +512,7 @@
     /* STORY VIEWER THEATER (FACEBOOK STYLE) */
     #fb-story-viewer {
       display: none; position: fixed; inset: 0; background: #000000;
-      z-index: 10040; align-items: center; justify-content: center;
+      z-index: 10080; align-items: center; justify-content: center;
       padding: var(--sat) 0 var(--sab);
     }
     .fb-sv-stage {
@@ -3065,6 +3065,7 @@
         <button type="button" class="sm-tab" data-tab="files" onclick="openSharedMediaPanel('files')">Files</button>
         <button type="button" class="sm-tab" data-tab="links" onclick="openSharedMediaPanel('links')">Links</button>
         <button type="button" class="sm-tab" data-tab="voice" onclick="openSharedMediaPanel('voice')">Voice</button>
+        <button type="button" class="sm-tab" id="sm-tab-stories" data-tab="stories" onclick="openSharedMediaPanel('stories')">Post Stories</button>
       </div>
       <div class="sm-search-wrap" id="sm-search-wrap">
         <input type="text" id="sm-search-input" placeholder="🔍 Search..." oninput="renderSharedMediaTab()" />
@@ -11528,8 +11529,76 @@ function _collectChatSharedMedia() {
   }
   return { photos, videos, files, links, voice };
 }
+let _smUserStoriesCache = { targetId: "", stories: [], loading: false, meta: {} };
+let _smStoryGroupOverride = null;
+
+async function _loadFriendSharedStories(targetId, force = false) {
+  if (!targetId || !currentUser) return [];
+  const tid = String(targetId).toUpperCase();
+  if (!force && _smUserStoriesCache.targetId === tid && !_smUserStoriesCache.loading && _smUserStoriesCache.loaded) {
+    _updateSharedStoriesCountLabel(_smUserStoriesCache.stories.length);
+    return _smUserStoriesCache.stories;
+  }
+  _smUserStoriesCache = { targetId: tid, stories: [], loading: true, loaded: false, meta: {} };
+  try {
+    const res = await fetch(`/api/stories/user/${encodeURIComponent(tid)}?viewer_id=${encodeURIComponent(currentUser.user_id)}`);
+    if (res.ok) {
+      const d = await res.json();
+      _smUserStoriesCache = {
+        targetId: tid,
+        stories: d.stories || [],
+        loading: false,
+        loaded: true,
+        meta: { user_id: d.user_id || tid, username: d.username || tid, avatar_url: d.avatar_url || "", is_mine: tid === currentUser.user_id }
+      };
+      if (activeTarget && activeTarget.id === tid) {
+        _updateSharedStoriesCountLabel(_smUserStoriesCache.stories.length);
+        const smp = document.getElementById("shared-media-panel");
+        if (smp && parseInt(smp.style.right || "-999", 10) >= 0 && _smCurrentTab === "stories") {
+          renderSharedMediaTab();
+        }
+      }
+      return _smUserStoriesCache.stories;
+    }
+  } catch (_) {}
+  _smUserStoriesCache.loading = false;
+  return [];
+}
+
+function _updateSharedStoriesCountLabel(cnt) {
+  const lbl = document.getElementById("sm-stat-stories-lbl");
+  if (lbl) lbl.textContent = cnt === 1 ? "1 post story" : `${cnt} post stories`;
+}
+
+function _openSharedStorySlide(idx) {
+  const stories = _smUserStoriesCache.stories || [];
+  if (!stories.length) return;
+  const meta = _smUserStoriesCache.meta || {};
+  _smStoryGroupOverride = {
+    user_id: meta.user_id || (activeTarget ? activeTarget.id : ""),
+    username: meta.username || (activeTarget ? activeTarget.name : ""),
+    avatar_url: meta.avatar_url || (activeTarget ? activeTarget.avatar_url : ""),
+    is_mine: !!meta.is_mine,
+    stories
+  };
+  _svGroupIdx = 0;
+  _svItemIdx = Math.max(0, Math.min(idx, stories.length - 1));
+  const viewer = document.getElementById("fb-story-viewer");
+  if (viewer) viewer.style.display = "flex";
+  renderActiveStorySlide();
+}
+
 function _buildSharedMediaStatsHtml() {
   const data = _collectChatSharedMedia();
+  const isUserChat = !!(activeTarget && activeTarget.type === "user");
+  const cachedCnt = (isUserChat && _smUserStoriesCache.targetId === String(activeTarget.id).toUpperCase() && _smUserStoriesCache.loaded)
+    ? _smUserStoriesCache.stories.length : 0;
+  const storiesRow = isUserChat ? `
+    <button type="button" class="sm-stat-row" id="sm-stat-stories-row" onclick="openSharedMediaPanel('stories')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/></svg>
+      <span id="sm-stat-stories-lbl">${cachedCnt === 1 ? "1 post story" : `${cachedCnt} post stories`}</span>
+    </button>
+  ` : "";
   return `
     <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('photos')">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
@@ -11550,7 +11619,7 @@ function _buildSharedMediaStatsHtml() {
     <button type="button" class="sm-stat-row" onclick="openSharedMediaPanel('voice')">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
       <span>${data.voice.length} voice messages</span>
-    </button>
+    </button>${storiesRow}
   `;
 }
 function _smStopVoice() {
@@ -11572,10 +11641,13 @@ function openSharedMediaPanel(tab) {
   if (fpm) fpm.style.display = "none";
   const panel = document.getElementById("shared-media-panel");
   const bd = document.getElementById("sm-backdrop");
-  const titles = { photos: "Photos", videos: "Videos", files: "Files", links: "Shared links", voice: "Voice messages" };
+  const titles = { photos: "Photos", videos: "Videos", files: "Files", links: "Shared links", voice: "Voice messages", stories: "Post Stories" };
   document.getElementById("sm-title").textContent = titles[_smCurrentTab] || "Shared Media";
 
-  const isGrid = (_smCurrentTab === "photos" || _smCurrentTab === "videos");
+  const stTabBtn = document.getElementById("sm-tab-stories");
+  if (stTabBtn) stTabBtn.style.display = (activeTarget && activeTarget.type === "user") ? "inline-block" : "none";
+
+  const isGrid = (_smCurrentTab === "photos" || _smCurrentTab === "videos" || _smCurrentTab === "stories");
   const isSearchable = (_smCurrentTab === "files" || _smCurrentTab === "links");
   document.getElementById("sm-search-btn").style.display = isSearchable ? "inline-flex" : "none";
   document.getElementById("sm-dots-btn").style.display = isSearchable ? "none" : "inline-flex";
@@ -11722,6 +11794,58 @@ function jumpToSmDate(ymd) {
 function renderSharedMediaTab() {
   const body = document.getElementById("sm-body");
   if (!body) return;
+  if (_smCurrentTab === "stories") {
+    const tid = activeTarget ? String(activeTarget.id).toUpperCase() : "";
+    if (!tid || activeTarget.type !== "user") {
+      body.innerHTML = `<div style="padding:40px 20px;text-align:center;opacity:0.6;font-size:13.5px;">Post Stories are available on user profiles.</div>`;
+      return;
+    }
+    if (_smUserStoriesCache.targetId !== tid || (!_smUserStoriesCache.loaded && !_smUserStoriesCache.loading)) {
+      body.innerHTML = `<div style="padding:40px 20px;text-align:center;opacity:0.65;font-size:13.5px;">Loading Post Stories...</div>`;
+      _loadFriendSharedStories(tid, true);
+      return;
+    }
+    const sList = _smUserStoriesCache.stories || [];
+    if (!sList.length) {
+      body.innerHTML = `<div style="padding:40px 20px;text-align:center;opacity:0.6;font-size:13.5px;">No Post Stories found for this user.</div>`;
+      return;
+    }
+    const sGroups = [];
+    const sgMap = {};
+    sList.forEach((it, origIdx) => {
+      const dt = _smParseDate(it.created_at);
+      const mk = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}`;
+      const ml = dt.toLocaleString("en-US", { month: "long", year: "numeric" });
+      if (!sgMap[mk]) { sgMap[mk] = { key: mk, label: ml, items: [] }; sGroups.push(sgMap[mk]); }
+      sgMap[mk].items.push({ it, origIdx });
+    });
+    body.innerHTML = sGroups.map(g => {
+      const tiles = g.items.map(({ it, origIdx }) => {
+        const badgeTxt = it.is_active ? "🟢 Live" : (it.time_ago || "Story");
+        const musIco = it.music_url ? `<span style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.65);color:#fff;font-size:10px;padding:1px 5px;border-radius:6px;">🎵</span>` : "";
+        const liveBadge = `<span style="position:absolute;top:4px;left:4px;background:${it.is_active ? "rgba(22,163,74,0.85)" : "rgba(15,23,42,0.75)"};color:#fff;font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:6px;">${esc(badgeTxt)}</span>`;
+        if (it.story_type === "video" && it.media_url) {
+          return `<div class="sm-tile" onclick="_openSharedStorySlide(${origIdx})">
+            <video muted playsinline preload="metadata" src="${esc(it.media_url)}#t=0.1"></video>
+            ${liveBadge}${musIco}
+            <span class="sm-vid-badge">▶ Story</span>
+          </div>`;
+        }
+        if (it.story_type === "text" || !it.media_url) {
+          return `<div class="sm-tile" onclick="_openSharedStorySlide(${origIdx})" style="background:${esc(it.bg_style || "#1877f2")};display:flex;align-items:center;justify-content:center;padding:6px;text-align:center;color:${esc(it.text_color || "#fff")};font-size:11px;font-weight:700;line-height:1.25;">
+            ${liveBadge}${musIco}<span>${esc((it.text_content || "Story").slice(0, 60))}</span>
+          </div>`;
+        }
+        return `<div class="sm-tile" onclick="_openSharedStorySlide(${origIdx})">
+          <img src="${esc(it.media_url)}" loading="lazy" alt="" />
+          ${liveBadge}${musIco}
+        </div>`;
+      }).join("");
+      return `<div class="sm-month-hdr" data-month="${esc(g.key)}">${esc(g.label)}</div>
+        <div class="sm-grid" style="grid-template-columns:repeat(${_smGridCols}, 1fr);">${tiles}</div>`;
+    }).join("");
+    return;
+  }
   if (!_smCachedMedia) _smCachedMedia = _collectChatSharedMedia();
   const q = (document.getElementById("sm-search-input")?.value || "").trim().toLowerCase();
   const rawList = _smCachedMedia[_smCurrentTab] || [];
@@ -12495,6 +12619,9 @@ function openFriendProfileModal() {
     fpmStats.style.padding = "6px 0";
     fpmStats.style.gap = "0";
     fpmStats.innerHTML = _buildSharedMediaStatsHtml();
+    if (activeTarget.type === "user") {
+      _loadFriendSharedStories(activeTarget.id, true);
+    }
   }
   const m = document.getElementById("friend-profile-modal");
   if (m) m.style.display = "flex";
@@ -16321,7 +16448,7 @@ let _svElapsedMs = 0;
 let _svLastTick = 0;
 
 function _activeViewerItem() {
-  const grp = (_storyGroups || [])[_svGroupIdx];
+  const grp = _smStoryGroupOverride || (_storyGroups || [])[_svGroupIdx];
   if (!grp) return null;
   const item = (grp.stories || [])[_svItemIdx];
   return item ? { grp, item } : null;
@@ -16343,6 +16470,7 @@ function openStoryViewer(groupIdx, itemIdx) {
 }
 
 function closeStoryViewer() {
+  _smStoryGroupOverride = null;
   stopStoryTimer();
   const viewer = document.getElementById("fb-story-viewer");
   if (viewer) viewer.style.display = "none";

@@ -7331,6 +7331,100 @@ async def list_stories(user_id: str):
     return {"ok": True, "groups": own_groups + unviewed_others + viewed_others}
 
 
+@app.get("/api/stories/user/{target_id}")
+async def list_user_post_stories(target_id: str, viewer_id: str = ""):
+    tid = target_id.strip().upper()
+    vid = (viewer_id or "").strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        urow = conn.execute(
+            "SELECT user_id, username, COALESCE(avatar_url,'') AS avatar_url FROM users WHERE user_id = ?",
+            (tid,),
+        ).fetchone()
+        if not urow:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+
+        is_mine = bool(vid and vid == tid)
+        is_friend = False
+        if vid and not is_mine:
+            i_blk, p_blk = _is_blocked_pair(conn, vid, tid)
+            if i_blk or p_blk:
+                conn.close()
+                return {
+                    "ok": True,
+                    "user_id": tid,
+                    "username": urow["username"],
+                    "avatar_url": urow["avatar_url"] or "",
+                    "count": 0,
+                    "stories": [],
+                }
+            fr = conn.execute(
+                "SELECT 1 FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?) LIMIT 1",
+                (vid, tid, tid, vid),
+            ).fetchone()
+            is_friend = bool(fr)
+
+        rows = conn.execute(
+            "SELECT * FROM stories WHERE user_id = ? ORDER BY created_at DESC",
+            (tid,),
+        ).fetchall()
+
+        stories_out = []
+        for r in rows:
+            privacy = (r["privacy"] or "friends").lower()
+            if not is_mine and vid != "ADMIN":
+                if privacy == "only_me":
+                    continue
+                if privacy == "friends" and not is_friend:
+                    continue
+            try:
+                parsed_overlays = json.loads(r["overlays_json"] or "[]")
+                if not isinstance(parsed_overlays, list):
+                    parsed_overlays = []
+            except Exception:
+                parsed_overlays = []
+            stories_out.append(
+                {
+                    "id": r["id"],
+                    "user_id": tid,
+                    "username": urow["username"] or tid,
+                    "avatar_url": urow["avatar_url"] or "",
+                    "story_type": r["story_type"] or "image",
+                    "media_url": r["media_url"] or "",
+                    "text_content": r["text_content"] or "",
+                    "bg_style": r["bg_style"] or "linear-gradient(135deg,#1877f2,#6366f1)",
+                    "text_color": r["text_color"] or "#ffffff",
+                    "font_style": r["font_style"] or "bold",
+                    "privacy": privacy,
+                    "overlays": parsed_overlays,
+                    "music_url": r["music_url"] or "",
+                    "music_title": r["music_title"] or "",
+                    "music_artist": r["music_artist"] or "",
+                    "music_start": float(r["music_start"] or 0.0),
+                    "created_at": r["created_at"],
+                    "expires_at": r["expires_at"],
+                    "is_active": bool((r["expires_at"] or "") > now),
+                    "time_ago": _story_time_ago(r["created_at"]),
+                    "viewed": True,
+                    "my_reaction": "",
+                    "view_count": 0,
+                    "viewers": [],
+                }
+            )
+        conn.close()
+
+    return {
+        "ok": True,
+        "user_id": tid,
+        "username": urow["username"] or tid,
+        "avatar_url": urow["avatar_url"] or "",
+        "count": len(stories_out),
+        "stories": stories_out,
+    }
+
+
 @app.post("/api/stories")
 async def create_story(req: StoryCreateReq):
     uid = req.user_id.strip().upper()
