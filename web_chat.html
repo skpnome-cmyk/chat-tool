@@ -115,9 +115,9 @@
       width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px;
       margin-bottom: 8px; font-size: 14px; font-weight: 600;
     }
-    .forgot-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .forgot-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
     .forgot-tabs button {
-      flex: 1; padding: 8px; border: 1.5px solid #cbd5e1; border-radius: 8px;
+      padding: 8px 6px; border: 1.5px solid #cbd5e1; border-radius: 8px;
       background: #f1f5f9; color: #334155; font-weight: 700; font-size: 12px; cursor: pointer;
     }
     .forgot-tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -2843,8 +2843,10 @@
       <h3>🔑 Forgot Password</h3>
       <input id="fp-id" type="text" placeholder="🆔 Account ID របស់អ្នក" />
       <div class="forgot-tabs">
-        <button type="button" id="fp-tab-admin" class="active" onclick="switchFpMode('admin')">📨 ស្នើសុំ Admin</button>
+        <button type="button" id="fp-tab-phone" onclick="switchFpMode('phone')">📱 Phone OTP</button>
+        <button type="button" id="fp-tab-email" onclick="switchFpMode('email')">📧 Email OTP</button>
         <button type="button" id="fp-tab-pin" onclick="switchFpMode('pin')">🛡️ Recovery PIN</button>
+        <button type="button" id="fp-tab-admin" class="active" onclick="switchFpMode('admin')">📨 Ask Admin</button>
       </div>
       <div id="fp-panel-admin">
         <input id="fp-note" type="text" placeholder="ចំណាំបន្ថែម (ឧ. Telegram / ឈ្មោះ)" />
@@ -2852,6 +2854,14 @@
       <div id="fp-panel-pin" style="display:none;">
         <input id="fp-pin" type="text" placeholder="🛡️ បញ្ចូល Recovery PIN" />
         <input id="fp-newpw" type="password" placeholder="🔑 Password ថ្មី (យ៉ាងតិច 4 តួ)" />
+      </div>
+      <div id="fp-panel-otp" style="display:none;">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <button type="button" id="fp-send-otp-btn" onclick="sendForgotOtpCode()" style="flex:1;padding:9px 10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:800;font-size:13px;cursor:pointer;">📤 Send OTP Code</button>
+        </div>
+        <div id="fp-otp-status" style="font-size:12px;color:#0f172a;margin-bottom:8px;min-height:16px;font-weight:600;"></div>
+        <input id="fp-otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="🔢 បញ្ចូល OTP 6 ខ្ទង់" />
+        <input id="fp-otp-newpw" type="password" placeholder="🔑 Password ថ្មី (យ៉ាងតិច 4 តួ)" />
       </div>
       <div class="forgot-actions">
         <button type="button" onclick="submitForgotPassword()">✅ Submit</button>
@@ -3449,23 +3459,75 @@
       </div>
     </div>
 
-    <!-- EDIT MOBILE & EMAIL MODAL -->
+    <!-- EDIT MOBILE & EMAIL + OTP VERIFY MODAL -->
     <div id="edit-my-contact-modal" onclick="if(event.target===this)closeEditMyContactModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:11500;align-items:center;justify-content:center;padding:16px;">
-      <div style="width:100%;max-width:380px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
-        <div style="font-size:16px;font-weight:800;margin-bottom:12px;color:#38bdf8;">✏️ Edit Contact Info</div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
+      <div style="width:100%;max-width:410px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div style="font-size:16px;font-weight:800;margin-bottom:12px;color:#38bdf8;">✏️ Mobile &amp; Email Verification</div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
           <div>
-            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Mobile</div>
-            <input id="emc-phone" type="tel" placeholder="+855 99 322 967" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+              <span style="font-size:12px;font-weight:700;">Mobile</span>
+              <span id="emc-phone-badge" style="font-size:11px;font-weight:700;color:#fbbf24;">⚠️ Unverified</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <input id="emc-phone" type="tel" placeholder="+855 99 322 967" style="flex:1;min-width:0;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+              <button type="button" id="emc-phone-send-btn" onclick="sendProfileOtp('phone')" style="padding:8px 11px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">Confirm OTP</button>
+            </div>
+            <div id="emc-phone-otp-box" style="display:none;margin-top:6px;gap:6px;align-items:center;">
+              <input id="emc-phone-otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid #38bdf8;background:rgba(15,23,42,0.45);color:#fff;font-size:13px;outline:none;" />
+              <button type="button" onclick="verifyProfileOtp('phone')" style="padding:7px 12px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Verify</button>
+            </div>
           </div>
           <div>
-            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Email</div>
-            <input id="emc-email" type="email" placeholder="abcde@gmail.com" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+              <span style="font-size:12px;font-weight:700;">Email</span>
+              <span id="emc-email-badge" style="font-size:11px;font-weight:700;color:#fbbf24;">⚠️ Unverified</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <input id="emc-email" type="email" placeholder="abcde@gmail.com" style="flex:1;min-width:0;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13.5px;outline:none;" />
+              <button type="button" id="emc-email-send-btn" onclick="sendProfileOtp('email')" style="padding:8px 11px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">Confirm OTP</button>
+            </div>
+            <div id="emc-email-otp-box" style="display:none;margin-top:6px;gap:6px;align-items:center;">
+              <input id="emc-email-otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid #38bdf8;background:rgba(15,23,42,0.45);color:#fff;font-size:13px;outline:none;" />
+              <button type="button" onclick="verifyProfileOtp('email')" style="padding:7px 12px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Verify</button>
+            </div>
           </div>
         </div>
+        <div id="emc-status" style="font-size:12px;color:#38bdf8;margin-top:10px;min-height:16px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+          <button type="button" onclick="closeEditMyContactModal()" style="padding:8px 14px;border:none;border-radius:8px;background:rgba(255,255,255,0.12);color:inherit;font-weight:700;cursor:pointer;">Close</button>
+          <button type="button" onclick="saveMyContactInfo()" style="padding:8px 18px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:800;cursor:pointer;">Save Info</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN SMS & EMAIL OTP GATEWAY MODAL -->
+    <div id="admin-otp-modal" onclick="if(event.target===this)closeAdminOtpModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:11510;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:460px;max-height:90vh;overflow-y:auto;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div style="font-size:16px;font-weight:800;margin-bottom:4px;color:#38bdf8;">📲 SMS &amp; Email OTP Gateway</div>
+        <div style="font-size:12px;opacity:0.75;margin-bottom:14px;">Credentials are saved securely on server database (never pushed to GitHub).</div>
+        <div style="font-size:12.5px;font-weight:800;color:#38bdf8;margin-bottom:6px;">📱 PlasGate SMS Gateway</div>
+        <div id="aog-pg-status" style="font-size:11.5px;margin-bottom:8px;opacity:0.85;">Checking...</div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+          <input id="aog-pg-sender" type="text" placeholder="Sender ID (e.g. PlasGateUAT)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+          <input id="aog-pg-secret" type="password" placeholder="X-Secret (leave blank to keep current)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+          <input id="aog-pg-priv" type="password" placeholder="Private Key (leave blank to keep current)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+        </div>
+        <div style="font-size:12.5px;font-weight:800;color:#38bdf8;margin-bottom:6px;">📧 Email OTP (Gmail SMTP / Resend)</div>
+        <div id="aog-em-status" style="font-size:11.5px;margin-bottom:8px;opacity:0.85;">Checking...</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;gap:8px;">
+            <input id="aog-smtp-host" type="text" placeholder="SMTP Host (smtp.gmail.com)" style="flex:2;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+            <input id="aog-smtp-port" type="number" placeholder="587" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+          </div>
+          <input id="aog-smtp-user" type="email" placeholder="Gmail / SMTP Email (e.g. yourname@gmail.com)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+          <input id="aog-smtp-pass" type="password" placeholder="Gmail App Password (leave blank to keep current)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+          <input id="aog-resend-key" type="password" placeholder="Optional Resend API Key (re_...)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+          <input id="aog-resend-from" type="text" placeholder="Resend From (Siv Mey Chat <noreply@bongpechchat.site>)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;outline:none;" />
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
-          <button type="button" onclick="closeEditMyContactModal()" style="padding:8px 14px;border:none;border-radius:8px;background:rgba(255,255,255,0.12);color:inherit;font-weight:700;cursor:pointer;">Cancel</button>
-          <button type="button" onclick="saveMyContactInfo()" style="padding:8px 18px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:800;cursor:pointer;">Save</button>
+          <button type="button" onclick="closeAdminOtpModal()" style="padding:8px 14px;border:none;border-radius:8px;background:rgba(255,255,255,0.12);color:inherit;font-weight:700;cursor:pointer;">Cancel</button>
+          <button type="button" onclick="saveAdminOtpModal()" style="padding:8px 18px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">Save Config</button>
         </div>
       </div>
     </div>
@@ -4703,20 +4765,89 @@ function toggleLoginPw() {
 
 function openForgotModal() {
   document.getElementById("fp-id").value = document.getElementById("login-id-input").value.trim().toUpperCase();
+  const st = document.getElementById("fp-otp-status");
+  if (st) st.textContent = "";
+  const oc = document.getElementById("fp-otp-code");
+  if (oc) oc.value = "";
+  const np = document.getElementById("fp-otp-newpw");
+  if (np) np.value = "";
+  switchFpMode("phone");
   document.getElementById("forgot-modal").style.display = "flex";
 }
 function closeForgotModal() { document.getElementById("forgot-modal").style.display = "none"; }
 function switchFpMode(mode) {
   fpMode = mode;
-  document.getElementById("fp-tab-admin").classList.toggle("active", mode === "admin");
-  document.getElementById("fp-tab-pin").classList.toggle("active", mode === "pin");
+  ["phone", "email", "pin", "admin"].forEach((m) => {
+    const t = document.getElementById("fp-tab-" + m);
+    if (t) t.classList.toggle("active", mode === m);
+  });
+  const isOtp = (mode === "phone" || mode === "email");
   document.getElementById("fp-panel-admin").style.display = mode === "admin" ? "block" : "none";
   document.getElementById("fp-panel-pin").style.display = mode === "pin" ? "block" : "none";
+  const otpPanel = document.getElementById("fp-panel-otp");
+  if (otpPanel) otpPanel.style.display = isOtp ? "block" : "none";
+  const sendBtn = document.getElementById("fp-send-otp-btn");
+  if (sendBtn && isOtp) {
+    sendBtn.textContent = mode === "phone" ? "📱 Send OTP to Phone Number" : "📧 Send OTP to Email";
+  }
+  const st = document.getElementById("fp-otp-status");
+  if (st && isOtp) {
+    st.style.color = "#475569";
+    st.textContent = mode === "phone"
+      ? "ចុច Send OTP ដើម្បីផ្ញើលេខកូដទៅលេខទូរស័ព្ទគណនីរបស់អ្នក"
+      : "ចុច Send OTP ដើម្បីផ្ញើលេខកូដទៅ Email គណនីរបស់អ្នក";
+  }
+}
+
+async function sendForgotOtpCode() {
+  const uid = document.getElementById("fp-id").value.trim().toUpperCase();
+  if (!uid) { alert("សូមបញ្ចូល Account ID ជាមុនសិន!"); return; }
+  const channel = fpMode === "email" ? "email" : "phone";
+  const btn = document.getElementById("fp-send-otp-btn");
+  const st = document.getElementById("fp-otp-status");
+  if (btn) btn.disabled = true;
+  if (st) { st.style.color = "#0284c7"; st.textContent = "⏳ កំពុងផ្ញើលេខកូដ OTP..."; }
+  try {
+    const res = await fetch("/api/otp/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: uid, channel, purpose: "forgot_password" })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      if (st) { st.style.color = "#16a34a"; st.textContent = data.message || "✅ OTP Sent!"; }
+    } else {
+      if (st) { st.style.color = "#dc2626"; st.textContent = "❌ " + (data.detail || "Failed!"); }
+    }
+  } catch (e) {
+    if (st) { st.style.color = "#dc2626"; st.textContent = "❌ Connection error!"; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function submitForgotPassword() {
   const uid = document.getElementById("fp-id").value.trim().toUpperCase();
   if (!uid) { alert("សូមបញ្ចូល Account ID!"); return; }
+  if (fpMode === "phone" || fpMode === "email") {
+    const code = (document.getElementById("fp-otp-code")?.value || "").trim();
+    const newPw = (document.getElementById("fp-otp-newpw")?.value || "").trim();
+    if (!code || code.length !== 6) { alert("សូមបញ្ចូលលេខកូដ OTP 6 ខ្ទង់!"); return; }
+    if (newPw.length < 4) { alert("សូមបញ្ចូល Password ថ្មី (យ៉ាងតិច 4 តួ)!"); return; }
+    try {
+      const res = await fetch("/api/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: uid, channel: fpMode, purpose: "forgot_password", code, new_password: newPw })
+      });
+      const data = await res.json();
+      if (res.ok) { alert(data.message || "Success!"); closeForgotModal(); }
+      else alert(data.detail || "OTP Verify Failed!");
+    } catch (e) {
+      alert("Connection error!");
+    }
+    return;
+  }
   const payload = fpMode === "pin"
     ? { user_id: uid, recovery_code: document.getElementById("fp-pin").value.trim(), new_password: document.getElementById("fp-newpw").value.trim() }
     : { user_id: uid, note: document.getElementById("fp-note").value.trim() };
@@ -12348,8 +12479,8 @@ function openSideMenu() {
     const ma = document.getElementById("menu-avatar");
     if (mn) mn.textContent = currentUser.username || "User";
     if (mi) mi.textContent = "ID: " + (currentUser.user_id || "-");
-    if (mp) mp.textContent = currentUser.phone ? currentUser.phone : "Not set";
-    if (me) me.textContent = currentUser.email ? currentUser.email : "Not set";
+    if (mp) mp.textContent = currentUser.phone ? (currentUser.phone + (currentUser.phone_verified ? " ✅" : "")) : "Not set";
+    if (me) me.textContent = currentUser.email ? (currentUser.email + (currentUser.email_verified ? " ✅" : "")) : "Not set";
     if (ma) {
       const av = document.getElementById("my-avatar");
       if (av) ma.innerHTML = av.innerHTML;
@@ -12398,12 +12529,40 @@ async function openSettingsSection(sec) {
     else title.textContent = "⚙️ Profile, Theme & Ringtone";
   }
 }
+function _syncEmcBadges() {
+  if (!currentUser) return;
+  const pb = document.getElementById("emc-phone-badge");
+  const eb = document.getElementById("emc-email-badge");
+  if (pb) {
+    pb.textContent = currentUser.phone_verified ? "✅ Verified" : "⚠️ Unverified";
+    pb.style.color = currentUser.phone_verified ? "#4ade80" : "#fbbf24";
+  }
+  if (eb) {
+    eb.textContent = currentUser.email_verified ? "✅ Verified" : "⚠️ Unverified";
+    eb.style.color = currentUser.email_verified ? "#4ade80" : "#fbbf24";
+  }
+  const mp = document.getElementById("menu-phone");
+  const me = document.getElementById("menu-email");
+  if (mp) mp.textContent = currentUser.phone ? (currentUser.phone + (currentUser.phone_verified ? " ✅" : "")) : "Not set";
+  if (me) me.textContent = currentUser.email ? (currentUser.email + (currentUser.email_verified ? " ✅" : "")) : "Not set";
+}
 function openEditMyContactModal() {
   if (!currentUser) return;
   const pEl = document.getElementById("emc-phone");
   const eEl = document.getElementById("emc-email");
   if (pEl) pEl.value = currentUser.phone || "";
   if (eEl) eEl.value = currentUser.email || "";
+  const pb = document.getElementById("emc-phone-otp-box");
+  const eb = document.getElementById("emc-email-otp-box");
+  if (pb) pb.style.display = "none";
+  if (eb) eb.style.display = "none";
+  const pc = document.getElementById("emc-phone-otp-code");
+  const ec = document.getElementById("emc-email-otp-code");
+  if (pc) pc.value = "";
+  if (ec) ec.value = "";
+  const st = document.getElementById("emc-status");
+  if (st) st.textContent = "";
+  _syncEmcBadges();
   const m = document.getElementById("edit-my-contact-modal");
   if (m) m.style.display = "flex";
   setTimeout(() => { try { pEl && pEl.focus(); } catch(_){} }, 50);
@@ -12412,10 +12571,83 @@ function closeEditMyContactModal() {
   const m = document.getElementById("edit-my-contact-modal");
   if (m) m.style.display = "none";
 }
+async function sendProfileOtp(channel) {
+  if (!currentUser) return;
+  const val = (document.getElementById(channel === "phone" ? "emc-phone" : "emc-email")?.value || "").trim();
+  const st = document.getElementById("emc-status");
+  const btn = document.getElementById(channel === "phone" ? "emc-phone-send-btn" : "emc-email-send-btn");
+  if (!val) {
+    if (st) { st.style.color = "#f87171"; st.textContent = channel === "phone" ? "សូមបញ្ចូលលេខទូរស័ព្ទជាមុន!" : "សូមបញ្ចូល Email ជាមុន!"; }
+    return;
+  }
+  if (btn) btn.disabled = true;
+  if (st) { st.style.color = "#38bdf8"; st.textContent = "⏳ កំពុងផ្ញើ OTP..."; }
+  try {
+    const purpose = channel === "phone" ? "verify_phone" : "verify_email";
+    const res = await fetch("/api/otp/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: currentUser.user_id, channel, purpose, target: val })
+    });
+    const d = await res.json();
+    if (res.ok) {
+      if (st) { st.style.color = "#4ade80"; st.textContent = d.message || "✅ OTP Sent!"; }
+      const box = document.getElementById(channel === "phone" ? "emc-phone-otp-box" : "emc-email-otp-box");
+      if (box) box.style.display = "flex";
+    } else {
+      if (st) { st.style.color = "#f87171"; st.textContent = "❌ " + (d.detail || "Send failed"); }
+    }
+  } catch (e) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "❌ Error: " + e.message; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function verifyProfileOtp(channel) {
+  if (!currentUser) return;
+  const code = (document.getElementById(channel === "phone" ? "emc-phone-otp-code" : "emc-email-otp-code")?.value || "").trim();
+  const st = document.getElementById("emc-status");
+  if (!code || code.length !== 6) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "សូមបញ្ចូលលេខកូដ OTP 6 ខ្ទង់!"; }
+    return;
+  }
+  try {
+    const purpose = channel === "phone" ? "verify_phone" : "verify_email";
+    const res = await fetch("/api/otp/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: currentUser.user_id, channel, purpose, code })
+    });
+    const d = await res.json();
+    if (res.ok) {
+      if (channel === "phone") {
+        currentUser.phone = d.verified_value || currentUser.phone;
+        currentUser.phone_verified = true;
+        const box = document.getElementById("emc-phone-otp-box");
+        if (box) box.style.display = "none";
+      } else {
+        currentUser.email = d.verified_value || currentUser.email;
+        currentUser.email_verified = true;
+        const box = document.getElementById("emc-email-otp-box");
+        if (box) box.style.display = "none";
+      }
+      _syncEmcBadges();
+      if (st) { st.style.color = "#4ade80"; st.textContent = d.message || "✅ Verified!"; }
+    } else {
+      if (st) { st.style.color = "#f87171"; st.textContent = "❌ " + (d.detail || "Invalid OTP"); }
+    }
+  } catch (e) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "❌ Error: " + e.message; }
+  }
+}
 async function saveMyContactInfo() {
   if (!currentUser) return;
   const phone = (document.getElementById("emc-phone")?.value || "").trim();
   const email = (document.getElementById("emc-email")?.value || "").trim();
+  const prevP = (currentUser.phone || "").replace(/[^0-9]/g, "");
+  const nextP = phone.replace(/[^0-9]/g, "");
+  const phoneChanged = (prevP !== nextP) || !phone;
+  const emailChanged = ((currentUser.email || "").toLowerCase() !== email.toLowerCase()) || !email;
   try {
     const res = await fetch("/api/profile/update", {
       method: "POST", headers: {"Content-Type":"application/json"},
@@ -12424,10 +12656,9 @@ async function saveMyContactInfo() {
     if (res.ok) {
       currentUser.phone = phone;
       currentUser.email = email;
-      const mp = document.getElementById("menu-phone");
-      const me = document.getElementById("menu-email");
-      if (mp) mp.textContent = currentUser.phone || "Not set";
-      if (me) me.textContent = currentUser.email || "Not set";
+      if (phoneChanged) currentUser.phone_verified = false;
+      if (emailChanged) currentUser.email_verified = false;
+      _syncEmcBadges();
       closeEditMyContactModal();
       appAlert("✅ Contact info saved!");
     } else {
@@ -14050,6 +14281,7 @@ function openAdminHttpsMenu(evt) {
     }
   }
   html += `<button type="button" onclick="closeAdminUserCtx();openAdminDomainModal()">🔑 Configure Fixed Domain</button>`;
+  html += `<button type="button" onclick="closeAdminUserCtx();openAdminOtpModal()">📲 SMS &amp; Email OTP Gateway</button>`;
   if (_adminTunnelInfo.has_bridge && window.pywebview && window.pywebview.api) {
     const autoOn = !!_adminTunnelInfo.autostart;
     html += `<button type="button" onclick="closeAdminUserCtx();window.pywebview.api.toggle_autostart(${autoOn ? "false" : "true"}).then(syncAdminTunnelStatus)">${autoOn ? "✅" : "⬜"} Auto-Start with Windows</button>`;
@@ -14108,6 +14340,75 @@ async function submitAdminFixedDomain() {
   }
 }
 async function adminConfigFixedDomain() { openAdminDomainModal(); }
+async function openAdminOtpModal() {
+  const uid = (currentUser && currentUser.user_id) ? currentUser.user_id : "ADMIN";
+  try {
+    const r = await fetch(`/api/admin/otp/config?admin_id=${encodeURIComponent(uid)}`);
+    if (r.ok) {
+      const c = await r.json();
+      const ps = document.getElementById("aog-pg-status");
+      const es = document.getElementById("aog-em-status");
+      if (ps) {
+        ps.textContent = (c.plasgate_secret_set && c.plasgate_private_key_set)
+          ? "✅ PlasGate Keys Configured" : "⚠️ PlasGate Keys Not Set";
+        ps.style.color = (c.plasgate_secret_set && c.plasgate_private_key_set) ? "#4ade80" : "#fbbf24";
+      }
+      if (es) {
+        const emOk = c.resend_api_key_set || (c.smtp_user && c.smtp_password_set);
+        es.textContent = emOk ? "✅ Email Sender Configured" : "⚠️ Email SMTP / Resend Not Set";
+        es.style.color = emOk ? "#4ade80" : "#fbbf24";
+      }
+      document.getElementById("aog-pg-sender").value = c.plasgate_sender || "PlasGateUAT";
+      document.getElementById("aog-pg-secret").value = "";
+      document.getElementById("aog-pg-priv").value = "";
+      document.getElementById("aog-smtp-host").value = c.smtp_host || "smtp.gmail.com";
+      document.getElementById("aog-smtp-port").value = c.smtp_port || 587;
+      document.getElementById("aog-smtp-user").value = c.smtp_user || "";
+      document.getElementById("aog-smtp-pass").value = "";
+      document.getElementById("aog-resend-key").value = "";
+      document.getElementById("aog-resend-from").value = c.resend_from || "Siv Mey Chat <noreply@bongpechchat.site>";
+    }
+  } catch (_) {}
+  const m = document.getElementById("admin-otp-modal");
+  if (m) m.style.display = "flex";
+}
+function closeAdminOtpModal() {
+  const m = document.getElementById("admin-otp-modal");
+  if (m) m.style.display = "none";
+}
+async function saveAdminOtpModal() {
+  const uid = (currentUser && currentUser.user_id) ? currentUser.user_id : "ADMIN";
+  const body = {
+    admin_id: uid,
+    plasgate_sender: (document.getElementById("aog-pg-sender")?.value || "").trim(),
+    smtp_host: (document.getElementById("aog-smtp-host")?.value || "").trim(),
+    smtp_port: parseInt(document.getElementById("aog-smtp-port")?.value || "587", 10) || 587,
+    smtp_user: (document.getElementById("aog-smtp-user")?.value || "").trim(),
+    resend_from: (document.getElementById("aog-resend-from")?.value || "").trim(),
+  };
+  const s = (document.getElementById("aog-pg-secret")?.value || "").trim();
+  const p = (document.getElementById("aog-pg-priv")?.value || "").trim();
+  const sp = (document.getElementById("aog-smtp-pass")?.value || "").trim();
+  const rk = (document.getElementById("aog-resend-key")?.value || "").trim();
+  if (s) body.plasgate_secret = s;
+  if (p) body.plasgate_private_key = p;
+  if (sp) body.smtp_password = sp;
+  if (rk) body.resend_api_key = rk;
+  try {
+    const r = await fetch("/api/admin/otp/config", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    if (r.ok) {
+      closeAdminOtpModal();
+      appAlert("✅ SMS & Email OTP Gateway Config Saved!");
+    } else {
+      const d = await r.json().catch(() => ({}));
+      appAlert("❌ " + (d.detail || "Save failed"));
+    }
+  } catch (e) {
+    appAlert("❌ Error: " + e.message);
+  }
+}
 function _bgUserKey() {
   return (currentUser && currentUser.user_id) ? String(currentUser.user_id).toUpperCase() : "GUEST";
 }

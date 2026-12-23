@@ -25,19 +25,23 @@ import random
 import re
 import secrets
 import shutil
+import smtplib
 import socket
 import sqlite3
+import ssl
 import string
 import struct
 import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 import wave
 import zipfile
+from email.message import EmailMessage
 from typing import Dict, List, Optional, Set
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
@@ -258,6 +262,21 @@ def init_db():
                 PRIMARY KEY (user_id, blocked_id)
             );
 
+            CREATE TABLE IF NOT EXISTS otp_codes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL DEFAULT '',
+                channel TEXT NOT NULL,
+                purpose TEXT NOT NULL,
+                target TEXT NOT NULL,
+                display_target TEXT DEFAULT '',
+                code_hash TEXT NOT NULL,
+                attempts INTEGER DEFAULT 0,
+                used INTEGER DEFAULT 0,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_otp_lookup ON otp_codes(channel, purpose, target, created_at);
+
             CREATE TABLE IF NOT EXISTS stories (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -336,6 +355,8 @@ def init_db():
             ("session_token", "TEXT DEFAULT ''"),
             ("phone", "TEXT DEFAULT ''"),
             ("email", "TEXT DEFAULT ''"),
+            ("phone_verified", "INTEGER DEFAULT 0"),
+            ("email_verified", "INTEGER DEFAULT 0"),
             ("last_ip", "TEXT DEFAULT ''"),
             ("last_lat", "REAL DEFAULT NULL"),
             ("last_lon", "REAL DEFAULT NULL"),
@@ -2126,7 +2147,11 @@ async def get_privacy_security_api(user_id: str):
         conn = _get_conn()
         row = conn.execute(
             """
-            SELECT user_id, COALESCE(two_step_enabled,0) AS two_step_enabled,
+            SELECT user_id,
+                   COALESCE(phone,'') AS phone, COALESCE(email,'') AS email,
+                   COALESCE(phone_verified,0) AS phone_verified,
+                   COALESCE(email_verified,0) AS email_verified,
+                   COALESCE(two_step_enabled,0) AS two_step_enabled,
                    COALESCE(two_step_hint,'') AS two_step_hint,
                    COALESCE(auto_delete_hours,0) AS auto_delete_hours,
                    COALESCE(passcode_enabled,0) AS passcode_enabled,
@@ -2190,6 +2215,10 @@ async def get_privacy_security_api(user_id: str):
         "privacy_email": _norm_privacy_scope(row["privacy_email"], "friends"),
         "privacy_phone": _norm_privacy_scope(row["privacy_phone"], "friends"),
         "privacy_last_seen": _norm_privacy_scope(row["privacy_last_seen"], "everybody"),
+        "phone": row["phone"] or "",
+        "email": row["email"] or "",
+        "phone_verified": bool(row["phone_verified"]),
+        "email_verified": bool(row["email_verified"]),
     }
 
 
@@ -2343,7 +2372,13 @@ async def get_admin_local_profile(request: Request):
     with _db_lock:
         conn = _get_conn()
         row = conn.execute(
-            "SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone, COALESCE(email, '') AS email FROM users WHERE user_id = 'ADMIN'"
+            """
+            SELECT user_id, username, role, status, avatar_url,
+                   COALESCE(phone, '') AS phone, COALESCE(email, '') AS email,
+                   COALESCE(phone_verified, 0) AS phone_verified,
+                   COALESCE(email_verified, 0) AS email_verified
+            FROM users WHERE user_id = 'ADMIN'
+            """
         ).fetchone()
         conn.close()
     if not row:
@@ -2358,6 +2393,8 @@ async def get_admin_local_profile(request: Request):
             "avatar_url": row["avatar_url"] or "",
             "phone": row["phone"] or "",
             "email": row["email"] or "",
+            "phone_verified": bool(row["phone_verified"]),
+            "email_verified": bool(row["email_verified"]),
         },
     }
 
@@ -2555,6 +2592,8 @@ async def login_by_id(req: LoginReq, request: Request):
             """
             SELECT user_id, username, role, status, avatar_url, COALESCE(phone, '') AS phone,
                    COALESCE(email, '') AS email, password_hash, session_token,
+                   COALESCE(phone_verified, 0) AS phone_verified,
+                   COALESCE(email_verified, 0) AS email_verified,
                    COALESCE(two_step_enabled, 0) AS two_step_enabled,
                    COALESCE(two_step_hash, '') AS two_step_hash,
                    COALESCE(two_step_hint, '') AS two_step_hint
@@ -2664,6 +2703,8 @@ async def login_by_id(req: LoginReq, request: Request):
             "avatar_url": row["avatar_url"] or "",
             "phone": row["phone"] or "",
             "email": row["email"] or "",
+            "phone_verified": bool(row["phone_verified"]),
+            "email_verified": bool(row["email_verified"]),
         },
     }
 
@@ -4024,6 +4065,10 @@ async def update_profile(req: UpdateProfileReq):
     with _db_lock:
         conn = _get_conn()
         cur = conn.cursor()
+        old_row = cur.execute(
+            "SELECT COALESCE(phone,'') AS phone, COALESCE(email,'') AS email FROM users WHERE user_id = ?",
+            (uid,),
+        ).fetchone()
         if req.username is not None and req.username.strip():
             cur.execute(
                 "UPDATE users SET username = ? WHERE user_id = ?",
@@ -4035,20 +4080,544 @@ async def update_profile(req: UpdateProfileReq):
                 (req.avatar_url.strip(), uid),
             )
         if req.phone is not None:
-            cur.execute(
-                "UPDATE users SET phone = ? WHERE user_id = ?",
-                (req.phone.strip(), uid),
-            )
+            new_p = req.phone.strip()
+            old_p = (old_row["phone"] if old_row else "") or ""
+            if _norm_otp_phone(new_p) != _norm_otp_phone(old_p) or not new_p:
+                cur.execute(
+                    "UPDATE users SET phone = ?, phone_verified = 0 WHERE user_id = ?",
+                    (new_p, uid),
+                )
+            else:
+                cur.execute("UPDATE users SET phone = ? WHERE user_id = ?", (new_p, uid))
         if req.email is not None:
-            cur.execute(
-                "UPDATE users SET email = ? WHERE user_id = ?",
-                (req.email.strip(), uid),
-            )
+            new_e = req.email.strip()
+            old_e = (old_row["email"] if old_row else "") or ""
+            if new_e.lower() != old_e.lower() or not new_e:
+                cur.execute(
+                    "UPDATE users SET email = ?, email_verified = 0 WHERE user_id = ?",
+                    (new_e, uid),
+                )
+            else:
+                cur.execute("UPDATE users SET email = ? WHERE user_id = ?", (new_e, uid))
         conn.commit()
         conn.close()
 
     await manager.broadcast_all({"event": "users_updated"})
     return {"ok": True}
+
+
+# ==============================================================================
+# OTP GATEWAY (PLASGATE SMS + SMTP / RESEND EMAIL) & VERIFICATION APIS
+# ==============================================================================
+_OTP_SETTING_KEYS = (
+    "otp_plasgate_secret",
+    "otp_plasgate_private_key",
+    "otp_plasgate_sender",
+    "otp_smtp_host",
+    "otp_smtp_port",
+    "otp_smtp_user",
+    "otp_smtp_password",
+    "otp_smtp_from",
+    "otp_resend_api_key",
+    "otp_resend_from",
+)
+
+
+def _read_dotenv_vars() -> dict:
+    out = {}
+    for base in (DATA_DIR, BASE_DIR):
+        p = os.path.join(base, ".env")
+        if not os.path.exists(p):
+            continue
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                for raw in f:
+                    line = raw.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    k = k.strip()
+                    v = v.strip().strip('"').strip("'")
+                    if k and k not in out:
+                        out[k] = v
+        except Exception:
+            pass
+    return out
+
+
+def _load_otp_gateway_config() -> dict:
+    dotenv = _read_dotenv_vars()
+
+    def env_get(name: str, default: str = "") -> str:
+        return (os.environ.get(name) or dotenv.get(name) or default).strip()
+
+    db_map = {}
+    try:
+        with _db_lock:
+            conn = _get_conn()
+            rows = conn.execute(
+                f"SELECT k, v FROM app_settings WHERE k IN ({','.join(['?']*len(_OTP_SETTING_KEYS))})",
+                _OTP_SETTING_KEYS,
+            ).fetchall()
+            conn.close()
+        for r in rows:
+            db_map[r["k"]] = (r["v"] or "").strip()
+    except Exception:
+        pass
+
+    return {
+        "plasgate_secret": db_map.get("otp_plasgate_secret") or env_get("PLASGATE_SECRET"),
+        "plasgate_private_key": db_map.get("otp_plasgate_private_key") or env_get("PLASGATE_PRIVATE_KEY"),
+        "plasgate_sender": db_map.get("otp_plasgate_sender") or env_get("PLASGATE_SENDER", "PlasGateUAT"),
+        "smtp_host": db_map.get("otp_smtp_host") or env_get("SMTP_HOST", "smtp.gmail.com"),
+        "smtp_port": int((db_map.get("otp_smtp_port") or env_get("SMTP_PORT", "587") or "587")),
+        "smtp_user": db_map.get("otp_smtp_user") or env_get("SMTP_USER"),
+        "smtp_password": db_map.get("otp_smtp_password") or env_get("SMTP_PASSWORD"),
+        "smtp_from": db_map.get("otp_smtp_from") or env_get("SMTP_FROM") or db_map.get("otp_smtp_user") or env_get("SMTP_USER"),
+        "resend_api_key": db_map.get("otp_resend_api_key") or env_get("RESEND_API_KEY"),
+        "resend_from": db_map.get("otp_resend_from") or env_get("RESEND_FROM", "Siv Mey Chat <noreply@bongpechchat.site>"),
+    }
+
+
+def _norm_otp_phone(raw: str) -> str:
+    s = re.sub(r"[^0-9+]", "", (raw or "").strip())
+    if s.startswith("+"):
+        s = s[1:]
+    if not s:
+        return ""
+    if s.startswith("0") and 8 <= len(s) <= 10:
+        s = "855" + s[1:]
+    return s
+
+
+def _mask_otp_target(channel: str, target: str) -> str:
+    t = (target or "").strip()
+    if channel == "phone":
+        return ("***" + t[-3:]) if len(t) >= 4 else "***"
+    if "@" in t:
+        local, dom = t.split("@", 1)
+        vis = local[:2] if len(local) >= 2 else local[:1]
+        return f"{vis}***@{dom}"
+    return "***"
+
+
+def _send_sms_plasgate_sync(cfg: dict, phone_digits: str, code: str, purpose: str) -> dict:
+    secret = (cfg.get("plasgate_secret") or "").strip()
+    priv = (cfg.get("plasgate_private_key") or "").strip()
+    sender = (cfg.get("plasgate_sender") or "PlasGateUAT").strip() or "PlasGateUAT"
+    if not secret or not priv:
+        raise HTTPException(
+            status_code=400,
+            detail="ប្រព័ន្ធផ្ញើ SMS (PlasGate) មិនទាន់បានកំណត់ Secret / Private Key ទេ! សូម Admin ចូលកំណត់ក្នុង OTP Gateway។",
+        )
+    action_txt = "Password Reset" if purpose == "forgot_password" else "Verification"
+    url = f"https://cloudapi.plasgate.com/rest/send?private_key={urllib.parse.quote(priv, safe='')}"
+    payload = json.dumps({
+        "sender": sender,
+        "to": phone_digits,
+        "content": f"Siv Mey Chat {action_txt} OTP: #ma#{code}#ma# (Valid 5 mins). Do not share.",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        method="POST",
+        headers={
+            "X-Secret": secret,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "SivMeyChat/2.6",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw_body = resp.read().decode("utf-8", errors="ignore")
+            try:
+                parsed = json.loads(raw_body) if raw_body else {}
+            except Exception:
+                parsed = {"raw": raw_body}
+            if isinstance(parsed, dict) and parsed.get("error"):
+                raise HTTPException(status_code=502, detail=f"PlasGate SMS error: {parsed.get('message') or parsed.get('error')}")
+            return {"ok": True, "provider": "plasgate", "response": parsed}
+    except urllib.error.HTTPError as e:
+        err_body = ""
+        try:
+            err_body = e.read().decode("utf-8", errors="ignore")[:240]
+        except Exception:
+            pass
+        raise HTTPException(status_code=502, detail=f"PlasGate HTTP {e.code}: {err_body or e.reason}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"PlasGate connection failed: {e}")
+
+
+def _send_email_otp_sync(cfg: dict, email_addr: str, code: str, purpose: str) -> dict:
+    subj = "Siv Mey Chat - Password Reset OTP" if purpose == "forgot_password" else "Siv Mey Chat - Email Verification OTP"
+    body_txt = (
+        f"Siv Mey Chat\n\n"
+        f"Your OTP verification code is: {code}\n"
+        f"This code expires in 5 minutes. Do not share it with anyone."
+    )
+    body_html = f"""
+    <div style="font-family:Arial,sans-serif;max-width:440px;margin:0 auto;padding:20px;background:#0f172a;color:#f8fafc;border-radius:14px;">
+      <h2 style="margin:0 0 10px;color:#38bdf8;">Siv Mey Chat</h2>
+      <p style="margin:0 0 14px;font-size:14px;color:#cbd5e1;">Use the 6-digit OTP code below to complete your {('password reset' if purpose=='forgot_password' else 'email verification')}:</p>
+      <div style="font-size:28px;font-weight:800;letter-spacing:6px;text-align:center;padding:14px;background:#1e293b;border-radius:10px;color:#38bdf8;">{code}</div>
+      <p style="margin:14px 0 0;font-size:12px;color:#94a3b8;">This code expires in 5 minutes. If you did not request this, ignore this email.</p>
+    </div>
+    """
+
+    resend_key = (cfg.get("resend_api_key") or "").strip()
+    if resend_key:
+        payload = json.dumps({
+            "from": cfg.get("resend_from") or "Siv Mey Chat <noreply@bongpechchat.site>",
+            "to": [email_addr],
+            "subject": subj,
+            "text": body_txt,
+            "html": body_html,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return {"ok": True, "provider": "resend", "status": resp.status}
+        except urllib.error.HTTPError as e:
+            err_body = ""
+            try:
+                err_body = e.read().decode("utf-8", errors="ignore")[:240]
+            except Exception:
+                pass
+            raise HTTPException(status_code=502, detail=f"Resend Email HTTP {e.code}: {err_body or e.reason}")
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Resend connection failed: {e}")
+
+    smtp_user = (cfg.get("smtp_user") or "").strip()
+    smtp_pw = (cfg.get("smtp_password") or "").strip()
+    smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
+    smtp_port = int(cfg.get("smtp_port") or 587)
+    smtp_from = (cfg.get("smtp_from") or smtp_user).strip()
+    if not smtp_user or not smtp_pw:
+        raise HTTPException(
+            status_code=400,
+            detail="ប្រព័ន្ធផ្ញើ Email មិនទាន់បានកំណត់ SMTP (Gmail App Password) ឬ Resend API Key ទេ! សូម Admin ចូលកំណត់ក្នុង OTP Gateway។",
+        )
+    msg = EmailMessage()
+    msg["Subject"] = subj
+    msg["From"] = smtp_from
+    msg["To"] = email_addr
+    msg.set_content(body_txt)
+    msg.add_alternative(body_html, subtype="html")
+    try:
+        ctx = ssl.create_default_context()
+        if smtp_port == 465:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15, context=ctx) as s:
+                s.login(smtp_user, smtp_pw)
+                s.send_message(msg)
+        else:
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as s:
+                s.ehlo()
+                s.starttls(context=ctx)
+                s.login(smtp_user, smtp_pw)
+                s.send_message(msg)
+        return {"ok": True, "provider": "smtp"}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"SMTP Email error: {e}")
+
+
+class OtpGatewayConfigReq(BaseModel):
+    admin_id: Optional[str] = "ADMIN"
+    plasgate_secret: Optional[str] = None
+    plasgate_private_key: Optional[str] = None
+    plasgate_sender: Optional[str] = None
+    smtp_host: Optional[str] = None
+    smtp_port: Optional[int] = None
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    smtp_from: Optional[str] = None
+    resend_api_key: Optional[str] = None
+    resend_from: Optional[str] = None
+
+
+class OtpSendReq(BaseModel):
+    user_id: Optional[str] = ""
+    channel: str
+    purpose: str
+    target: Optional[str] = ""
+
+
+class OtpVerifyReq(BaseModel):
+    user_id: Optional[str] = ""
+    channel: str
+    purpose: str
+    target: Optional[str] = ""
+    code: str
+    new_password: Optional[str] = ""
+
+
+@app.get("/api/admin/otp/config")
+async def get_admin_otp_config(admin_id: str = "ADMIN"):
+    if (admin_id or "").strip().upper() != "ADMIN":
+        raise HTTPException(status_code=403, detail="Admin only")
+    cfg = _load_otp_gateway_config()
+    return {
+        "ok": True,
+        "plasgate_secret_set": bool(cfg["plasgate_secret"]),
+        "plasgate_private_key_set": bool(cfg["plasgate_private_key"]),
+        "plasgate_sender": cfg["plasgate_sender"],
+        "smtp_host": cfg["smtp_host"],
+        "smtp_port": cfg["smtp_port"],
+        "smtp_user": cfg["smtp_user"],
+        "smtp_password_set": bool(cfg["smtp_password"]),
+        "smtp_from": cfg["smtp_from"],
+        "resend_api_key_set": bool(cfg["resend_api_key"]),
+        "resend_from": cfg["resend_from"],
+    }
+
+
+@app.post("/api/admin/otp/config")
+async def save_admin_otp_config(req: OtpGatewayConfigReq):
+    if (req.admin_id or "").strip().upper() != "ADMIN":
+        raise HTTPException(status_code=403, detail="Admin only")
+    updates = {}
+    if req.plasgate_secret is not None and req.plasgate_secret.strip():
+        updates["otp_plasgate_secret"] = req.plasgate_secret.strip()
+    if req.plasgate_private_key is not None and req.plasgate_private_key.strip():
+        updates["otp_plasgate_private_key"] = req.plasgate_private_key.strip()
+    if req.plasgate_sender is not None:
+        updates["otp_plasgate_sender"] = req.plasgate_sender.strip() or "PlasGateUAT"
+    if req.smtp_host is not None:
+        updates["otp_smtp_host"] = req.smtp_host.strip() or "smtp.gmail.com"
+    if req.smtp_port is not None:
+        updates["otp_smtp_port"] = str(int(req.smtp_port or 587))
+    if req.smtp_user is not None:
+        updates["otp_smtp_user"] = req.smtp_user.strip()
+    if req.smtp_password is not None and req.smtp_password.strip():
+        updates["otp_smtp_password"] = req.smtp_password.strip()
+    if req.smtp_from is not None:
+        updates["otp_smtp_from"] = req.smtp_from.strip()
+    if req.resend_api_key is not None and req.resend_api_key.strip():
+        updates["otp_resend_api_key"] = req.resend_api_key.strip()
+    if req.resend_from is not None:
+        updates["otp_resend_from"] = req.resend_from.strip()
+
+    with _db_lock:
+        conn = _get_conn()
+        for k, v in updates.items():
+            conn.execute("INSERT OR REPLACE INTO app_settings (k, v) VALUES (?, ?)", (k, v))
+        conn.commit()
+        conn.close()
+    return await get_admin_otp_config("ADMIN")
+
+
+@app.post("/api/otp/send")
+async def send_otp_api(req: OtpSendReq):
+    channel = (req.channel or "").strip().lower()
+    purpose = (req.purpose or "").strip().lower()
+    uid = (req.user_id or "").strip().upper()
+    raw_target = (req.target or "").strip()
+
+    if channel not in ("phone", "email"):
+        raise HTTPException(status_code=400, detail="Channel must be phone or email")
+    if purpose not in ("verify_phone", "verify_email", "forgot_password"):
+        raise HTTPException(status_code=400, detail="Invalid OTP purpose")
+    if not uid:
+        raise HTTPException(status_code=400, detail="សូមបញ្ចូល Account ID!")
+
+    with _db_lock:
+        conn = _get_conn()
+        urow = conn.execute(
+            "SELECT user_id, username, status, COALESCE(phone,'') AS phone, COALESCE(email,'') AS email FROM users WHERE user_id = ?",
+            (uid,),
+        ).fetchone()
+        if not urow:
+            conn.close()
+            raise HTTPException(status_code=404, detail=f"រកមិនឃើញ ID '{uid}' ក្នុងប្រព័ន្ធទេ!")
+        if urow["status"] != "active":
+            conn.close()
+            raise HTTPException(status_code=403, detail="គណនីនេះត្រូវបានបិទ (Banned)!")
+
+        if purpose == "forgot_password":
+            chosen = urow["phone"] if channel == "phone" else urow["email"]
+            if not (chosen or "").strip():
+                conn.close()
+                lbl = "លេខទូរស័ព្ទ" if channel == "phone" else "Email"
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"គណនីនេះមិនទាន់បានភ្ជាប់ {lbl} ទេ! សូមប្រើ Recovery PIN ឬស្នើសុំ Admin។",
+                )
+            display_target = chosen.strip()
+        else:
+            chosen = raw_target or (urow["phone"] if channel == "phone" else urow["email"])
+            display_target = (chosen or "").strip()
+
+        if channel == "phone":
+            norm_target = _norm_otp_phone(display_target)
+            if len(norm_target) < 8 or len(norm_target) > 15:
+                conn.close()
+                raise HTTPException(status_code=400, detail="សូមបញ្ចូលលេខទូរស័ព្ទឱ្យបានត្រឹមត្រូវ (ឧ. 099322967 ឬ +85599322967)!")
+        else:
+            norm_target = display_target.lower()
+            if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", norm_target):
+                conn.close()
+                raise HTTPException(status_code=400, detail="សូមបញ្ចូល Email ឱ្យបានត្រឹមត្រូវ (ឧ. name@gmail.com)!")
+
+        now_dt = datetime.datetime.utcnow()
+        now_str = now_dt.isoformat() + "Z"
+        cooldown_cutoff = (now_dt - datetime.timedelta(seconds=60)).isoformat() + "Z"
+        day_cutoff = (now_dt - datetime.timedelta(hours=24)).isoformat() + "Z"
+
+        recent = conn.execute(
+            """
+            SELECT created_at FROM otp_codes
+            WHERE channel = ? AND target = ? AND created_at > ?
+            ORDER BY id DESC LIMIT 1
+            """,
+            (channel, norm_target, cooldown_cutoff),
+        ).fetchone()
+        if recent:
+            conn.close()
+            raise HTTPException(status_code=429, detail="សូមរង់ចាំ ៦០ វិនាទី មុនពេលសុំលេខកូដ OTP ថ្មី!")
+
+        day_cnt = conn.execute(
+            "SELECT COUNT(*) FROM otp_codes WHERE channel = ? AND target = ? AND created_at > ?",
+            (channel, norm_target, day_cutoff),
+        ).fetchone()[0]
+        if day_cnt >= 10:
+            conn.close()
+            raise HTTPException(status_code=429, detail="បានស្នើ OTP លើសកំណត់ក្នុង ២៤ ម៉ោង! សូមសាកល្បងពេលក្រោយ។")
+
+        code = f"{secrets.randbelow(1000000):06d}"
+        exp_str = (now_dt + datetime.timedelta(minutes=5)).isoformat() + "Z"
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE otp_codes SET used = 1 WHERE user_id = ? AND channel = ? AND purpose = ? AND used = 0",
+            (uid, channel, purpose),
+        )
+        cur.execute(
+            """
+            INSERT INTO otp_codes (user_id, channel, purpose, target, display_target, code_hash, attempts, used, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
+            """,
+            (uid, channel, purpose, norm_target, display_target, _hash_secret(code), exp_str, now_str),
+        )
+        otp_row_id = cur.lastrowid
+        conn.commit()
+        conn.close()
+
+    cfg = _load_otp_gateway_config()
+    try:
+        if channel == "phone":
+            await asyncio.to_thread(_send_sms_plasgate_sync, cfg, norm_target, code, purpose)
+        else:
+            await asyncio.to_thread(_send_email_otp_sync, cfg, norm_target, code, purpose)
+    except Exception:
+        with _db_lock:
+            conn = _get_conn()
+            conn.execute("DELETE FROM otp_codes WHERE id = ?", (otp_row_id,))
+            conn.commit()
+            conn.close()
+        raise
+
+    masked = _mask_otp_target(channel, norm_target)
+    return {
+        "ok": True,
+        "masked_target": masked,
+        "expires_in": 300,
+        "message": f"✅ បានផ្ញើលេខកូដ OTP 6 ខ្ទង់ទៅ {masked} រួចរាល់! (មានសុពលភាព ៥ នាទី)",
+    }
+
+
+@app.post("/api/otp/verify")
+async def verify_otp_api(req: OtpVerifyReq):
+    channel = (req.channel or "").strip().lower()
+    purpose = (req.purpose or "").strip().lower()
+    uid = (req.user_id or "").strip().upper()
+    code = re.sub(r"\s+", "", (req.code or "").strip())
+    new_pw = (req.new_password or "").strip()
+
+    if not uid or len(code) != 6 or not code.isdigit():
+        raise HTTPException(status_code=400, detail="សូមបញ្ចូលលេខកូដ OTP 6 ខ្ទង់ឱ្យបានត្រឹមត្រូវ!")
+    if purpose == "forgot_password" and len(new_pw) < 4:
+        raise HTTPException(status_code=400, detail="សូមបញ្ចូល Password ថ្មី (យ៉ាងតិច 4 តួអក្សរ)!")
+
+    now_str = datetime.datetime.utcnow().isoformat() + "Z"
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute(
+            """
+            SELECT * FROM otp_codes
+            WHERE user_id = ? AND channel = ? AND purpose = ? AND used = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (uid, channel, purpose),
+        ).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=400, detail="មិនមានលេខកូដ OTP សកម្មទេ! សូមចុច Send Code ម្តងទៀត។")
+        if (row["expires_at"] or "") < now_str:
+            conn.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+            conn.commit()
+            conn.close()
+            raise HTTPException(status_code=400, detail="លេខកូដ OTP ផុតកំណត់ហើយ (លើស ៥ នាទី)! សូមស្នើលេខកូដថ្មី។")
+        if int(row["attempts"] or 0) >= 5:
+            conn.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+            conn.commit()
+            conn.close()
+            raise HTTPException(status_code=400, detail="បញ្ចូល OTP ខុសលើស ៥ ដង! សូមស្នើលេខកូដថ្មី។")
+
+        if not _verify_secret(code, row["code_hash"]):
+            new_att = int(row["attempts"] or 0) + 1
+            conn.execute(
+                "UPDATE otp_codes SET attempts = ?, used = CASE WHEN ? >= 5 THEN 1 ELSE 0 END WHERE id = ?",
+                (new_att, new_att, row["id"]),
+            )
+            conn.commit()
+            conn.close()
+            raise HTTPException(status_code=401, detail=f"លេខកូដ OTP មិនត្រឹមត្រូវទេ! (នៅសល់ {max(0, 5 - new_att)} ដង)")
+
+        conn.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+        saved_disp = (row["display_target"] or row["target"] or "").strip()
+
+        if purpose == "verify_phone":
+            conn.execute(
+                "UPDATE users SET phone = ?, phone_verified = 1 WHERE user_id = ?",
+                (saved_disp, uid),
+            )
+            msg = f"✅ បានផ្ទៀងផ្ទាត់លេខទូរស័ព្ទ {saved_disp} ជោគជ័យ!"
+        elif purpose == "verify_email":
+            conn.execute(
+                "UPDATE users SET email = ?, email_verified = 1 WHERE user_id = ?",
+                (saved_disp, uid),
+            )
+            msg = f"✅ បានផ្ទៀងផ្ទាត់ Email {saved_disp} ជោគជ័យ!"
+        elif purpose == "forgot_password":
+            conn.execute(
+                "UPDATE users SET password_hash = ?, reset_requested = 0, reset_note = '', session_token = '' WHERE user_id = ?",
+                (_hash_secret(new_pw), uid),
+            )
+            conn.execute("UPDATE user_sessions SET status = 'revoked' WHERE user_id = ? AND status = 'active'", (uid,))
+            msg = "✅ បានផ្ទៀងផ្ទាត់ OTP និងប្តូរ Password ថ្មីជោគជ័យ! អ្នកអាច Login ឥឡូវនេះបាន។"
+        else:
+            msg = "✅ Verified!"
+
+        conn.commit()
+        conn.close()
+
+    await manager.broadcast_all({"event": "users_updated"})
+    return {
+        "ok": True,
+        "channel": channel,
+        "purpose": purpose,
+        "verified_value": saved_disp,
+        "message": msg,
+    }
 
 
 # ==============================================================================
@@ -4113,7 +4682,11 @@ async def get_privacy_security_api(user_id: str):
         conn = _get_conn()
         row = conn.execute(
             """
-            SELECT user_id, COALESCE(two_step_enabled,0) AS two_step_enabled,
+            SELECT user_id,
+                   COALESCE(phone,'') AS phone, COALESCE(email,'') AS email,
+                   COALESCE(phone_verified,0) AS phone_verified,
+                   COALESCE(email_verified,0) AS email_verified,
+                   COALESCE(two_step_enabled,0) AS two_step_enabled,
                    COALESCE(two_step_hint,'') AS two_step_hint,
                    COALESCE(auto_delete_hours,0) AS auto_delete_hours,
                    COALESCE(passcode_enabled,0) AS passcode_enabled,
@@ -4177,6 +4750,10 @@ async def get_privacy_security_api(user_id: str):
         "privacy_email": _norm_privacy_scope(row["privacy_email"], "friends"),
         "privacy_phone": _norm_privacy_scope(row["privacy_phone"], "friends"),
         "privacy_last_seen": _norm_privacy_scope(row["privacy_last_seen"], "everybody"),
+        "phone": row["phone"] or "",
+        "email": row["email"] or "",
+        "phone_verified": bool(row["phone_verified"]),
+        "email_verified": bool(row["email_verified"]),
     }
 
 
