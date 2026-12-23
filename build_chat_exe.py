@@ -145,9 +145,18 @@ def build_all():
     agent_ico = _make_ico("app_icon.png", "agent.ico") or _make_ico("agent.png", "agent.ico")
     icon_datas = _collect_ui_icon_datas()
 
+    admin_datas = list(icon_datas)
+    e3d_dir = os.path.join(ICON_DIR, "emoji3d")
+    if os.path.isdir(e3d_dir):
+        for fname in sorted(os.listdir(e3d_dir)):
+            fpath = os.path.join(e3d_dir, fname)
+            if fname.lower().endswith(".png") and os.path.isfile(fpath):
+                admin_datas.append(f"--add-data={fpath};icon/emoji3d")
+
     admin_only = "--admin-only" in sys.argv
     if admin_ico and os.path.exists(admin_ico):
         icon_datas.append(f"--add-data={admin_ico};.")
+        admin_datas.append(f"--add-data={admin_ico};.")
 
     # 1. Build Tool_Chat_Admin.exe (Unified WebView2 + Server + Tunnel + Tray)
     print("=" * 65)
@@ -165,7 +174,7 @@ def build_all():
         f"--specpath={BASE_DIR}",
         f"--paths={BASE_DIR}",
         *([f"--icon={admin_ico}"] if admin_ico else []),
-        *icon_datas,
+        *admin_datas,
         *ADMIN_EXCLUDES,
         *ADMIN_HIDDEN,
     ]
