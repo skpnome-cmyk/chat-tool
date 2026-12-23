@@ -1421,8 +1421,12 @@
     #emoji-popup button {
       border: none; background: transparent; font-size: 20px; cursor: pointer;
       width: 34px; height: 34px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center; padding: 0;
     }
     #emoji-popup button:hover { background: #e2e8f0; }
+    .emoji-3d {
+      display: inline-block; object-fit: contain; vertical-align: middle; pointer-events: none; user-select: none;
+    }
 
     /* TELEGRAM FULL-SCREEN PHOTO VIEWER & LIGHTBOX */
     #lightbox {
@@ -4730,6 +4734,37 @@ if (location.protocol === "http:" && !/^(localhost|127\.|192\.168\.|10\.|172\.(1
 }
 const EMOJIS = ["😀","😃","😄","😁","😂","🤣","😊","😍","🥰","😘","😎","🤩","🤔","😮","😢","😭","😡","😱","👍","👎","👌","🙏","👏","🤝","❤️","💔","🔥","⭐","✨","🎉","✅","❌","📌","📍","📞","💬","📷","📎","🎬","🎤"];
 
+const _FLUENT_3D_MAP = {
+  "😀": "grinning_face.png", "😃": "grinning_face_with_big_eyes.png", "😄": "grinning_face_with_smiling_eyes.png",
+  "😁": "beaming_face_with_smiling_eyes.png", "😂": "face_with_tears_of_joy.png", "🤣": "rolling_on_the_floor_laughing.png",
+  "😊": "smiling_face_with_smiling_eyes.png", "😍": "smiling_face_with_heart_eyes.png", "🥰": "smiling_face_with_hearts.png",
+  "😘": "face_blowing_a_kiss.png", "😎": "smiling_face_with_sunglasses.png", "🤩": "star_struck.png",
+  "🤔": "thinking_face.png", "😮": "face_with_open_mouth.png", "😢": "crying_face.png", "😭": "loudly_crying_face.png",
+  "😡": "enraged_face.png", "😱": "face_screaming_in_fear.png", "👍": "thumbs_up.png", "👎": "thumbs_down.png",
+  "👌": "ok_hand.png", "🙏": "folded_hands.png", "👏": "clapping_hands.png", "🤝": "handshake.png",
+  "❤️": "red_heart.png", "❤": "red_heart.png", "💔": "broken_heart.png", "🔥": "fire.png", "⭐": "star.png",
+  "✨": "sparkles.png", "🎉": "party_popper.png", "✅": "check_mark_button.png", "❌": "cross_mark.png",
+  "📌": "pushpin.png", "📍": "round_pushpin.png", "📞": "telephone_receiver.png", "💬": "speech_balloon.png",
+  "📷": "camera.png", "📎": "paperclip.png", "🎬": "clapper_board.png", "🎤": "microphone.png",
+  "💯": "hundred_points.png", "🥳": "partying_face.png", "🫶": "heart_hands.png", "👑": "crown.png",
+  "💐": "bouquet.png", "🎧": "headphone.png", "🌹": "rose.png", "🥂": "clinking_glasses.png"
+};
+const _FLUENT_3D_KEYS = Object.keys(_FLUENT_3D_MAP).sort((a, b) => b.length - a.length);
+const _FLUENT_3D_RE = new RegExp("(" + _FLUENT_3D_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "g");
+
+function renderEmoji3dHtml(em, sizePx = 22) {
+  const fn = _FLUENT_3D_MAP[em];
+  if (!fn) return esc(em);
+  return `<img class="emoji-3d" src="/static/emoji3d/${fn}" alt="${esc(em)}" width="${sizePx}" height="${sizePx}" style="width:${sizePx}px;height:${sizePx}px;" loading="lazy" />`;
+}
+
+function _renderPlainEscWith3dEmoji(plainTxt, sizePx = 20) {
+  return String(plainTxt || "").split(_FLUENT_3D_RE).map((part, idx) => {
+    if (idx % 2 === 1 && _FLUENT_3D_MAP[part]) return renderEmoji3dHtml(part, sizePx);
+    return esc(part);
+  }).join("");
+}
+
 let currentUser = null;
 let ws = null;
 let contacts = [];
@@ -4754,12 +4789,14 @@ let callWs = null, callAudioCtx = null, callMicStream = null, callMicNode = null
 let callCamStream = null, callCamInt = null, callClockInt = null, callStartTs = 0;
 let callNextPlayTime = 0, lastRemoteObjUrl = null;
 
-// Populate emoji grid
+// Populate emoji grid with crisp Microsoft Fluent 3D PNGs
 (function initEmoji() {
   const box = document.getElementById("emoji-popup");
   EMOJIS.forEach(e => {
     const b = document.createElement("button");
-    b.textContent = e;
+    b.type = "button";
+    b.title = e;
+    b.innerHTML = renderEmoji3dHtml(e, 24);
     b.onclick = () => {
       const inp = document.getElementById("msg-input");
       inp.value += e;
@@ -6729,18 +6766,22 @@ function tgCycleVoiceSpeed(btn, msgId) {
 }
 
 function _tgLinkifyText(txt) {
+  const trimmed = String(txt || "").trim();
+  const pureParts = trimmed ? trimmed.split(_FLUENT_3D_RE).filter(Boolean) : [];
+  const isJumboEmoji = pureParts.length >= 1 && pureParts.length <= 3 && pureParts.every(p => !!_FLUENT_3D_MAP[p]);
+  const emojiSize = isJumboEmoji ? 40 : 21;
   const re = /(https?:\/\/[^\s<>'"()]+|www\.[^\s<>'"()]+)/ig;
   let out = "", last = 0, m;
   while ((m = re.exec(txt)) !== null) {
-    out += esc(txt.slice(last, m.index));
+    out += _renderPlainEscWith3dEmoji(txt.slice(last, m.index), emojiSize);
     const raw = m[0];
     const clean = raw.replace(/[.,;:!?)\]}"']+$/, "");
     const trail = raw.slice(clean.length);
     const href = /^https?:\/\//i.test(clean) ? clean : ("https://" + clean);
-    out += `<a href="${esc(href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(clean)}</a>${esc(trail)}`;
+    out += `<a href="${esc(href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(clean)}</a>${_renderPlainEscWith3dEmoji(trail, emojiSize)}`;
     last = m.index + raw.length;
   }
-  out += esc(txt.slice(last));
+  out += _renderPlainEscWith3dEmoji(txt.slice(last), emojiSize);
   return out;
 }
 function _tgParseYoutubeId(url) {
@@ -7199,7 +7240,7 @@ function _renderMsgReactionsHtml(m) {
     } else {
       innerRight = `<span class="msg-react-cnt">${users.length}</span>`;
     }
-    return `<button type="button" class="msg-react-pill ${isMine ? "mine" : ""}" onclick="event.stopPropagation();toggleMsgReaction(${m.id}, '${esc(r.emoji)}')"><span>${esc(r.emoji)}</span>${innerRight}</button>`;
+    return `<button type="button" class="msg-react-pill ${isMine ? "mine" : ""}" onclick="event.stopPropagation();toggleMsgReaction(${m.id}, '${esc(r.emoji)}')"><span>${renderEmoji3dHtml(r.emoji, 18)}</span>${innerRight}</button>`;
   }).join("");
   return pills ? `<div class="msg-reactions-bar">${pills}</div>` : "";
 }
@@ -7236,10 +7277,10 @@ function _renderCtxReactBar(m, leftMenu, topMenu, mw) {
     if ((r.users || []).some(u => String(u.user_id || "").toUpperCase() === myUid)) mySet.add(r.emoji);
   });
   const mainHtml = _CTX_QUICK_REACTS.map(em =>
-    `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${em}</button>`
+    `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${renderEmoji3dHtml(em, 24)}</button>`
   ).join("");
   const extraHtml = _ctxReactExtraOpen
-    ? `<div class="ctx-react-row extra">${_CTX_EXTRA_REACTS.map(em => `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${em}</button>`).join("")}</div>`
+    ? `<div class="ctx-react-row extra">${_CTX_EXTRA_REACTS.map(em => `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${renderEmoji3dHtml(em, 24)}</button>`).join("")}</div>`
     : "";
   rbar.innerHTML = `
     <div class="ctx-react-row">
@@ -15853,9 +15894,15 @@ function _buildOverlayNode(ov) {
   el.style.textAlign = ov.align || "center";
 
   if (ov.kind === "emoji") {
-    el.style.fontSize = "44px";
-    el.style.lineHeight = "1";
-    el.textContent = ov.text || "❤️";
+    const em = ov.text || "❤️";
+    if (_FLUENT_3D_MAP[em]) {
+      el.style.lineHeight = "1";
+      el.innerHTML = renderEmoji3dHtml(em, 56);
+    } else {
+      el.style.fontSize = "44px";
+      el.style.lineHeight = "1";
+      el.textContent = em;
+    }
   } else if (ov.kind === "badge") {
     el.style.padding = "7px 14px";
     el.style.borderRadius = "14px";
@@ -16013,8 +16060,12 @@ function renderEditorStickersGrid() {
       btn.style.fontWeight = "800";
       btn.style.background = item.bg;
       btn.style.color = "#fff";
+      btn.textContent = item.text;
+    } else if (_FLUENT_3D_MAP[item.text]) {
+      btn.innerHTML = renderEmoji3dHtml(item.text, 30);
+    } else {
+      btn.textContent = item.text;
     }
-    btn.textContent = item.text;
     btn.onclick = () => {
       _csOverlays.push({
         kind: item.kind,

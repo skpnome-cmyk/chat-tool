@@ -1914,6 +1914,15 @@ async def serve_static_asset(filename: str):
     raise HTTPException(status_code=404, detail="Asset not found")
 
 
+@app.get("/static/emoji3d/{filename}")
+async def serve_emoji_3d_asset(filename: str):
+    safe = os.path.basename(filename)
+    p = _find_web_asset(os.path.join("icon", "emoji3d", safe))
+    if p:
+        return FileResponse(p, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+    raise HTTPException(status_code=404, detail="Emoji asset not found")
+
+
 # ==============================================================================
 # API ROUTES
 # ==============================================================================
