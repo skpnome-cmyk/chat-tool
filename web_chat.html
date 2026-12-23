@@ -5349,16 +5349,24 @@ async function doLogin() {
 }
 
 async function doLogout() {
-  endActiveCall(false);
-  cancelVoiceRec();
+  try { if (typeof endActiveCall === "function") endActiveCall(false); } catch(_){}
+  try { if (typeof cancelVoiceRec === "function") cancelVoiceRec(); } catch(_){}
   if (window.AndroidBridge && AndroidBridge.clearUser) {
     try { AndroidBridge.clearUser(); } catch(_){}
   }
-  await disablePushNotifications(true);
   _clearRememberSession(true);
   if (ws) { try { ws.close(); } catch(e){} ws = null; }
   currentUser = null;
   activeTarget = null;
+  try {
+    if (window.location && window.location.search && window.location.search.includes("autologin=")) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } catch(_){}
+  ["privacy-security-modal", "profile-modal", "settings-modal", "admin-otp-modal", "admin-domain-modal", "edit-my-contact-modal", "ps-lock-overlay", "side-menu-backdrop"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = "none";
+  });
   document.body.classList.remove("is-admin", "admin-panel-open");
   const mapBtn = document.getElementById("menu-admin-panel-btn");
   if (mapBtn) mapBtn.style.display = "none";
@@ -5366,6 +5374,13 @@ async function doLogout() {
   if (mwaBtn) mwaBtn.style.display = "none";
   document.getElementById("app-screen").style.display = "none";
   document.getElementById("login-screen").style.display = "flex";
+  // Unsubscribe push in background without blocking instant UI logout
+  try {
+    Promise.race([
+      disablePushNotifications(true),
+      new Promise(r => setTimeout(r, 600))
+    ]).catch(()=>{});
+  } catch(_){}
 }
 
 function enterApp() {
@@ -9598,6 +9613,67 @@ function endActiveCall(notifyPeer, silentTone = false) {
   stopCallCamera();
   try { if (callMicNode) callMicNode.disconnect(); } catch(e){}
   try { if (callMicStream) callMicStream.getTracks().forEach(t => t.stop()); } catch(e){}
+  try { if (callWs) callWs.close(); } catch(e){}
+  callMicNode = callMicStream = callWs = null;
+  setTimeout(_cleanupCallOverlayUI, silentTone ? 0 : 280);
+
+  if (notifyPeer && prev) {
+    if (prev.is_group) {
+      const isSysAdmin = !!(currentUser && currentUser.user_id === "ADMIN");
+      const payload = {
+        action: isSysAdmin ? "group_call_end" : "group_call_leave",
+        group_id: prev.group_id,
+        room_id: prev.room_id || "",
+        end_all: isSysAdmin
+      };
+      if (ws && ws.readyState === 1) {
+        try { ws.send(JSON.stringify(payload)); } catch(_){}
+      }
+      if (currentUser) {
+        fetch(`/api/groups/${encodeURIComponent(prev.group_id)}/call/end`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            user_id: currentUser.user_id,
+            room_id: prev.room_id || "",
+            end_all: isSysAdmin
+          })
+        }).catch(() => {});
+      }
+      return;
+    }
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify({ action: "call_end", target_id: prev.peer_id, room_id: prev.room_id })); } catch(_){}
+    }
+    // Also send reliable HTTP /api/call/end (keepalive) so cancel NEVER gets lost if WS blipped!
+    if (currentUser) {
+      fetch("/api/call/end", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({ user_id: currentUser.user_id, target_id: prev.peer_id, room_id: prev.room_id })
+      }).catch(() => {});
+    }
+  }
+}
+
+// =============================================================================
+// UTILITIES (EMOJI, LIGHTBOX, LOCATION, SEARCH, FRIENDS, GROUPS, PROFILE)
+// =============================================================================
+function toggleEmoji() {
+  const box = document.getElementById("emoji-popup");
+  box.style.display = box.style.display === "grid" ? "none" : "grid";
+}
+let _lbItems = [];
+let _lbIndex = 0;
+let _lbZoomLevel = 1;
+let _lbRotDeg = 0;
+
+function _lbApplyTransform() {
+  const img = document.getElementById("lb-img");
+  if (img) img.style.transform = `scale(${_lbZoomLevel}) rotate(${_lbRotDeg}deg)`;
+  const zp = document.getElementById("lb-zpct");
   if (zp) zp.textContent = Math.round(_lbZoomLevel * 100) + "%";
 }
 function lbZoom(delta) {
