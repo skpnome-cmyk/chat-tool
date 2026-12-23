@@ -369,6 +369,7 @@ def init_db():
             ("two_step_enabled", "INTEGER DEFAULT 0"),
             ("two_step_hash", "TEXT DEFAULT ''"),
             ("two_step_hint", "TEXT DEFAULT ''"),
+            ("two_step_email", "TEXT DEFAULT ''"),
             ("auto_delete_hours", "INTEGER DEFAULT 0"),
             ("passcode_enabled", "INTEGER DEFAULT 0"),
             ("passcode_hash", "TEXT DEFAULT ''"),
@@ -2115,6 +2116,7 @@ class PrivacySecurityUpdateReq(BaseModel):
     two_step_enabled: Optional[bool] = None
     two_step_password: Optional[str] = None
     two_step_hint: Optional[str] = None
+    two_step_email: Optional[str] = None
     auto_delete_hours: Optional[int] = None
     passcode_enabled: Optional[bool] = None
     passcode: Optional[str] = None
@@ -2153,6 +2155,7 @@ async def get_privacy_security_api(user_id: str):
                    COALESCE(email_verified,0) AS email_verified,
                    COALESCE(two_step_enabled,0) AS two_step_enabled,
                    COALESCE(two_step_hint,'') AS two_step_hint,
+                   COALESCE(two_step_email,'') AS two_step_email,
                    COALESCE(auto_delete_hours,0) AS auto_delete_hours,
                    COALESCE(passcode_enabled,0) AS passcode_enabled,
                    COALESCE(passkeys_json,'[]') AS passkeys_json,
@@ -2195,6 +2198,7 @@ async def get_privacy_security_api(user_id: str):
         "ok": True,
         "two_step_enabled": bool(row["two_step_enabled"]),
         "two_step_hint": row["two_step_hint"] or "",
+        "two_step_email": row["two_step_email"] or "",
         "auto_delete_hours": int(row["auto_delete_hours"] or 0),
         "passcode_enabled": bool(row["passcode_enabled"]),
         "passkeys": passkeys,
@@ -2242,8 +2246,18 @@ async def update_privacy_security_api(req: PrivacySecurityUpdateReq):
                     )
                 else:
                     cur.execute("UPDATE users SET two_step_enabled = 1 WHERE user_id = ?", (uid,))
+                if req.two_step_email is not None:
+                    cur.execute(
+                        "UPDATE users SET two_step_email = ? WHERE user_id = ?",
+                        ((req.two_step_email or "").strip()[:120], uid),
+                    )
             else:
-                cur.execute("UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '' WHERE user_id = ?", (uid,))
+                cur.execute("UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '', two_step_email = '' WHERE user_id = ?", (uid,))
+        elif req.two_step_email is not None:
+            cur.execute(
+                "UPDATE users SET two_step_email = ? WHERE user_id = ?",
+                ((req.two_step_email or "").strip()[:120], uid),
+            )
         if req.auto_delete_hours is not None:
             hrs = max(0, int(req.auto_delete_hours))
             cur.execute("UPDATE users SET auto_delete_hours = ? WHERE user_id = ?", (hrs, uid))
@@ -4650,6 +4664,7 @@ class PrivacySecurityUpdateReq(BaseModel):
     two_step_enabled: Optional[bool] = None
     two_step_password: Optional[str] = None
     two_step_hint: Optional[str] = None
+    two_step_email: Optional[str] = None
     auto_delete_hours: Optional[int] = None
     passcode_enabled: Optional[bool] = None
     passcode: Optional[str] = None
@@ -4688,6 +4703,7 @@ async def get_privacy_security_api(user_id: str):
                    COALESCE(email_verified,0) AS email_verified,
                    COALESCE(two_step_enabled,0) AS two_step_enabled,
                    COALESCE(two_step_hint,'') AS two_step_hint,
+                   COALESCE(two_step_email,'') AS two_step_email,
                    COALESCE(auto_delete_hours,0) AS auto_delete_hours,
                    COALESCE(passcode_enabled,0) AS passcode_enabled,
                    COALESCE(passkeys_json,'[]') AS passkeys_json,
@@ -4730,6 +4746,7 @@ async def get_privacy_security_api(user_id: str):
         "ok": True,
         "two_step_enabled": bool(row["two_step_enabled"]),
         "two_step_hint": row["two_step_hint"] or "",
+        "two_step_email": row["two_step_email"] or "",
         "auto_delete_hours": int(row["auto_delete_hours"] or 0),
         "passcode_enabled": bool(row["passcode_enabled"]),
         "passkeys": passkeys,
@@ -4777,8 +4794,18 @@ async def update_privacy_security_api(req: PrivacySecurityUpdateReq):
                     )
                 else:
                     cur.execute("UPDATE users SET two_step_enabled = 1 WHERE user_id = ?", (uid,))
+                if req.two_step_email is not None:
+                    cur.execute(
+                        "UPDATE users SET two_step_email = ? WHERE user_id = ?",
+                        ((req.two_step_email or "").strip()[:120], uid),
+                    )
             else:
-                cur.execute("UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '' WHERE user_id = ?", (uid,))
+                cur.execute("UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '', two_step_email = '' WHERE user_id = ?", (uid,))
+        elif req.two_step_email is not None:
+            cur.execute(
+                "UPDATE users SET two_step_email = ? WHERE user_id = ?",
+                ((req.two_step_email or "").strip()[:120], uid),
+            )
         if req.auto_delete_hours is not None:
             hrs = max(0, int(req.auto_delete_hours))
             cur.execute("UPDATE users SET auto_delete_hours = ? WHERE user_id = ?", (hrs, uid))

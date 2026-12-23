@@ -4440,13 +4440,29 @@
       <!-- SUB-VIEW 1: TWO-STEP VERIFICATION -->
       <div class="ps-subview" id="ps-sub-2fa">
         <div class="ps-emblem"><img src="/static/asset/app_icon.png" alt="Siv Mey Chat" /></div>
-        <div id="ps-2fa-heading" style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Create a Password</div>
-        <div style="text-align:center;font-size:12px;opacity:0.72;margin-bottom:16px;">Protect your account with an additional Two-Step Verification password when logging in.</div>
-        <input id="ps-2fa-pw" type="password" placeholder="Enter password" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:10px;outline:none;box-sizing:border-box;" />
-        <input id="ps-2fa-hint" type="text" placeholder="Password hint (optional)" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;font-size:13.5px;margin-bottom:16px;outline:none;box-sizing:border-box;" />
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;">
-          <button type="button" id="ps-2fa-off-btn" onclick="disablePsTwoStep()" style="display:none;padding:10px 14px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer;">Turn Off</button>
-          <button type="button" onclick="savePsTwoStep()" style="margin-left:auto;width:48px;height:48px;border-radius:50%;border:none;background:#1877f2;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">→</button>
+        <!-- STEP 1: Password & Hint -->
+        <div id="ps-2fa-step1" style="display:flex;flex-direction:column;flex:1;">
+          <div id="ps-2fa-heading" style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Create a Password</div>
+          <div id="ps-2fa-cur-email" style="display:none;text-align:center;font-size:12px;color:#38bdf8;margin-bottom:8px;"></div>
+          <div style="text-align:center;font-size:12px;opacity:0.72;margin-bottom:14px;">Protect your account with an additional Two-Step Verification password when logging in.</div>
+          <input id="ps-2fa-pw" type="password" placeholder="Enter password" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:10px;outline:none;box-sizing:border-box;" />
+          <input id="ps-2fa-hint" type="text" placeholder="Password hint (optional)" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;font-size:13.5px;margin-bottom:16px;outline:none;box-sizing:border-box;" />
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;flex-wrap:wrap;">
+            <button type="button" id="ps-2fa-off-btn" onclick="disablePsTwoStep()" style="display:none;padding:10px 12px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;">Turn Off</button>
+            <button type="button" id="ps-2fa-edit-email-btn" onclick="goPsTwoStepEmail(false)" style="display:none;padding:10px 12px;border:none;border-radius:10px;background:rgba(56,189,248,0.18);color:#38bdf8;font-size:12.5px;font-weight:800;cursor:pointer;">📧 Change Recovery Email</button>
+            <button type="button" onclick="nextPsTwoStepEmailStep()" style="margin-left:auto;width:48px;height:48px;border-radius:50%;border:none;background:#1877f2;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">→</button>
+          </div>
+        </div>
+        <!-- STEP 2: Recovery Email (Add Email / Skip Email) -->
+        <div id="ps-2fa-step2" style="display:none;flex-direction:column;flex:1;">
+          <div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Recovery Email</div>
+          <div style="text-align:center;font-size:12px;opacity:0.75;margin-bottom:14px;line-height:1.45;">Please enter an email address to recover your password if you forget it — or tap <b>Skip Email</b>.</div>
+          <input id="ps-2fa-email" type="email" placeholder="Your recovery email (e.g. name@gmail.com)" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:14px;outline:none;box-sizing:border-box;" />
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;">
+            <button type="button" onclick="backPsTwoStepStep1()" style="padding:10px 12px;border:none;border-radius:10px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;font-size:13px;cursor:pointer;">← Back</button>
+            <button type="button" id="ps-2fa-skip-btn" onclick="savePsTwoStep(true)" style="padding:10px 13px;border:none;border-radius:10px;background:rgba(148,163,184,0.28);color:inherit;font-weight:800;font-size:13px;cursor:pointer;">Skip Email</button>
+            <button type="button" id="ps-2fa-add-email-btn" onclick="savePsTwoStep(false)" style="padding:10px 15px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-weight:800;font-size:13px;cursor:pointer;">Add Email</button>
+          </div>
         </div>
       </div>
 
@@ -16613,6 +16629,18 @@ function openPsSubView(view) {
     document.getElementById("ps-2fa-hint").value = _psState.two_step_hint || "";
     document.getElementById("ps-2fa-heading").textContent = _psState.two_step_enabled ? "Two-Step Verification is On" : "Create a Password";
     document.getElementById("ps-2fa-off-btn").style.display = _psState.two_step_enabled ? "inline-block" : "none";
+    const edEmBtn = document.getElementById("ps-2fa-edit-email-btn");
+    if (edEmBtn) edEmBtn.style.display = _psState.two_step_enabled ? "inline-block" : "none";
+    const curEmEl = document.getElementById("ps-2fa-cur-email");
+    if (curEmEl) {
+      if (_psState.two_step_enabled) {
+        curEmEl.style.display = "block";
+        curEmEl.textContent = _psState.two_step_email ? ("📧 Recovery Email: " + _psState.two_step_email) : "📧 Recovery Email: Not set (Skipped)";
+      } else {
+        curEmEl.style.display = "none";
+      }
+    }
+    backPsTwoStepStep1();
   } else if (view === "autodel") {
     const h = Number(_psState.auto_delete_hours || 0);
     [0, 24, 168, 720].forEach(v => {
@@ -16637,19 +16665,58 @@ function openPsSubView(view) {
   }
 }
 
-async function savePsTwoStep() {
-  const pw = document.getElementById("ps-2fa-pw").value.trim();
-  const hint = document.getElementById("ps-2fa-hint").value.trim();
+let _ps2faEmailOnly = false;
+function backPsTwoStepStep1() {
+  _ps2faEmailOnly = false;
+  const s1 = document.getElementById("ps-2fa-step1");
+  const s2 = document.getElementById("ps-2fa-step2");
+  if (s1) s1.style.display = "flex";
+  if (s2) s2.style.display = "none";
+}
+function goPsTwoStepEmail(needPw) {
+  _ps2faEmailOnly = !needPw;
+  const s1 = document.getElementById("ps-2fa-step1");
+  const s2 = document.getElementById("ps-2fa-step2");
+  const emInp = document.getElementById("ps-2fa-email");
+  if (emInp) emInp.value = _psState.two_step_email || (currentUser && currentUser.email) || "";
+  if (s1) s1.style.display = "none";
+  if (s2) s2.style.display = "flex";
+}
+function nextPsTwoStepEmailStep() {
+  const pw = (document.getElementById("ps-2fa-pw")?.value || "").trim();
   if (!pw || pw.length < 3) { appAlert("Please enter a 2FA password (min 3 characters)."); return; }
+  goPsTwoStepEmail(true);
+}
+async function savePsTwoStep(skipEmail) {
+  const pw = (document.getElementById("ps-2fa-pw")?.value || "").trim();
+  const hint = (document.getElementById("ps-2fa-hint")?.value || "").trim();
+  if (!_ps2faEmailOnly && (!pw || pw.length < 3)) {
+    backPsTwoStepStep1();
+    appAlert("Please enter a 2FA password (min 3 characters).");
+    return;
+  }
+  let recEmail = "";
+  if (!skipEmail) {
+    recEmail = (document.getElementById("ps-2fa-email")?.value || "").trim();
+    if (!recEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recEmail)) {
+      appAlert("Please enter a valid recovery email or tap Skip Email.");
+      return;
+    }
+  }
+  const payload = { user_id: currentUser.user_id, two_step_enabled: true, two_step_email: recEmail };
+  if (pw && pw.length >= 3) {
+    payload.two_step_password = pw;
+    payload.two_step_hint = hint;
+  }
   const res = await fetch("/api/privacy_security/update", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: currentUser.user_id, two_step_enabled: true, two_step_password: pw, two_step_hint: hint })
+    body: JSON.stringify(payload)
   });
   if (res.ok) {
     _psState = await res.json();
     renderPrivacySecurityHub();
     showPsMainView();
-    appAlert("✅ Two-Step Verification enabled!");
+    appAlert(recEmail ? `✅ Two-Step Verification enabled with Recovery Email (${recEmail})!` : "✅ Two-Step Verification enabled (Email skipped)!");
   }
 }
 
