@@ -2870,6 +2870,50 @@
     </div>
   </div>
 
+  <!-- TWO-STEP VERIFICATION LOGIN & RESET MODAL -->
+  <div id="login-2fa-modal" style="display:none;position:fixed;inset:0;z-index:1250;background:rgba(15,23,42,0.88);align-items:center;justify-content:center;padding:18px;">
+    <div style="width:100%;max-width:380px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:16px;padding:22px 20px;box-shadow:0 20px 55px rgba(0,0,0,0.6);">
+      <div style="width:62px;height:62px;border-radius:50%;overflow:hidden;margin:0 auto 10px;background:rgba(56,189,248,0.12);padding:6px;border:1px solid rgba(56,189,248,0.35);">
+        <img src="/static/asset/app_icon.png" alt="Siv Mey Chat" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />
+      </div>
+      <!-- VIEW 1: ENTER 2FA PASSWORD -->
+      <div id="l2fa-view-pw">
+        <div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:4px;">🛡️ Two-Step Verification</div>
+        <div id="l2fa-hint-lbl" style="text-align:center;font-size:12.5px;color:#38bdf8;margin-bottom:12px;"></div>
+        <input id="l2fa-pw" type="password" placeholder="Enter Two-Step Password" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.45);color:#fff;font-size:14px;margin-bottom:8px;outline:none;box-sizing:border-box;" onkeydown="if(event.key==='Enter')submitLogin2faPw()" />
+        <div id="l2fa-err" style="font-size:12.5px;color:#f87171;min-height:18px;margin-bottom:10px;font-weight:600;"></div>
+        <button type="button" onclick="submitLogin2faPw()" style="width:100%;padding:11px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-weight:800;font-size:14px;cursor:pointer;margin-bottom:8px;">✅ Verify &amp; Login</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
+          <button type="button" id="l2fa-try-btn" onclick="openLogin2faTryAnother()" style="background:none;border:none;color:#38bdf8;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;padding:4px 0;">Try Another (Email OTP / Reset)</button>
+          <button type="button" onclick="closeLogin2faModal()" style="background:none;border:none;color:#94a3b8;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 0;">Cancel</button>
+        </div>
+      </div>
+      <!-- VIEW 2: TRY ANOTHER (CONFIRM EMAIL OTP OR RESET 2FA) -->
+      <div id="l2fa-view-otp" style="display:none;">
+        <div style="text-align:center;font-size:16.5px;font-weight:800;margin-bottom:6px;">📧 Try Another Way</div>
+        <div style="text-align:center;font-size:12px;opacity:0.78;margin-bottom:12px;">Confirm OTP sent to your Recovery Email to Login or Reset Two-Step Verification password.</div>
+        <button type="button" id="l2fa-send-otp-btn" onclick="sendLogin2faEmailOtp()" style="width:100%;padding:10px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;margin-bottom:8px;">📤 Send OTP to Recovery Email</button>
+        <div id="l2fa-otp-status" style="font-size:12px;min-height:18px;margin-bottom:8px;font-weight:600;color:#38bdf8;"></div>
+        <input id="l2fa-otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="🔢 Enter 6-digit OTP" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.45);color:#fff;font-size:14px;margin-bottom:10px;outline:none;box-sizing:border-box;" />
+        <button type="button" onclick="submitLogin2faWithOtp()" style="width:100%;padding:10px;border:none;border-radius:10px;background:#16a34a;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;margin-bottom:8px;">✅ Confirm OTP &amp; Login</button>
+        <button type="button" onclick="openLogin2faResetStep()" style="width:100%;padding:10px;border:none;border-radius:10px;background:#d97706;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;margin-bottom:8px;">🔑 Reset Two-Step Verification</button>
+        <button type="button" onclick="showLogin2faView('pw')" style="width:100%;padding:8px;border:none;border-radius:10px;background:rgba(148,163,184,0.2);color:#e2e8f0;font-weight:700;font-size:12.5px;cursor:pointer;">← Back to Password</button>
+      </div>
+      <!-- VIEW 3: CREATE NEW 2FA PASSWORD AFTER OTP -->
+      <div id="l2fa-view-reset" style="display:none;">
+        <div style="text-align:center;font-size:16.5px;font-weight:800;margin-bottom:6px;">🔑 Create New 2FA Password</div>
+        <div style="text-align:center;font-size:12px;opacity:0.75;margin-bottom:12px;">Enter your OTP confirmation code and set a new Two-Step Verification password.</div>
+        <input id="l2fa-reset-otp" type="text" inputmode="numeric" maxlength="6" placeholder="🔢 Confirm OTP Code (6 digits)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.4);background:rgba(15,23,42,0.45);color:#fff;font-size:13.5px;margin-bottom:8px;outline:none;box-sizing:border-box;" />
+        <input id="l2fa-reset-pw" type="password" placeholder="New 2FA Password (min 3 chars)" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.45);color:#fff;font-size:13.5px;margin-bottom:8px;outline:none;box-sizing:border-box;" />
+        <input id="l2fa-reset-pw2" type="password" placeholder="Confirm New 2FA Password" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.45);color:#fff;font-size:13.5px;margin-bottom:8px;outline:none;box-sizing:border-box;" />
+        <input id="l2fa-reset-hint" type="text" placeholder="New Password Hint (Optional)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.35);color:#fff;font-size:13px;margin-bottom:8px;outline:none;box-sizing:border-box;" />
+        <div id="l2fa-reset-err" style="font-size:12px;color:#f87171;min-height:16px;margin-bottom:8px;font-weight:600;"></div>
+        <button type="button" onclick="submitLogin2faReset()" style="width:100%;padding:10px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-weight:800;font-size:14px;cursor:pointer;margin-bottom:8px;">✅ Save New Password &amp; Login</button>
+        <button type="button" onclick="showLogin2faView('otp')" style="width:100%;padding:8px;border:none;border-radius:10px;background:rgba(148,163,184,0.2);color:#e2e8f0;font-weight:700;font-size:12.5px;cursor:pointer;">← Back</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MAIN CHAT APP -->
   <div id="app-screen">
     <div id="friend-req-toast" style="display:none;position:fixed;top:14px;right:14px;max-width:310px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.45);z-index:10020;cursor:pointer;">
@@ -4440,28 +4484,51 @@
       <!-- SUB-VIEW 1: TWO-STEP VERIFICATION -->
       <div class="ps-subview" id="ps-sub-2fa">
         <div class="ps-emblem"><img src="/static/asset/app_icon.png" alt="Siv Mey Chat" /></div>
-        <!-- STEP 1: Password & Hint -->
+        <!-- TURN ON STEP 1: Enter Password + Confirm Password + Hint -->
         <div id="ps-2fa-step1" style="display:flex;flex-direction:column;flex:1;">
-          <div id="ps-2fa-heading" style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Create a Password</div>
-          <div id="ps-2fa-cur-email" style="display:none;text-align:center;font-size:12px;color:#38bdf8;margin-bottom:8px;"></div>
-          <div style="text-align:center;font-size:12px;opacity:0.72;margin-bottom:14px;">Protect your account with an additional Two-Step Verification password when logging in.</div>
-          <input id="ps-2fa-pw" type="password" placeholder="Enter password" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:10px;outline:none;box-sizing:border-box;" />
-          <input id="ps-2fa-hint" type="text" placeholder="Password hint (optional)" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;font-size:13.5px;margin-bottom:16px;outline:none;box-sizing:border-box;" />
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;flex-wrap:wrap;">
-            <button type="button" id="ps-2fa-off-btn" onclick="disablePsTwoStep()" style="display:none;padding:10px 12px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;">Turn Off</button>
-            <button type="button" id="ps-2fa-edit-email-btn" onclick="goPsTwoStepEmail(false)" style="display:none;padding:10px 12px;border:none;border-radius:10px;background:rgba(56,189,248,0.18);color:#38bdf8;font-size:12.5px;font-weight:800;cursor:pointer;">📧 Change Recovery Email</button>
-            <button type="button" onclick="nextPsTwoStepEmailStep()" style="margin-left:auto;width:48px;height:48px;border-radius:50%;border:none;background:#1877f2;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">→</button>
+          <div id="ps-2fa-heading" style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Turn On Two-Step Verification</div>
+          <div style="text-align:center;font-size:12px;opacity:0.72;margin-bottom:14px;">Create a password, confirm it, and confirm your Recovery Email via OTP to turn On.</div>
+          <input id="ps-2fa-pw" type="password" placeholder="Enter Password (min 3 chars)" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:9px;outline:none;box-sizing:border-box;" />
+          <input id="ps-2fa-pw2" type="password" placeholder="Confirm Password" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:9px;outline:none;box-sizing:border-box;" />
+          <input id="ps-2fa-hint" type="text" placeholder="Password Hint (Optional)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.22);color:inherit;font-size:13.5px;margin-bottom:14px;outline:none;box-sizing:border-box;" />
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:auto;">
+            <button type="button" onclick="nextPsTwoStepEmailStep()" style="padding:10px 18px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;">Next →</button>
           </div>
         </div>
-        <!-- STEP 2: Recovery Email (Add Email / Skip Email) -->
+        <!-- TURN ON STEP 2: Enter Email -> Add Email (Send OTP) -> Confirm OTP Email -> Save -->
         <div id="ps-2fa-step2" style="display:none;flex-direction:column;flex:1;">
-          <div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Recovery Email</div>
-          <div style="text-align:center;font-size:12px;opacity:0.75;margin-bottom:14px;line-height:1.45;">Please enter an email address to recover your password if you forget it — or tap <b>Skip Email</b>.</div>
-          <input id="ps-2fa-email" type="email" placeholder="Your recovery email (e.g. name@gmail.com)" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:14px;outline:none;box-sizing:border-box;" />
+          <div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Confirm Email</div>
+          <div style="text-align:center;font-size:12px;opacity:0.75;margin-bottom:12px;">Enter your email, click <b>Add Email</b> to receive OTP, enter the 6-digit code, then tap <b>Save</b>.</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input id="ps-2fa-email" type="email" placeholder="Enter Email (e.g. name@gmail.com)" style="flex:1;min-width:0;padding:10px 11px;border-radius:10px;border:1.5px solid #0284c7;background:rgba(15,23,42,0.28);color:inherit;font-size:13.5px;outline:none;box-sizing:border-box;" />
+            <button type="button" id="ps-2fa-add-email-btn" onclick="sendPs2faEnableOtp()" style="padding:10px 12px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">Add Email</button>
+          </div>
+          <div id="ps-2fa-enable-status" style="font-size:12px;color:#38bdf8;min-height:18px;margin-bottom:8px;font-weight:600;"></div>
+          <input id="ps-2fa-otp" type="text" inputmode="numeric" maxlength="6" placeholder="🔢 Confirm OTP Email (6 digits)" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid rgba(148,163,184,0.4);background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:14px;outline:none;box-sizing:border-box;" />
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;">
-            <button type="button" onclick="backPsTwoStepStep1()" style="padding:10px 12px;border:none;border-radius:10px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;font-size:13px;cursor:pointer;">← Back</button>
-            <button type="button" id="ps-2fa-skip-btn" onclick="savePsTwoStep(true)" style="padding:10px 13px;border:none;border-radius:10px;background:rgba(148,163,184,0.28);color:inherit;font-weight:800;font-size:13px;cursor:pointer;">Skip Email</button>
-            <button type="button" id="ps-2fa-add-email-btn" onclick="savePsTwoStep(false)" style="padding:10px 15px;border:none;border-radius:10px;background:#1877f2;color:#fff;font-weight:800;font-size:13px;cursor:pointer;">Add Email</button>
+            <button type="button" onclick="backPsTwoStepStep1()" style="padding:10px 14px;border:none;border-radius:10px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;font-size:13px;cursor:pointer;">← Back</button>
+            <button type="button" id="ps-2fa-save-btn" onclick="savePsTwoStep()" style="padding:10px 20px;border:none;border-radius:10px;background:#16a34a;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;">✅ Save</button>
+          </div>
+        </div>
+        <!-- TURN OFF STEP 1: Enter Current Password -->
+        <div id="ps-2fa-off-step1" style="display:none;flex-direction:column;flex:1;">
+          <div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:4px;">Turn Off Two-Step Verification</div>
+          <div id="ps-2fa-cur-email" style="text-align:center;font-size:12px;color:#38bdf8;margin-bottom:10px;"></div>
+          <div style="text-align:center;font-size:12px;opacity:0.74;margin-bottom:14px;">Enter your current 2FA password and confirm OTP sent to your Recovery Email to turn Off.</div>
+          <input id="ps-2fa-off-pw" type="password" placeholder="Enter Current 2FA Password" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #dc2626;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:14px;outline:none;box-sizing:border-box;" />
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:auto;">
+            <button type="button" id="ps-2fa-off-next-btn" onclick="sendPs2faDisableOtp()" style="padding:10px 18px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;">Next: Confirm OTP →</button>
+          </div>
+        </div>
+        <!-- TURN OFF STEP 2: Confirm OTP Email -> Save -->
+        <div id="ps-2fa-off-step2" style="display:none;flex-direction:column;flex:1;">
+          <div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:6px;">Confirm OTP Email</div>
+          <div id="ps-2fa-off-status" style="font-size:12px;color:#38bdf8;min-height:20px;margin-bottom:10px;text-align:center;font-weight:600;"></div>
+          <input id="ps-2fa-off-otp" type="text" inputmode="numeric" maxlength="6" placeholder="🔢 Enter Code OTP (6 digits)" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #dc2626;background:rgba(15,23,42,0.28);color:inherit;font-size:14px;margin-bottom:10px;outline:none;box-sizing:border-box;" />
+          <button type="button" onclick="sendPs2faDisableOtp(true)" style="align-self:flex-start;background:none;border:none;color:#38bdf8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;margin-bottom:12px;">Resend OTP Code</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;">
+            <button type="button" onclick="backPsTwoStepOffStep1()" style="padding:10px 14px;border:none;border-radius:10px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;font-size:13px;cursor:pointer;">← Back</button>
+            <button type="button" id="ps-2fa-off-save-btn" onclick="disablePsTwoStep()" style="padding:10px 18px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;">✅ Save (Turn Off)</button>
           </div>
         </div>
       </div>
@@ -5068,6 +5135,193 @@ function showIosProfileTip() {
   }, 900);
 }
 
+let _pending2faLogin = null;
+
+function _completeLoginSuccess(data, remember) {
+  currentUser = data.user;
+  if (remember) {
+    _saveRememberSession(currentUser.user_id, data.token || "");
+  } else {
+    _clearRememberSession(false);
+  }
+  const pwEl = document.getElementById("login-pw-input");
+  if (pwEl) pwEl.value = "";
+  closeLogin2faModal();
+  enterApp();
+}
+
+function showLogin2faView(v) {
+  ["pw", "otp", "reset"].forEach((k) => {
+    const el = document.getElementById("l2fa-view-" + k);
+    if (el) el.style.display = (k === v) ? "block" : "none";
+  });
+}
+
+function openLogin2faModal(uid, pw, remember, hint) {
+  _pending2faLogin = { uid, pw, remember, hint: hint || "" };
+  const hEl = document.getElementById("l2fa-hint-lbl");
+  if (hEl) hEl.textContent = hint ? ("Hint: " + hint) : "Enter your Two-Step Verification password";
+  const pwIn = document.getElementById("l2fa-pw");
+  if (pwIn) pwIn.value = "";
+  const err = document.getElementById("l2fa-err");
+  if (err) err.textContent = "";
+  const oSt = document.getElementById("l2fa-otp-status");
+  if (oSt) oSt.textContent = "";
+  const oc = document.getElementById("l2fa-otp-code");
+  if (oc) oc.value = "";
+  showLogin2faView("pw");
+  const m = document.getElementById("login-2fa-modal");
+  if (m) m.style.display = "flex";
+  setTimeout(() => { try { pwIn && pwIn.focus(); } catch(_){} }, 50);
+}
+
+function closeLogin2faModal() {
+  const m = document.getElementById("login-2fa-modal");
+  if (m) m.style.display = "none";
+  _pending2faLogin = null;
+}
+
+async function submitLogin2faPw() {
+  if (!_pending2faLogin) return;
+  const tfaPw = (document.getElementById("l2fa-pw")?.value || "").trim();
+  const err = document.getElementById("l2fa-err");
+  if (!tfaPw) { if (err) err.textContent = "Please enter Two-Step Password!"; return; }
+  if (err) err.textContent = "";
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        user_id: _pending2faLogin.uid,
+        password: _pending2faLogin.pw,
+        remember: _pending2faLogin.remember,
+        two_step_password: tfaPw
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (err) err.textContent = "❌ " + (data.detail || "Wrong 2FA password!") + " — Tap 'Try Another' below to use Email OTP.";
+      return;
+    }
+    _completeLoginSuccess(data, _pending2faLogin.remember);
+  } catch (e) {
+    if (err) err.textContent = "Connection error!";
+  }
+}
+
+function openLogin2faTryAnother() {
+  showLogin2faView("otp");
+}
+
+async function sendLogin2faEmailOtp() {
+  if (!_pending2faLogin) return;
+  const btn = document.getElementById("l2fa-send-otp-btn");
+  const st = document.getElementById("l2fa-otp-status");
+  if (btn) btn.disabled = true;
+  if (st) { st.style.color = "#38bdf8"; st.textContent = "⏳ Sending OTP to your Recovery Email..."; }
+  try {
+    const res = await fetch("/api/otp/send", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: _pending2faLogin.uid, channel: "email", purpose: "two_step_reset" })
+    });
+    const d = await res.json();
+    if (res.ok) {
+      if (st) { st.style.color = "#4ade80"; st.textContent = d.message || "✅ OTP sent to Recovery Email!"; }
+    } else {
+      if (st) { st.style.color = "#f87171"; st.textContent = "❌ " + (d.detail || "Failed to send OTP"); }
+    }
+  } catch (e) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "❌ Error: " + e.message; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function submitLogin2faWithOtp() {
+  if (!_pending2faLogin) return;
+  const code = (document.getElementById("l2fa-otp-code")?.value || "").trim();
+  const st = document.getElementById("l2fa-otp-status");
+  if (!code || code.length !== 6) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "Please enter the 6-digit OTP code!"; }
+    return;
+  }
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        user_id: _pending2faLogin.uid,
+        password: _pending2faLogin.pw,
+        remember: _pending2faLogin.remember,
+        two_step_otp: code
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (st) { st.style.color = "#f87171"; st.textContent = "❌ " + (data.detail || "Invalid OTP code!"); }
+      return;
+    }
+    _completeLoginSuccess(data, _pending2faLogin.remember);
+  } catch (e) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "❌ Connection error!"; }
+  }
+}
+
+function openLogin2faResetStep() {
+  const c1 = (document.getElementById("l2fa-otp-code")?.value || "").trim();
+  const rc = document.getElementById("l2fa-reset-otp");
+  if (rc) rc.value = c1;
+  const err = document.getElementById("l2fa-reset-err");
+  if (err) err.textContent = "";
+  showLogin2faView("reset");
+}
+
+async function submitLogin2faReset() {
+  if (!_pending2faLogin) return;
+  const code = (document.getElementById("l2fa-reset-otp")?.value || "").trim();
+  const np1 = (document.getElementById("l2fa-reset-pw")?.value || "").trim();
+  const np2 = (document.getElementById("l2fa-reset-pw2")?.value || "").trim();
+  const nhint = (document.getElementById("l2fa-reset-hint")?.value || "").trim();
+  const err = document.getElementById("l2fa-reset-err");
+  if (!code || code.length !== 6) { if (err) err.textContent = "Please enter 6-digit OTP code!"; return; }
+  if (!np1 || np1.length < 3) { if (err) err.textContent = "New 2FA Password min 3 chars!"; return; }
+  if (np1 !== np2) { if (err) err.textContent = "Passwords do not match!"; return; }
+  if (err) err.textContent = "";
+  try {
+    const res = await fetch("/api/two_step/reset", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        user_id: _pending2faLogin.uid,
+        password: _pending2faLogin.pw,
+        otp_code: code,
+        new_two_step_password: np1,
+        new_two_step_hint: nhint
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      if (err) err.textContent = "❌ " + (d.detail || "Reset failed!");
+      return;
+    }
+    const loginRes = await fetch("/api/login", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        user_id: _pending2faLogin.uid,
+        password: _pending2faLogin.pw,
+        remember: _pending2faLogin.remember,
+        two_step_password: np1
+      })
+    });
+    const loginData = await loginRes.json();
+    if (loginRes.ok) {
+      _completeLoginSuccess(loginData, _pending2faLogin.remember);
+    } else {
+      closeLogin2faModal();
+      document.getElementById("login-error").textContent = "✅ 2FA Password Reset! Please login.";
+    }
+  } catch (e) {
+    if (err) err.textContent = "Connection error!";
+  }
+}
+
 async function doLogin() {
   const uid = document.getElementById("login-id-input").value.trim().toUpperCase();
   const pw = document.getElementById("login-pw-input").value.trim();
@@ -5077,30 +5331,18 @@ async function doLogin() {
   if (!uid) { errEl.textContent = "សូមបញ្ចូល Account ID!"; return; }
   if (!pw) { errEl.textContent = "សូមបញ្ចូល Password!"; return; }
   try {
-    let res = await fetch("/api/login", {
+    const res = await fetch("/api/login", {
       method: "POST", headers: {"Content-Type":"application/json"},
       body: JSON.stringify({ user_id: uid, password: pw, remember })
     });
-    let data = await res.json();
+    const data = await res.json();
     if (!res.ok && data.detail && String(data.detail).startsWith("2FA_REQUIRED:")) {
       const hint = String(data.detail).slice("2FA_REQUIRED:".length);
-      const tfaPw = await appPrompt("🛡️ Two-Step Verification" + (hint ? ` (Hint: ${hint})` : ""), "", "Enter Two-Step Password...");
-      if (!tfaPw) { errEl.textContent = "Two-Step Verification required!"; return; }
-      res = await fetch("/api/login", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({ user_id: uid, password: pw, remember, two_step_password: tfaPw })
-      });
-      data = await res.json();
+      openLogin2faModal(uid, pw, remember, hint);
+      return;
     }
     if (!res.ok) { errEl.textContent = data.detail || "Login failed"; return; }
-    currentUser = data.user;
-    if (remember) {
-      _saveRememberSession(currentUser.user_id, data.token || "");
-    } else {
-      _clearRememberSession(false);
-    }
-    document.getElementById("login-pw-input").value = "";
-    enterApp();
+    _completeLoginSuccess(data, remember);
   } catch (e) {
     errEl.textContent = "មិនអាចភ្ជាប់ទៅ Server បានទេ!";
   }
@@ -9356,67 +9598,6 @@ function endActiveCall(notifyPeer, silentTone = false) {
   stopCallCamera();
   try { if (callMicNode) callMicNode.disconnect(); } catch(e){}
   try { if (callMicStream) callMicStream.getTracks().forEach(t => t.stop()); } catch(e){}
-  try { if (callWs) callWs.close(); } catch(e){}
-  callMicNode = callMicStream = callWs = null;
-  setTimeout(_cleanupCallOverlayUI, silentTone ? 0 : 280);
-
-  if (notifyPeer && prev) {
-    if (prev.is_group) {
-      const isSysAdmin = !!(currentUser && currentUser.user_id === "ADMIN");
-      const payload = {
-        action: isSysAdmin ? "group_call_end" : "group_call_leave",
-        group_id: prev.group_id,
-        room_id: prev.room_id || "",
-        end_all: isSysAdmin
-      };
-      if (ws && ws.readyState === 1) {
-        try { ws.send(JSON.stringify(payload)); } catch(_){}
-      }
-      if (currentUser) {
-        fetch(`/api/groups/${encodeURIComponent(prev.group_id)}/call/end`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          keepalive: true,
-          body: JSON.stringify({
-            user_id: currentUser.user_id,
-            room_id: prev.room_id || "",
-            end_all: isSysAdmin
-          })
-        }).catch(() => {});
-      }
-      return;
-    }
-    if (ws && ws.readyState === 1) {
-      try { ws.send(JSON.stringify({ action: "call_end", target_id: prev.peer_id, room_id: prev.room_id })); } catch(_){}
-    }
-    // Also send reliable HTTP /api/call/end (keepalive) so cancel NEVER gets lost if WS blipped!
-    if (currentUser) {
-      fetch("/api/call/end", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        keepalive: true,
-        body: JSON.stringify({ user_id: currentUser.user_id, target_id: prev.peer_id, room_id: prev.room_id })
-      }).catch(() => {});
-    }
-  }
-}
-
-// =============================================================================
-// UTILITIES (EMOJI, LIGHTBOX, LOCATION, SEARCH, FRIENDS, GROUPS, PROFILE)
-// =============================================================================
-function toggleEmoji() {
-  const box = document.getElementById("emoji-popup");
-  box.style.display = box.style.display === "grid" ? "none" : "grid";
-}
-let _lbItems = [];
-let _lbIndex = 0;
-let _lbZoomLevel = 1;
-let _lbRotDeg = 0;
-
-function _lbApplyTransform() {
-  const img = document.getElementById("lb-img");
-  if (img) img.style.transform = `scale(${_lbZoomLevel}) rotate(${_lbRotDeg}deg)`;
-  const zp = document.getElementById("lb-zpct");
   if (zp) zp.textContent = Math.round(_lbZoomLevel * 100) + "%";
 }
 function lbZoom(delta) {
@@ -16625,22 +16806,37 @@ function openPsSubView(view) {
   if (el) el.style.display = "flex";
 
   if (view === "2fa") {
-    document.getElementById("ps-2fa-pw").value = "";
-    document.getElementById("ps-2fa-hint").value = _psState.two_step_hint || "";
-    document.getElementById("ps-2fa-heading").textContent = _psState.two_step_enabled ? "Two-Step Verification is On" : "Create a Password";
-    document.getElementById("ps-2fa-off-btn").style.display = _psState.two_step_enabled ? "inline-block" : "none";
-    const edEmBtn = document.getElementById("ps-2fa-edit-email-btn");
-    if (edEmBtn) edEmBtn.style.display = _psState.two_step_enabled ? "inline-block" : "none";
-    const curEmEl = document.getElementById("ps-2fa-cur-email");
-    if (curEmEl) {
-      if (_psState.two_step_enabled) {
-        curEmEl.style.display = "block";
-        curEmEl.textContent = _psState.two_step_email ? ("📧 Recovery Email: " + _psState.two_step_email) : "📧 Recovery Email: Not set (Skipped)";
-      } else {
-        curEmEl.style.display = "none";
+    const isOn = !!_psState.two_step_enabled;
+    ["ps-2fa-step1", "ps-2fa-step2", "ps-2fa-off-step1", "ps-2fa-off-step2"].forEach(id => {
+      const box = document.getElementById(id);
+      if (box) box.style.display = "none";
+    });
+    if (isOn) {
+      const o1 = document.getElementById("ps-2fa-off-step1");
+      if (o1) o1.style.display = "flex";
+      const opw = document.getElementById("ps-2fa-off-pw");
+      if (opw) opw.value = "";
+      const ootp = document.getElementById("ps-2fa-off-otp");
+      if (ootp) ootp.value = "";
+      const ost = document.getElementById("ps-2fa-off-status");
+      if (ost) ost.textContent = "";
+      const curEmEl = document.getElementById("ps-2fa-cur-email");
+      if (curEmEl) {
+        const recEm = _psState.two_step_email || (currentUser && currentUser.email) || "";
+        curEmEl.textContent = recEm ? ("📧 Recovery Email: " + recEm) : "⚠️ No Recovery Email set";
       }
+    } else {
+      const s1 = document.getElementById("ps-2fa-step1");
+      if (s1) s1.style.display = "flex";
+      document.getElementById("ps-2fa-pw").value = "";
+      const pw2 = document.getElementById("ps-2fa-pw2");
+      if (pw2) pw2.value = "";
+      document.getElementById("ps-2fa-hint").value = "";
+      const otpIn = document.getElementById("ps-2fa-otp");
+      if (otpIn) otpIn.value = "";
+      const est = document.getElementById("ps-2fa-enable-status");
+      if (est) est.textContent = "";
     }
-    backPsTwoStepStep1();
   } else if (view === "autodel") {
     const h = Number(_psState.auto_delete_hours || 0);
     [0, 24, 168, 720].forEach(v => {
@@ -16665,71 +16861,134 @@ function openPsSubView(view) {
   }
 }
 
-let _ps2faEmailOnly = false;
 function backPsTwoStepStep1() {
-  _ps2faEmailOnly = false;
   const s1 = document.getElementById("ps-2fa-step1");
   const s2 = document.getElementById("ps-2fa-step2");
   if (s1) s1.style.display = "flex";
   if (s2) s2.style.display = "none";
 }
-function goPsTwoStepEmail(needPw) {
-  _ps2faEmailOnly = !needPw;
+
+function nextPsTwoStepEmailStep() {
+  const pw = (document.getElementById("ps-2fa-pw")?.value || "").trim();
+  const pw2 = (document.getElementById("ps-2fa-pw2")?.value || "").trim();
+  if (!pw || pw.length < 3) { appAlert("Please enter Password (min 3 characters)."); return; }
+  if (pw !== pw2) { appAlert("Password and Confirm Password do not match!"); return; }
+  const emInp = document.getElementById("ps-2fa-email");
+  if (emInp && !emInp.value.trim()) emInp.value = (currentUser && currentUser.email) || "";
   const s1 = document.getElementById("ps-2fa-step1");
   const s2 = document.getElementById("ps-2fa-step2");
-  const emInp = document.getElementById("ps-2fa-email");
-  if (emInp) emInp.value = _psState.two_step_email || (currentUser && currentUser.email) || "";
   if (s1) s1.style.display = "none";
   if (s2) s2.style.display = "flex";
 }
-function nextPsTwoStepEmailStep() {
-  const pw = (document.getElementById("ps-2fa-pw")?.value || "").trim();
-  if (!pw || pw.length < 3) { appAlert("Please enter a 2FA password (min 3 characters)."); return; }
-  goPsTwoStepEmail(true);
-}
-async function savePsTwoStep(skipEmail) {
-  const pw = (document.getElementById("ps-2fa-pw")?.value || "").trim();
-  const hint = (document.getElementById("ps-2fa-hint")?.value || "").trim();
-  if (!_ps2faEmailOnly && (!pw || pw.length < 3)) {
-    backPsTwoStepStep1();
-    appAlert("Please enter a 2FA password (min 3 characters).");
+
+async function sendPs2faEnableOtp() {
+  if (!currentUser) return;
+  const email = (document.getElementById("ps-2fa-email")?.value || "").trim();
+  const st = document.getElementById("ps-2fa-enable-status");
+  const btn = document.getElementById("ps-2fa-add-email-btn");
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "❌ Please enter a valid Email address!"; }
     return;
   }
-  let recEmail = "";
-  if (!skipEmail) {
-    recEmail = (document.getElementById("ps-2fa-email")?.value || "").trim();
-    if (!recEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recEmail)) {
-      appAlert("Please enter a valid recovery email or tap Skip Email.");
-      return;
+  if (btn) btn.disabled = true;
+  if (st) { st.style.color = "#38bdf8"; st.textContent = "⏳ Sending OTP to Email..."; }
+  try {
+    const res = await fetch("/api/otp/send", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: currentUser.user_id, channel: "email", purpose: "two_step_enable", target: email })
+    });
+    const d = await res.json();
+    if (res.ok) {
+      if (st) { st.style.color = "#4ade80"; st.textContent = (d.message || "✅ OTP sent!") + " (Check Inbox / Spam)"; }
+      const oi = document.getElementById("ps-2fa-otp");
+      if (oi) oi.focus();
+    } else {
+      if (st) { st.style.color = "#f87171"; st.textContent = "❌ " + (d.detail || "Failed to send OTP"); }
     }
+  } catch (e) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "❌ Error: " + e.message; }
+  } finally {
+    if (btn) btn.disabled = false;
   }
-  const payload = { user_id: currentUser.user_id, two_step_enabled: true, two_step_email: recEmail };
-  if (pw && pw.length >= 3) {
-    payload.two_step_password = pw;
-    payload.two_step_hint = hint;
-  }
-  const res = await fetch("/api/privacy_security/update", {
+}
+
+async function savePsTwoStep() {
+  if (!currentUser) return;
+  const pw = (document.getElementById("ps-2fa-pw")?.value || "").trim();
+  const pw2 = (document.getElementById("ps-2fa-pw2")?.value || "").trim();
+  const hint = (document.getElementById("ps-2fa-hint")?.value || "").trim();
+  const email = (document.getElementById("ps-2fa-email")?.value || "").trim();
+  const code = (document.getElementById("ps-2fa-otp")?.value || "").trim();
+  if (!pw || pw.length < 3 || pw !== pw2) { backPsTwoStepStep1(); appAlert("Please enter matching Password & Confirm Password."); return; }
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { appAlert("Please enter your Email and tap Add Email to confirm OTP."); return; }
+  if (!code || code.length !== 6) { appAlert("Please enter the 6-digit Confirm OTP Email code!"); return; }
+  const res = await fetch("/api/two_step/enable", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({ user_id: currentUser.user_id, two_step_password: pw, two_step_hint: hint, email, otp_code: code })
   });
+  const d = await res.json().catch(() => ({}));
   if (res.ok) {
-    _psState = await res.json();
+    _psState = d;
+    if (!currentUser.email) { currentUser.email = email; currentUser.email_verified = true; }
     renderPrivacySecurityHub();
     showPsMainView();
-    appAlert(recEmail ? `✅ Two-Step Verification enabled with Recovery Email (${recEmail})!` : "✅ Two-Step Verification enabled (Email skipped)!");
+    appAlert("✅ Done Successful Turn On Two-Step Verification!");
+  } else {
+    appAlert("❌ " + (d.detail || "Could not turn On Two-Step Verification!"));
+  }
+}
+
+function backPsTwoStepOffStep1() {
+  const o1 = document.getElementById("ps-2fa-off-step1");
+  const o2 = document.getElementById("ps-2fa-off-step2");
+  if (o1) o1.style.display = "flex";
+  if (o2) o2.style.display = "none";
+}
+
+async function sendPs2faDisableOtp(isResend = false) {
+  if (!currentUser) return;
+  const pw = (document.getElementById("ps-2fa-off-pw")?.value || "").trim();
+  if (!pw) { appAlert("Please enter your current Two-Step Verification password."); return; }
+  const o1 = document.getElementById("ps-2fa-off-step1");
+  const o2 = document.getElementById("ps-2fa-off-step2");
+  const st = document.getElementById("ps-2fa-off-status");
+  if (o1) o1.style.display = "none";
+  if (o2) o2.style.display = "flex";
+  if (st) { st.style.color = "#38bdf8"; st.textContent = "⏳ Sending OTP to Recovery Email..."; }
+  try {
+    const res = await fetch("/api/otp/send", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: currentUser.user_id, channel: "email", purpose: "two_step_disable" })
+    });
+    const d = await res.json();
+    if (res.ok) {
+      if (st) { st.style.color = "#4ade80"; st.textContent = d.message || "✅ OTP sent to Recovery Email!"; }
+    } else {
+      if (st) { st.style.color = "#f87171"; st.textContent = "❌ " + (d.detail || "Failed to send OTP"); }
+    }
+  } catch (e) {
+    if (st) { st.style.color = "#f87171"; st.textContent = "❌ Error: " + e.message; }
   }
 }
 
 async function disablePsTwoStep() {
-  const res = await fetch("/api/privacy_security/update", {
+  if (!currentUser) return;
+  const pw = (document.getElementById("ps-2fa-off-pw")?.value || "").trim();
+  const code = (document.getElementById("ps-2fa-off-otp")?.value || "").trim();
+  if (!pw) { backPsTwoStepOffStep1(); appAlert("Please enter your current 2FA password."); return; }
+  if (!code || code.length !== 6) { appAlert("Please enter the 6-digit Confirm OTP Email code!"); return; }
+  const res = await fetch("/api/two_step/disable", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: currentUser.user_id, two_step_enabled: false })
+    body: JSON.stringify({ user_id: currentUser.user_id, two_step_password: pw, otp_code: code })
   });
+  const d = await res.json().catch(() => ({}));
   if (res.ok) {
-    _psState = await res.json();
+    _psState = d;
     renderPrivacySecurityHub();
     showPsMainView();
-    appAlert("Two-Step Verification turned Off.");
+    appAlert("✅ Done Successful Turn Off Two-Step Verification!");
+  } else {
+    appAlert("❌ " + (d.detail || "Could not turn Off Two-Step Verification!"));
   }
 }
 

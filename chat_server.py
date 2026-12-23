@@ -14,6 +14,7 @@ Supports:
 import asyncio
 import base64
 import datetime
+import email.utils
 import hashlib
 import hmac
 import html as _html
@@ -525,6 +526,7 @@ class LoginReq(BaseModel):
     token: Optional[str] = ""
     remember: Optional[bool] = False
     two_step_password: Optional[str] = ""
+    two_step_otp: Optional[str] = ""
 
 
 class ResetPasswordAdminReq(BaseModel):
@@ -2670,14 +2672,17 @@ async def login_by_id(req: LoginReq, request: Request):
         # Two-Step Verification check for interactive password logins
         if not tok and int(row["two_step_enabled"] or 0) == 1 and row["two_step_hash"]:
             tfa_pw = (req.two_step_password or "").strip()
-            if not tfa_pw:
+            tfa_otp = re.sub(r"\s+", "", (req.two_step_otp or "").strip())
+            if tfa_otp:
+                _consume_otp_or_raise(conn, uid, "email", ("two_step_login", "two_step_reset"), tfa_otp)
+            elif not tfa_pw:
                 conn.close()
                 hint_txt = (row["two_step_hint"] or "").strip()
                 raise HTTPException(
                     status_code=401,
                     detail=f"2FA_REQUIRED:{hint_txt}",
                 )
-            if not _verify_secret(tfa_pw, row["two_step_hash"]):
+            elif not _verify_secret(tfa_pw, row["two_step_hash"]):
                 conn.close()
                 raise HTTPException(
                     status_code=401,
@@ -4266,20 +4271,35 @@ def _send_sms_plasgate_sync(cfg: dict, phone_digits: str, code: str, purpose: st
 
 
 def _send_email_otp_sync(cfg: dict, email_addr: str, code: str, purpose: str) -> dict:
-    subj = "Siv Mey Chat - Password Reset OTP" if purpose == "forgot_password" else "Siv Mey Chat - Email Verification OTP"
-    body_txt = (
-        f"Siv Mey Chat\n\n"
-        f"Your OTP verification code is: {code}\n"
-        f"This code expires in 5 minutes. Do not share it with anyone."
+    purpose_lbl = (
+        "password reset" if purpose == "forgot_password"
+        else ("turning on Two-Step Verification" if purpose == "two_step_enable"
+        else ("turning off Two-Step Verification" if purpose == "two_step_disable"
+        else ("Two-Step Verification login/reset" if purpose in ("two_step_login", "two_step_reset")
+        else "email verification")))
     )
-    body_html = f"""
-    <div style="font-family:Arial,sans-serif;max-width:440px;margin:0 auto;padding:20px;background:#0f172a;color:#f8fafc;border-radius:14px;">
-      <h2 style="margin:0 0 10px;color:#38bdf8;">Siv Mey Chat</h2>
-      <p style="margin:0 0 14px;font-size:14px;color:#cbd5e1;">Use the 6-digit OTP code below to complete your {('password reset' if purpose=='forgot_password' else 'email verification')}:</p>
-      <div style="font-size:28px;font-weight:800;letter-spacing:6px;text-align:center;padding:14px;background:#1e293b;border-radius:10px;color:#38bdf8;">{code}</div>
-      <p style="margin:14px 0 0;font-size:12px;color:#94a3b8;">This code expires in 5 minutes. If you did not request this, ignore this email.</p>
-    </div>
-    """
+    subj = f"{code} is your Siv Mey Chat verification code"
+    body_txt = (
+        f"Siv Mey Chat Security Verification\n\n"
+        f"Your verification code for {purpose_lbl} is: {code}\n\n"
+        f"This code is valid for 5 minutes. Do not share this code with anyone.\n"
+        f"If you did not request this code, you can safely ignore this message.\n"
+    )
+    body_html = f"""<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:24px;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:460px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;">
+    <tr>
+      <td style="padding:24px;">
+        <div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:12px;">Siv Mey Chat</div>
+        <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#334155;">Use the verification code below for {purpose_lbl}:</p>
+        <div style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;padding:14px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;color:#0369a1;font-family:monospace;">{code}</div>
+        <p style="margin:16px 0 0;font-size:12.5px;line-height:1.5;color:#64748b;">This code expires in 5 minutes. For your security, never share this code with anyone.</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
 
     resend_key = (cfg.get("resend_api_key") or "").strip()
     if resend_key:
@@ -4316,7 +4336,9 @@ def _send_email_otp_sync(cfg: dict, email_addr: str, code: str, purpose: str) ->
     smtp_pw = (cfg.get("smtp_password") or "").strip()
     smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
     smtp_port = int(cfg.get("smtp_port") or 587)
-    smtp_from = (cfg.get("smtp_from") or smtp_user).strip()
+    raw_from = (cfg.get("smtp_from") or smtp_user).strip()
+    if "<" not in raw_from and "@" in raw_from:
+        raw_from = f"Siv Mey Chat <{raw_from}>"
     if not smtp_user or not smtp_pw:
         raise HTTPException(
             status_code=400,
@@ -4324,8 +4346,13 @@ def _send_email_otp_sync(cfg: dict, email_addr: str, code: str, purpose: str) ->
         )
     msg = EmailMessage()
     msg["Subject"] = subj
-    msg["From"] = smtp_from
+    msg["From"] = raw_from
+    msg["Reply-To"] = smtp_user
     msg["To"] = email_addr
+    msg["Date"] = email.utils.formatdate(localtime=True)
+    dom = smtp_user.split("@", 1)[1] if "@" in smtp_user else "bongpechchat.site"
+    msg["Message-ID"] = email.utils.make_msgid(domain=dom)
+    msg["X-Auto-Response-Suppress"] = "OOF, AutoReply"
     msg.set_content(body_txt)
     msg.add_alternative(body_html, subtype="html")
     try:
@@ -4439,7 +4466,15 @@ async def send_otp_api(req: OtpSendReq):
 
     if channel not in ("phone", "email"):
         raise HTTPException(status_code=400, detail="Channel must be phone or email")
-    if purpose not in ("verify_phone", "verify_email", "forgot_password"):
+    if purpose not in (
+        "verify_phone",
+        "verify_email",
+        "forgot_password",
+        "two_step_enable",
+        "two_step_disable",
+        "two_step_login",
+        "two_step_reset",
+    ):
         raise HTTPException(status_code=400, detail="Invalid OTP purpose")
     if not uid:
         raise HTTPException(status_code=400, detail="សូមបញ្ចូល Account ID!")
@@ -4447,7 +4482,14 @@ async def send_otp_api(req: OtpSendReq):
     with _db_lock:
         conn = _get_conn()
         urow = conn.execute(
-            "SELECT user_id, username, status, COALESCE(phone,'') AS phone, COALESCE(email,'') AS email FROM users WHERE user_id = ?",
+            """
+            SELECT user_id, username, status,
+                   COALESCE(phone,'') AS phone,
+                   COALESCE(email,'') AS email,
+                   COALESCE(two_step_email,'') AS two_step_email,
+                   COALESCE(two_step_hash,'') AS two_step_hash
+            FROM users WHERE user_id = ?
+            """,
             (uid,),
         ).fetchone()
         if not urow:
@@ -4458,7 +4500,7 @@ async def send_otp_api(req: OtpSendReq):
             raise HTTPException(status_code=403, detail="គណនីនេះត្រូវបានបិទ (Banned)!")
 
         if purpose == "forgot_password":
-            chosen = urow["phone"] if channel == "phone" else urow["email"]
+            chosen = urow["phone"] if channel == "phone" else (urow["email"] or urow["two_step_email"])
             if not (chosen or "").strip():
                 conn.close()
                 lbl = "លេខទូរស័ព្ទ" if channel == "phone" else "Email"
@@ -4467,8 +4509,17 @@ async def send_otp_api(req: OtpSendReq):
                     detail=f"គណនីនេះមិនទាន់បានភ្ជាប់ {lbl} ទេ! សូមប្រើ Recovery PIN ឬស្នើសុំ Admin។",
                 )
             display_target = chosen.strip()
+        elif purpose in ("two_step_disable", "two_step_login", "two_step_reset"):
+            chosen = (urow["two_step_email"] or urow["email"] or "").strip()
+            if not chosen:
+                conn.close()
+                raise HTTPException(
+                    status_code=400,
+                    detail="គណនីនេះមិនមាន Recovery Email សម្រាប់ Two-Step Verification ទេ! សូមទាក់ទង Admin។",
+                )
+            display_target = chosen
         else:
-            chosen = raw_target or (urow["phone"] if channel == "phone" else urow["email"])
+            chosen = raw_target or (urow["phone"] if channel == "phone" else (urow["email"] or urow["two_step_email"]))
             display_target = (chosen or "").strip()
 
         if channel == "phone":
@@ -4546,6 +4597,159 @@ async def send_otp_api(req: OtpSendReq):
         "expires_in": 300,
         "message": f"✅ បានផ្ញើលេខកូដ OTP 6 ខ្ទង់ទៅ {masked} រួចរាល់! (មានសុពលភាព ៥ នាទី)",
     }
+
+
+def _consume_otp_or_raise(conn, uid: str, channel: str, purposes, code: str, expected_target: str = "") -> str:
+    clean_code = re.sub(r"\s+", "", (code or "").strip())
+    if len(clean_code) != 6 or not clean_code.isdigit():
+        raise HTTPException(status_code=400, detail="សូមបញ្ចូលលេខកូដ OTP 6 ខ្ទង់ឱ្យបានត្រឹមត្រូវ!")
+    p_list = (purposes,) if isinstance(purposes, str) else tuple(purposes)
+    placeholders = ",".join(["?"] * len(p_list))
+    now_str = datetime.datetime.utcnow().isoformat() + "Z"
+    row = conn.execute(
+        f"""
+        SELECT * FROM otp_codes
+        WHERE user_id = ? AND channel = ? AND purpose IN ({placeholders}) AND used = 0
+        ORDER BY id DESC LIMIT 1
+        """,
+        (uid, channel, *p_list),
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=400, detail="មិនមានលេខកូដ OTP សកម្មទេ! សូមចុច Send / Add Email ម្តងទៀត។")
+    if expected_target and (row["target"] or "").lower() != expected_target.strip().lower():
+        raise HTTPException(status_code=400, detail="Email មិនត្រូវគ្នានឹងលេខកូដ OTP ដែលបានផ្ញើទេ!")
+    if (row["expires_at"] or "") < now_str:
+        conn.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+        conn.commit()
+        raise HTTPException(status_code=400, detail="លេខកូដ OTP ផុតកំណត់ហើយ (លើស ៥ នាទី)! សូមស្នើលេខកូដថ្មី។")
+    if int(row["attempts"] or 0) >= 5:
+        conn.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+        conn.commit()
+        raise HTTPException(status_code=400, detail="បញ្ចូល OTP ខុសលើស ៥ ដង! សូមស្នើលេខកូដថ្មី។")
+    if not _verify_secret(clean_code, row["code_hash"]):
+        new_att = int(row["attempts"] or 0) + 1
+        conn.execute(
+            "UPDATE otp_codes SET attempts = ?, used = CASE WHEN ? >= 5 THEN 1 ELSE 0 END WHERE id = ?",
+            (new_att, new_att, row["id"]),
+        )
+        conn.commit()
+        raise HTTPException(status_code=401, detail=f"លេខកូដ OTP មិនត្រឹមត្រូវទេ! (នៅសល់ {max(0, 5 - new_att)} ដង)")
+    conn.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+    return (row["display_target"] or row["target"] or "").strip()
+
+
+class TwoStepEnableReq(BaseModel):
+    user_id: str
+    two_step_password: str
+    two_step_hint: Optional[str] = ""
+    email: str
+    otp_code: str
+
+
+class TwoStepDisableReq(BaseModel):
+    user_id: str
+    two_step_password: str
+    otp_code: str
+
+
+class TwoStepResetReq(BaseModel):
+    user_id: str
+    password: str
+    otp_code: str
+    new_two_step_password: str
+    new_two_step_hint: Optional[str] = ""
+
+
+@app.post("/api/two_step/enable")
+async def enable_two_step_with_otp(req: TwoStepEnableReq):
+    uid = req.user_id.strip().upper()
+    pw = (req.two_step_password or "").strip()
+    hint = (req.two_step_hint or "").strip()[:80]
+    email_addr = (req.email or "").strip()
+    if len(pw) < 3:
+        raise HTTPException(status_code=400, detail="Two-Step Password ត្រូវមានយ៉ាងតិច 3 តួអក្សរ!")
+    if not email_addr or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_addr.lower()):
+        raise HTTPException(status_code=400, detail="សូមបញ្ចូល Email ឱ្យបានត្រឹមត្រូវ!")
+
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id, COALESCE(email,'') AS email FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        _consume_otp_or_raise(conn, uid, "email", "two_step_enable", req.otp_code, expected_target=email_addr.lower())
+        conn.execute(
+            """
+            UPDATE users
+            SET two_step_enabled = 1, two_step_hash = ?, two_step_hint = ?, two_step_email = ?,
+                email = CASE WHEN COALESCE(email,'') = '' THEN ? ELSE email END,
+                email_verified = CASE WHEN LOWER(COALESCE(email,'')) = LOWER(?) OR COALESCE(email,'') = '' THEN 1 ELSE email_verified END
+            WHERE user_id = ?
+            """,
+            (_hash_secret(pw), hint, email_addr, email_addr, email_addr, uid),
+        )
+        conn.commit()
+        conn.close()
+
+    return await get_privacy_security_api(uid)
+
+
+@app.post("/api/two_step/disable")
+async def disable_two_step_with_otp(req: TwoStepDisableReq):
+    uid = req.user_id.strip().upper()
+    pw = (req.two_step_password or "").strip()
+    if not pw:
+        raise HTTPException(status_code=400, detail="សូមបញ្ចូល Password Two-Step បច្ចុប្បន្ន!")
+
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id, COALESCE(two_step_hash,'') AS two_step_hash FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        if row["two_step_hash"] and not _verify_secret(pw, row["two_step_hash"]):
+            conn.close()
+            raise HTTPException(status_code=401, detail="Password Two-Step Verification មិនត្រឹមត្រូវទេ!")
+        _consume_otp_or_raise(conn, uid, "email", "two_step_disable", req.otp_code)
+        conn.execute(
+            "UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '', two_step_email = '' WHERE user_id = ?",
+            (uid,),
+        )
+        conn.commit()
+        conn.close()
+
+    return await get_privacy_security_api(uid)
+
+
+@app.post("/api/two_step/reset")
+async def reset_two_step_with_otp(req: TwoStepResetReq):
+    uid = req.user_id.strip().upper()
+    login_pw = (req.password or "").strip()
+    new_2fa = (req.new_two_step_password or "").strip()
+    new_hint = (req.new_two_step_hint or "").strip()[:80]
+    if len(new_2fa) < 3:
+        raise HTTPException(status_code=400, detail="New Two-Step Password ត្រូវមានយ៉ាងតិច 3 តួអក្សរ!")
+
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id, COALESCE(password_hash,'') AS password_hash FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found")
+        stored_pw_hash = row["password_hash"] or ""
+        pw_ok = _verify_secret(login_pw, stored_pw_hash) if stored_pw_hash else (login_pw.upper() == uid)
+        if not pw_ok:
+            conn.close()
+            raise HTTPException(status_code=401, detail="Account Password មិនត្រឹមត្រូវទេ!")
+        _consume_otp_or_raise(conn, uid, "email", ("two_step_reset", "two_step_login"), req.otp_code)
+        conn.execute(
+            "UPDATE users SET two_step_enabled = 1, two_step_hash = ?, two_step_hint = ? WHERE user_id = ?",
+            (_hash_secret(new_2fa), new_hint, uid),
+        )
+        conn.commit()
+        conn.close()
+
+    return {"ok": True, "message": "✅ បានកំណត់ Two-Step Password ថ្មីជោគជ័យ!"}
 
 
 @app.post("/api/otp/verify")
