@@ -1413,17 +1413,32 @@
 
     /* EMOJI POPUP */
     #emoji-popup {
-      display: none; position: fixed; bottom: calc(64px + var(--sab)); right: 16px; z-index: 900;
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 12px;
-      padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-      grid-template-columns: repeat(8, 34px); gap: 4px;
+      display: none; flex-direction: column; position: fixed; bottom: calc(64px + var(--sab)); right: 16px; z-index: 900;
+      width: 316px; max-width: calc(100vw - 24px);
+      background: #17212b; color: #f1f5f9; border: 1px solid rgba(56,189,248,0.3); border-radius: 14px;
+      padding: 8px; box-shadow: 0 14px 36px rgba(0,0,0,0.42);
     }
-    #emoji-popup button {
-      border: none; background: transparent; font-size: 20px; cursor: pointer;
-      width: 34px; height: 34px; border-radius: 6px;
+    body.light-mode #emoji-popup { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+    .emoji-pop-bar { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+    .emoji-pop-tab {
+      flex: 1; padding: 5px 8px; border: none; border-radius: 8px; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; background: rgba(148,163,184,0.16); color: inherit;
+    }
+    .emoji-pop-tab.active { background: #0284c7; color: #fff; }
+    #emoji-popup-search {
+      width: 100%; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3);
+      background: rgba(148,163,184,0.12); color: inherit; font-size: 12px; outline: none; margin-bottom: 6px; box-sizing: border-box;
+    }
+    #emoji-popup-grid {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px;
+      max-height: 248px; overflow-y: auto; padding-right: 2px;
+    }
+    #emoji-popup-grid button {
+      border: none; background: transparent; cursor: pointer;
+      width: 34px; height: 34px; border-radius: 8px;
       display: inline-flex; align-items: center; justify-content: center; padding: 0;
     }
-    #emoji-popup button:hover { background: #e2e8f0; }
+    #emoji-popup-grid button:hover { background: rgba(56,189,248,0.22); }
     .emoji-3d {
       display: inline-block; object-fit: contain; vertical-align: middle; pointer-events: none; user-select: none;
     }
@@ -3808,7 +3823,14 @@
   </div>
 
   <!-- EMOJI PICKER -->
-  <div id="emoji-popup"></div>
+  <div id="emoji-popup">
+    <div class="emoji-pop-bar">
+      <button type="button" class="emoji-pop-tab active" id="ep-tab-all" onclick="switchEmojiTab('all')">😊 3D (120)</button>
+      <button type="button" class="emoji-pop-tab" id="ep-tab-anim" onclick="switchEmojiTab('anim')">✨ Animated (36)</button>
+    </div>
+    <input id="emoji-popup-search" type="text" placeholder="🔍 Search emoji (love, fire, laugh...)" oninput="renderEmojiPopupGrid()" />
+    <div id="emoji-popup-grid"></div>
+  </div>
 
   <!-- PULL DOWN TO REFRESH INDICATOR -->
   <div id="ptr-pill"><span class="ptr-spin" id="ptr-spin"></span><span id="ptr-text">Pull down to refresh</span></div>
@@ -4732,35 +4754,27 @@
 if (location.protocol === "http:" && !/^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname)) {
   location.replace("https://" + location.host + location.pathname + location.search);
 }
-const EMOJIS = ["😀","😃","😄","😁","😂","🤣","😊","😍","🥰","😘","😎","🤩","🤔","😮","😢","😭","😡","😱","👍","👎","👌","🙏","👏","🤝","❤️","💔","🔥","⭐","✨","🎉","✅","❌","📌","📍","📞","💬","📷","📎","🎬","🎤"];
-
-const _FLUENT_3D_MAP = {
-  "😀": "grinning_face.png", "😃": "grinning_face_with_big_eyes.png", "😄": "grinning_face_with_smiling_eyes.png",
-  "😁": "beaming_face_with_smiling_eyes.png", "😂": "face_with_tears_of_joy.png", "🤣": "rolling_on_the_floor_laughing.png",
-  "😊": "smiling_face_with_smiling_eyes.png", "😍": "smiling_face_with_heart_eyes.png", "🥰": "smiling_face_with_hearts.png",
-  "😘": "face_blowing_a_kiss.png", "😎": "smiling_face_with_sunglasses.png", "🤩": "star_struck.png",
-  "🤔": "thinking_face.png", "😮": "face_with_open_mouth.png", "😢": "crying_face.png", "😭": "loudly_crying_face.png",
-  "😡": "enraged_face.png", "😱": "face_screaming_in_fear.png", "👍": "thumbs_up.png", "👎": "thumbs_down.png",
-  "👌": "ok_hand.png", "🙏": "folded_hands.png", "👏": "clapping_hands.png", "🤝": "handshake.png",
-  "❤️": "red_heart.png", "❤": "red_heart.png", "💔": "broken_heart.png", "🔥": "fire.png", "⭐": "star.png",
-  "✨": "sparkles.png", "🎉": "party_popper.png", "✅": "check_mark_button.png", "❌": "cross_mark.png",
-  "📌": "pushpin.png", "📍": "round_pushpin.png", "📞": "telephone_receiver.png", "💬": "speech_balloon.png",
-  "📷": "camera.png", "📎": "paperclip.png", "🎬": "clapper_board.png", "🎤": "microphone.png",
-  "💯": "hundred_points.png", "🥳": "partying_face.png", "🫶": "heart_hands.png", "👑": "crown.png",
-  "💐": "bouquet.png", "🎧": "headphone.png", "🌹": "rose.png", "🥂": "clinking_glasses.png"
-};
+const EMOJIS = ["😀", "😃", "😄", "😁", "😂", "🤣", "😊", "😍", "🥰", "😘", "😎", "🤩", "🤔", "😮", "😢", "😭", "😡", "😱", "👍", "👎", "👌", "🙏", "👏", "🤝", "❤️", "💔", "🔥", "⭐", "✨", "🎉", "✅", "❌", "📌", "📍", "📞", "💬", "📷", "📎", "🎬", "🎤", "🥳", "🥺", "🤗", "🤭", "🤫", "🫠", "🫡", "🫣", "😴", "🤤", "🤧", "🥵", "🥶", "😵", "🤯", "🤠", "😇", "🥸", "🤓", "😈", "🤡", "👻", "💀", "👽", "🤖", "🫶", "✌️", "🤞", "🤙", "👋", "💪", "👀", "💋", "💘", "💝", "💖", "💗", "💓", "💞", "💕", "💌", "💢", "💥", "💫", "💦", "💤", "💯", "👑", "💎", "🎯", "🏆", "🥇", "🌈", "☀️", "🌙", "⚡", "❄️", "🌹", "🌸", "💐", "🍀", "🦋", "🐶", "🐱", "🦁", "🐼", "🐣", "🍕", "🍔", "🍟", "🍜", "🍣", "🎂", "🍩", "🧋", "☕", "🍺", "🥂", "🎧", "🚀"];
+const ANIM_EMOJIS = ["😀", "😂", "🤣", "😊", "😍", "🥰", "😘", "😎", "🤩", "🤔", "😮", "😢", "😭", "😡", "😱", "🥳", "🥺", "🤗", "🤯", "😴", "👻", "👍", "👎", "👌", "🙏", "👏", "🤝", "🫶", "❤️", "💔", "💖", "🔥", "⭐", "🎉", "💯", "🚀"];
+const _FLUENT_3D_MAP = {"😀": "grinning_face.png", "😃": "grinning_face_with_big_eyes.png", "😄": "grinning_face_with_smiling_eyes.png", "😁": "beaming_face_with_smiling_eyes.png", "😂": "face_with_tears_of_joy.png", "🤣": "rolling_on_the_floor_laughing.png", "😊": "smiling_face_with_smiling_eyes.png", "😍": "smiling_face_with_heart_eyes.png", "🥰": "smiling_face_with_hearts.png", "😘": "face_blowing_a_kiss.png", "😎": "smiling_face_with_sunglasses.png", "🤩": "star_struck.png", "🤔": "thinking_face.png", "😮": "face_with_open_mouth.png", "😢": "crying_face.png", "😭": "loudly_crying_face.png", "😡": "pouting_face.png", "😱": "face_screaming_in_fear.png", "👍": "thumbs_up.png", "👎": "thumbs_down.png", "👌": "ok_hand.png", "🙏": "folded_hands.png", "👏": "clapping_hands.png", "🤝": "handshake.png", "❤️": "red_heart.png", "💔": "broken_heart.png", "🔥": "fire.png", "⭐": "star.png", "✨": "sparkles.png", "🎉": "party_popper.png", "✅": "check_mark_button.png", "❌": "cross_mark.png", "📌": "pushpin.png", "📍": "round_pushpin.png", "📞": "telephone_receiver.png", "💬": "speech_balloon.png", "📷": "camera.png", "📎": "paperclip.png", "🎬": "clapper_board.png", "🎤": "microphone.png", "🥳": "partying_face.png", "🥺": "pleading_face.png", "🤗": "hugging_face.png", "🤭": "face_with_hand_over_mouth.png", "🤫": "shushing_face.png", "🫠": "melting_face.png", "🫡": "saluting_face.png", "🫣": "face_with_peeking_eye.png", "😴": "sleeping_face.png", "🤤": "drooling_face.png", "🤧": "sneezing_face.png", "🥵": "hot_face.png", "🥶": "cold_face.png", "😵": "knocked_out_face.png", "🤯": "exploding_head.png", "🤠": "cowboy_hat_face.png", "😇": "smiling_face_with_halo.png", "🥸": "disguised_face.png", "🤓": "nerd_face.png", "😈": "smiling_face_with_horns.png", "🤡": "clown_face.png", "👻": "ghost.png", "💀": "skull.png", "👽": "alien.png", "🤖": "robot.png", "🫶": "heart_hands.png", "✌️": "victory_hand.png", "🤞": "crossed_fingers.png", "🤙": "call_me_hand.png", "👋": "waving_hand.png", "💪": "flexed_biceps.png", "👀": "eyes.png", "💋": "kiss_mark.png", "💘": "heart_with_arrow.png", "💝": "heart_with_ribbon.png", "💖": "sparkling_heart.png", "💗": "growing_heart.png", "💓": "beating_heart.png", "💞": "revolving_hearts.png", "💕": "two_hearts.png", "💌": "love_letter.png", "💢": "anger_symbol.png", "💥": "collision.png", "💫": "dizzy.png", "💦": "sweat_droplets.png", "💤": "zzz.png", "💯": "hundred_points.png", "👑": "crown.png", "💎": "gem_stone.png", "🎯": "bullseye.png", "🏆": "trophy.png", "🥇": "1st_place_medal.png", "🌈": "rainbow.png", "☀️": "sun.png", "🌙": "crescent_moon.png", "⚡": "high_voltage.png", "❄️": "snowflake.png", "🌹": "rose.png", "🌸": "cherry_blossom.png", "💐": "bouquet.png", "🍀": "four_leaf_clover.png", "🦋": "butterfly.png", "🐶": "dog_face.png", "🐱": "cat_face.png", "🦁": "lion.png", "🐼": "panda.png", "🐣": "hatching_chick.png", "🍕": "pizza.png", "🍔": "hamburger.png", "🍟": "french_fries.png", "🍜": "steaming_bowl.png", "🍣": "sushi.png", "🎂": "birthday_cake.png", "🍩": "doughnut.png", "🧋": "bubble_tea.png", "☕": "hot_beverage.png", "🍺": "beer_mug.png", "🥂": "clinking_glasses.png", "🎧": "headphone.png", "🚀": "rocket.png", "❤": "red_heart.png"};
+const _FLUENT_ANIM_MAP = {"😀": "grinning_face_anim.png", "😂": "face_with_tears_of_joy_anim.png", "🤣": "rolling_on_the_floor_laughing_anim.png", "😊": "smiling_face_with_smiling_eyes_anim.png", "😍": "smiling_face_with_heart_eyes_anim.png", "🥰": "smiling_face_with_hearts_anim.png", "😘": "face_blowing_a_kiss_anim.png", "😎": "smiling_face_with_sunglasses_anim.png", "🤩": "star_struck_anim.png", "🤔": "thinking_face_anim.png", "😮": "face_with_open_mouth_anim.png", "😢": "crying_face_anim.png", "😭": "loudly_crying_face_anim.png", "😡": "pouting_face_anim.png", "😱": "face_screaming_in_fear_anim.png", "🥳": "partying_face_anim.png", "🥺": "pleading_face_anim.png", "🤗": "hugging_face_anim.png", "🤯": "exploding_head_anim.png", "😴": "sleeping_face_anim.png", "👻": "ghost_anim.png", "👍": "thumbs_up_anim.png", "👎": "thumbs_down_anim.png", "👌": "ok_hand_anim.png", "🙏": "folded_hands_anim.png", "👏": "clapping_hands_anim.png", "🤝": "handshake_anim.png", "🫶": "heart_hands_anim.png", "❤️": "red_heart_anim.png", "💔": "broken_heart_anim.png", "💖": "sparkling_heart_anim.png", "🔥": "fire_anim.png", "⭐": "star_anim.png", "🎉": "party_popper_anim.png", "💯": "hundred_points_anim.png", "🚀": "rocket_anim.png", "❤": "red_heart_anim.png"};
+const _FLUENT_KW_MAP = {"😀": "grinning face face grin grinning face", "😃": "grinning face with big eyes face grinning face with big eyes mouth open smile", "😄": "grinning face with smiling eyes eye face grinning face with smiling eyes mouth open", "😁": "beaming face with smiling eyes beaming face with smiling eyes eye face grin smile", "😂": "face with tears of joy face face with tears of joy joy laugh tear", "🤣": "rolling on the floor laughing face floor laugh rofl rolling", "😊": "smiling face with smiling eyes blush eye face smile smiling face with smiling eyes", "😍": "smiling face with heart-eyes eye face love smile smiling face with heart-eyes", "🥰": "smiling face with hearts adore crush hearts in love smiling face with hearts", "😘": "face blowing a kiss face face blowing a kiss kiss", "😎": "smiling face with sunglasses bright cool face smiling face with sunglasses sun", "🤩": "star-struck eyes face grinning star star-struck", "🤔": "thinking face face thinking", "😮": "face with open mouth face face with open mouth mouth open sympathy", "😢": "crying face cry crying face face sad tear", "😭": "loudly crying face cry face loudly crying face sad sob", "😡": "pouting face angry face mad pouting rage", "😱": "face screaming in fear face face screaming in fear fear munch scared", "👍": "thumbs up +1 hand thumb thumbs up up", "👎": "thumbs down -1 down hand thumb thumbs down", "👌": "ok hand hand ok", "🙏": "folded hands ask folded hands hand high 5 high five", "👏": "clapping hands clap clapping hands hand", "🤝": "handshake agreement hand handshake meeting shake", "❤️": "red heart heart red heart", "💔": "broken heart break broken broken heart", "🔥": "fire fire flame tool", "⭐": "star star", "✨": "sparkles * sparkle sparkles star", "🎉": "party popper celebration party popper tada", "✅": "check mark button ✓ button check mark", "❌": "cross mark × cancel cross mark multiplication", "📌": "pushpin pin pushpin", "📍": "round pushpin pin pushpin round pushpin", "📞": "telephone receiver phone receiver telephone", "💬": "speech balloon balloon bubble comic dialog speech", "📷": "camera camera video", "📎": "paperclip paperclip", "🎬": "clapper board clapper clapper board movie", "🎤": "microphone karaoke mic microphone", "🥳": "partying face celebration hat horn party partying face", "🥺": "pleading face begging mercy pleading face puppy eyes", "🤗": "hugging face face hug hugging open hands smiling face", "🤭": "face with hand over mouth face with hand over mouth whoops", "🤫": "shushing face quiet shush shushing face", "🫠": "melting face disappear dissolve liquid melt melting face", "🫡": "saluting face ok salute saluting face sunny troops", "🫣": "face with peeking eye captivated face with peeking eye peep stare", "😴": "sleeping face face sleep sleeping face zzz", "🤤": "drooling face drooling face", "🤧": "sneezing face face gesundheit sneeze sneezing face", "🥵": "hot face feverish heat stroke hot hot face red-faced", "🥶": "cold face blue-faced cold cold face freezing frostbite", "😵": "knocked-out face crossed-out eyes dead face face with crossed-out eyes knocked out", "🤯": "exploding head exploding head mind blown shocked", "🤠": "cowboy hat face cowboy cowgirl face hat", "😇": "smiling face with halo angel face fantasy halo innocent", "🥸": "disguised face disguise disguised face face glasses incognito", "🤓": "nerd face face geek nerd", "😈": "smiling face with horns face fairy tale fantasy horns smile", "🤡": "clown face clown face", "👻": "ghost creature face fairy tale fantasy ghost", "💀": "skull death face fairy tale monster skull", "👽": "alien alien creature extraterrestrial face fantasy", "🤖": "robot face monster robot", "🫶": "heart hands heart hands love", "✌️": "victory hand hand v victory", "🤞": "crossed fingers cross crossed fingers finger hand luck", "🤙": "call me hand call call me hand hand", "👋": "waving hand hand wave waving", "💪": "flexed biceps biceps comic flex flexed biceps muscle", "👀": "eyes eye eyes face", "💋": "kiss mark kiss kiss mark lips", "💘": "heart with arrow arrow cupid heart with arrow", "💝": "heart with ribbon heart with ribbon ribbon valentine", "💖": "sparkling heart excited sparkle sparkling heart", "💗": "growing heart excited growing growing heart nervous pulse", "💓": "beating heart beating beating heart heartbeat pulsating", "💞": "revolving hearts revolving revolving hearts", "💕": "two hearts love two hearts", "💌": "love letter heart letter love mail", "💢": "anger symbol anger symbol angry comic mad", "💥": "collision boom collision comic", "💫": "dizzy comic dizzy star", "💦": "sweat droplets comic splashing sweat sweat droplets", "💤": "zzz comic sleep zzz", "💯": "hundred points 100 full hundred hundred points score", "👑": "crown clothing crown king queen", "💎": "gem stone diamond gem gem stone jewel", "🎯": "bullseye bullseye dart direct hit game hit", "🏆": "trophy prize trophy", "🥇": "1st place medal 1st place medal first gold medal", "🌈": "rainbow rain rainbow", "☀️": "sun bright rays sun sunny", "🌙": "crescent moon crescent moon", "⚡": "high voltage danger electric high voltage lightning voltage", "❄️": "snowflake cold snow snowflake", "🌹": "rose flower rose", "🌸": "cherry blossom blossom cherry flower", "💐": "bouquet bouquet flower", "🍀": "four leaf clover 4 clover four four-leaf clover leaf", "🦋": "butterfly butterfly insect pretty", "🐶": "dog face dog face pet", "🐱": "cat face cat face pet", "🦁": "lion face leo lion zodiac", "🐼": "panda face panda", "🐣": "hatching chick baby bird chick hatching", "🍕": "pizza cheese pizza slice", "🍔": "hamburger burger hamburger", "🍟": "french fries french fries", "🍜": "steaming bowl bowl noodle ramen steaming", "🍣": "sushi sushi", "🎂": "birthday cake birthday cake celebration dessert pastry", "🍩": "doughnut breakfast dessert donut doughnut sweet", "🧋": "bubble tea bubble milk pearl tea", "☕": "hot beverage beverage coffee drink hot steaming", "🍺": "beer mug bar beer drink mug", "🥂": "clinking glasses celebrate clink clinking glasses drink glass", "🎧": "headphone earbud headphone", "🚀": "rocket rocket space"};
 const _FLUENT_3D_KEYS = Object.keys(_FLUENT_3D_MAP).sort((a, b) => b.length - a.length);
 const _FLUENT_3D_RE = new RegExp("(" + _FLUENT_3D_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "g");
 
-function renderEmoji3dHtml(em, sizePx = 22) {
+function renderEmoji3dHtml(em, sizePx = 22, preferAnim = false) {
+  const afn = preferAnim ? _FLUENT_ANIM_MAP[em] : "";
+  if (afn) {
+    return `<img class="emoji-3d emoji-3d-anim" src="/static/emoji3d_anim/${afn}" alt="${esc(em)}" width="${sizePx}" height="${sizePx}" style="width:${sizePx}px;height:${sizePx}px;" loading="lazy" />`;
+  }
   const fn = _FLUENT_3D_MAP[em];
   if (!fn) return esc(em);
   return `<img class="emoji-3d" src="/static/emoji3d/${fn}" alt="${esc(em)}" width="${sizePx}" height="${sizePx}" style="width:${sizePx}px;height:${sizePx}px;" loading="lazy" />`;
 }
 
-function _renderPlainEscWith3dEmoji(plainTxt, sizePx = 20) {
+function _renderPlainEscWith3dEmoji(plainTxt, sizePx = 20, preferAnim = false) {
   return String(plainTxt || "").split(_FLUENT_3D_RE).map((part, idx) => {
-    if (idx % 2 === 1 && _FLUENT_3D_MAP[part]) return renderEmoji3dHtml(part, sizePx);
+    if (idx % 2 === 1 && _FLUENT_3D_MAP[part]) return renderEmoji3dHtml(part, sizePx, preferAnim);
     return esc(part);
   }).join("");
 }
@@ -4789,22 +4803,41 @@ let callWs = null, callAudioCtx = null, callMicStream = null, callMicNode = null
 let callCamStream = null, callCamInt = null, callClockInt = null, callStartTs = 0;
 let callNextPlayTime = 0, lastRemoteObjUrl = null;
 
-// Populate emoji grid with crisp Microsoft Fluent 3D PNGs
-(function initEmoji() {
+let _emojiPopTab = "all";
+function switchEmojiTab(tab) {
+  _emojiPopTab = tab === "anim" ? "anim" : "all";
+  const t1 = document.getElementById("ep-tab-all");
+  const t2 = document.getElementById("ep-tab-anim");
+  if (t1) t1.classList.toggle("active", _emojiPopTab === "all");
+  if (t2) t2.classList.toggle("active", _emojiPopTab === "anim");
+  renderEmojiPopupGrid();
+}
+function renderEmojiPopupGrid() {
+  const grid = document.getElementById("emoji-popup-grid");
   const box = document.getElementById("emoji-popup");
-  EMOJIS.forEach(e => {
+  if (!grid || !box) return;
+  const q = ((document.getElementById("emoji-popup-search") || {}).value || "").trim().toLowerCase();
+  const isAnim = (_emojiPopTab === "anim");
+  const list = isAnim ? ANIM_EMOJIS : EMOJIS;
+  grid.innerHTML = "";
+  list.forEach(e => {
+    const kw = (_FLUENT_KW_MAP[e] || "");
+    if (q && !kw.includes(q) && !e.includes(q)) return;
     const b = document.createElement("button");
     b.type = "button";
-    b.title = e;
-    b.innerHTML = renderEmoji3dHtml(e, 24);
+    b.title = kw ? kw.split(" ").slice(0, 3).join(" ") : e;
+    b.innerHTML = renderEmoji3dHtml(e, isAnim ? 28 : 24, isAnim);
     b.onclick = () => {
       const inp = document.getElementById("msg-input");
       inp.value += e;
       inp.focus();
       box.style.display = "none";
     };
-    box.appendChild(b);
+    grid.appendChild(b);
   });
+}
+(function initEmoji() {
+  renderEmojiPopupGrid();
 })();
 
 document.addEventListener("click", (e) => {
@@ -6767,21 +6800,21 @@ function tgCycleVoiceSpeed(btn, msgId) {
 
 function _tgLinkifyText(txt) {
   const trimmed = String(txt || "").trim();
-  const pureParts = trimmed ? trimmed.split(_FLUENT_3D_RE).filter(Boolean) : [];
+  const pureParts = trimmed ? trimmed.split(_FLUENT_3D_RE).filter(p => p && p.trim()) : [];
   const isJumboEmoji = pureParts.length >= 1 && pureParts.length <= 3 && pureParts.every(p => !!_FLUENT_3D_MAP[p]);
-  const emojiSize = isJumboEmoji ? 40 : 21;
+  const emojiSize = isJumboEmoji ? 48 : 21;
   const re = /(https?:\/\/[^\s<>'"()]+|www\.[^\s<>'"()]+)/ig;
   let out = "", last = 0, m;
   while ((m = re.exec(txt)) !== null) {
-    out += _renderPlainEscWith3dEmoji(txt.slice(last, m.index), emojiSize);
+    out += _renderPlainEscWith3dEmoji(txt.slice(last, m.index), emojiSize, false);
     const raw = m[0];
     const clean = raw.replace(/[.,;:!?)\]}"']+$/, "");
     const trail = raw.slice(clean.length);
     const href = /^https?:\/\//i.test(clean) ? clean : ("https://" + clean);
-    out += `<a href="${esc(href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(clean)}</a>${_renderPlainEscWith3dEmoji(trail, emojiSize)}`;
+    out += `<a href="${esc(href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(clean)}</a>${_renderPlainEscWith3dEmoji(trail, emojiSize, false)}`;
     last = m.index + raw.length;
   }
-  out += _renderPlainEscWith3dEmoji(txt.slice(last), emojiSize);
+  out += _renderPlainEscWith3dEmoji(txt.slice(last), emojiSize, isJumboEmoji);
   return out;
 }
 function _tgParseYoutubeId(url) {
@@ -7277,10 +7310,10 @@ function _renderCtxReactBar(m, leftMenu, topMenu, mw) {
     if ((r.users || []).some(u => String(u.user_id || "").toUpperCase() === myUid)) mySet.add(r.emoji);
   });
   const mainHtml = _CTX_QUICK_REACTS.map(em =>
-    `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${renderEmoji3dHtml(em, 24)}</button>`
+    `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${renderEmoji3dHtml(em, 26, true)}</button>`
   ).join("");
   const extraHtml = _ctxReactExtraOpen
-    ? `<div class="ctx-react-row extra">${_CTX_EXTRA_REACTS.map(em => `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${renderEmoji3dHtml(em, 24)}</button>`).join("")}</div>`
+    ? `<div class="ctx-react-row extra">${_CTX_EXTRA_REACTS.map(em => `<button type="button" class="ctx-react-btn ${mySet.has(em) ? "active" : ""}" onclick="toggleMsgReaction(${m.id}, '${em}')">${renderEmoji3dHtml(em, 26, true)}</button>`).join("")}</div>`
     : "";
   rbar.innerHTML = `
     <div class="ctx-react-row">
@@ -9738,7 +9771,7 @@ function endActiveCall(notifyPeer, silentTone = false) {
 // =============================================================================
 function toggleEmoji() {
   const box = document.getElementById("emoji-popup");
-  box.style.display = box.style.display === "grid" ? "none" : "grid";
+  box.style.display = box.style.display === "flex" ? "none" : "flex";
 }
 let _lbItems = [];
 let _lbIndex = 0;
@@ -15692,20 +15725,7 @@ let _csPreviewPlayingUrl = "";
 let _csEditingOvIdx = -1;
 let _csTextOvState = { style: "classic", color: "#ffffff", bgMode: 0, align: "center" };
 const _fbEdTextColors = ["#ffffff", "#0f172a", "#1877f2", "#ef4444", "#facc15", "#22c55e", "#ec4899", "#a855f7", "#f97316"];
-const _fbEdStickers = [
-  { kind: "badge", text: "GOOD VIBES ✨", bg: "linear-gradient(135deg,#ec4899,#f97316)" },
-  { kind: "badge", text: "SOUND ON 🔊", bg: "linear-gradient(135deg,#1877f2,#06b6d4)" },
-  { kind: "badge", text: "LOVE ❤️", bg: "linear-gradient(135deg,#ef4444,#ec4899)" },
-  { kind: "badge", text: "MOOD 🔥", bg: "linear-gradient(135deg,#f97316,#eab308)" },
-  { kind: "badge", text: "VIP 👑", bg: "linear-gradient(135deg,#7c3aed,#2563eb)" },
-  { kind: "emoji", text: "👍" }, { kind: "emoji", text: "❤️" }, { kind: "emoji", text: "😂" },
-  { kind: "emoji", text: "😮" }, { kind: "emoji", text: "🥰" }, { kind: "emoji", text: "😢" },
-  { kind: "emoji", text: "😡" }, { kind: "emoji", text: "🔥" }, { kind: "emoji", text: "🎉" },
-  { kind: "emoji", text: "✨" }, { kind: "emoji", text: "💯" }, { kind: "emoji", text: "👑" },
-  { kind: "emoji", text: "😎" }, { kind: "emoji", text: "🥳" }, { kind: "emoji", text: "🫶" },
-  { kind: "emoji", text: "💐" }, { kind: "emoji", text: "🎧" }, { kind: "emoji", text: "⭐" },
-  { kind: "emoji", text: "🌹" }, { kind: "emoji", text: "🥂" }
-];
+const _fbEdStickers = [{"kind": "badge", "text": "GOOD VIBES ✨", "bg": "linear-gradient(135deg,#ec4899,#f97316)"}, {"kind": "badge", "text": "SOUND ON 🔊", "bg": "linear-gradient(135deg,#1877f2,#06b6d4)"}, {"kind": "badge", "text": "LOVE ❤️", "bg": "linear-gradient(135deg,#ef4444,#ec4899)"}, {"kind": "badge", "text": "MOOD 🔥", "bg": "linear-gradient(135deg,#f97316,#eab308)"}, {"kind": "badge", "text": "VIP 👑", "bg": "linear-gradient(135deg,#7c3aed,#2563eb)"}, {"kind": "emoji", "text": "😀"}, {"kind": "emoji", "text": "😂"}, {"kind": "emoji", "text": "🤣"}, {"kind": "emoji", "text": "😊"}, {"kind": "emoji", "text": "😍"}, {"kind": "emoji", "text": "🥰"}, {"kind": "emoji", "text": "😘"}, {"kind": "emoji", "text": "😎"}, {"kind": "emoji", "text": "🤩"}, {"kind": "emoji", "text": "🤔"}, {"kind": "emoji", "text": "😮"}, {"kind": "emoji", "text": "😢"}, {"kind": "emoji", "text": "😭"}, {"kind": "emoji", "text": "😡"}, {"kind": "emoji", "text": "😱"}, {"kind": "emoji", "text": "🥳"}, {"kind": "emoji", "text": "🥺"}, {"kind": "emoji", "text": "🤗"}, {"kind": "emoji", "text": "🤯"}, {"kind": "emoji", "text": "😴"}, {"kind": "emoji", "text": "👻"}, {"kind": "emoji", "text": "👍"}, {"kind": "emoji", "text": "👎"}, {"kind": "emoji", "text": "👌"}, {"kind": "emoji", "text": "🙏"}, {"kind": "emoji", "text": "👏"}, {"kind": "emoji", "text": "🤝"}, {"kind": "emoji", "text": "🫶"}, {"kind": "emoji", "text": "❤️"}, {"kind": "emoji", "text": "💔"}, {"kind": "emoji", "text": "💖"}, {"kind": "emoji", "text": "🔥"}, {"kind": "emoji", "text": "⭐"}, {"kind": "emoji", "text": "🎉"}, {"kind": "emoji", "text": "💯"}, {"kind": "emoji", "text": "🚀"}, {"kind": "emoji", "text": "✨"}, {"kind": "emoji", "text": "👑"}, {"kind": "emoji", "text": "🌹"}, {"kind": "emoji", "text": "💐"}, {"kind": "emoji", "text": "🎧"}, {"kind": "emoji", "text": "💎"}, {"kind": "emoji", "text": "🏆"}, {"kind": "emoji", "text": "🌈"}, {"kind": "emoji", "text": "☀️"}, {"kind": "emoji", "text": "🌙"}, {"kind": "emoji", "text": "⚡"}, {"kind": "emoji", "text": "🦋"}, {"kind": "emoji", "text": "🎂"}, {"kind": "emoji", "text": "🥂"}];
 
 function _resetStoryEditorState() {
   _csFile = null;
@@ -15897,7 +15917,7 @@ function _buildOverlayNode(ov) {
     const em = ov.text || "❤️";
     if (_FLUENT_3D_MAP[em]) {
       el.style.lineHeight = "1";
-      el.innerHTML = renderEmoji3dHtml(em, 56);
+      el.innerHTML = renderEmoji3dHtml(em, 64, true);
     } else {
       el.style.fontSize = "44px";
       el.style.lineHeight = "1";
@@ -16048,7 +16068,7 @@ function renderEditorStickersGrid() {
   const q = ((document.getElementById("fb-ed-sticker-search") || {}).value || "").trim().toLowerCase();
   grid.innerHTML = "";
   _fbEdStickers.forEach(item => {
-    if (q && !item.text.toLowerCase().includes(q)) return;
+    if (q && !item.text.toLowerCase().includes(q) && !(_FLUENT_KW_MAP[item.text] || '').includes(q)) return;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "fb-ed-emoji-btn";
@@ -16062,7 +16082,7 @@ function renderEditorStickersGrid() {
       btn.style.color = "#fff";
       btn.textContent = item.text;
     } else if (_FLUENT_3D_MAP[item.text]) {
-      btn.innerHTML = renderEmoji3dHtml(item.text, 30);
+      btn.innerHTML = renderEmoji3dHtml(item.text, 34, true);
     } else {
       btn.textContent = item.text;
     }
