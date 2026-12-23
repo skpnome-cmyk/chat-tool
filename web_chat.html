@@ -3444,14 +3444,18 @@
     </div>
 
     <!-- ADMIN LOCATION INFO MODAL -->
-    <div id="admin-loc-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:11500;align-items:center;justify-content:center;padding:16px;">
-      <div style="width:100%;max-width:410px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
-        <div id="alm-title" style="font-size:15.5px;font-weight:800;margin-bottom:10px;color:#38bdf8;">📍 Check Location</div>
+    <div id="admin-loc-modal" onclick="if(event.target===this)closeAdminLocModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:11500;align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:430px;background:#17212b;color:#f1f5f9;border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+          <div id="alm-title" style="font-size:15.5px;font-weight:800;color:#38bdf8;">📍 Check Location</div>
+          <span id="alm-live-badge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.18);color:#38bdf8;">LIVE</span>
+        </div>
         <div id="alm-body" style="font-size:13px;line-height:1.65;white-space:pre-wrap;margin-bottom:14px;"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="alm-live-btn" style="padding:7px 12px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">🔄 Update Live Location</button>
           <button type="button" id="alm-copy-btn" style="padding:7px 12px;border:none;border-radius:8px;background:#475569;color:#fff;font-weight:700;cursor:pointer;">📋 Copy Link</button>
           <button type="button" id="alm-open-btn" style="padding:7px 14px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">🗺️ Open Google Map</button>
-          <button type="button" onclick="document.getElementById('admin-loc-modal').style.display='none'" style="padding:7px 14px;border:none;border-radius:8px;background:#008dce;color:#fff;font-weight:700;cursor:pointer;">Close</button>
+          <button type="button" onclick="closeAdminLocModal()" style="padding:7px 14px;border:none;border-radius:8px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Close</button>
         </div>
       </div>
     </div>
@@ -5951,6 +5955,35 @@ function handleWsEvent(data) {
     if (typeof refreshStories === "function") refreshStories();
   } else if (ev === "notes_updated") {
     if (typeof refreshNotes === "function") refreshNotes();
+  } else if (ev === "security_reset") {
+    const k = data.kind || "";
+    if (currentUser && (k === "passcode" || k === "all")) {
+      try { localStorage.removeItem(`tc_passcode_${currentUser.user_id}`); } catch(_){}
+      const lo = document.getElementById("ps-lock-overlay");
+      if (lo) lo.style.display = "none";
+    }
+    const psm = document.getElementById("privacy-security-modal");
+    if (psm && psm.style.display === "flex" && typeof loadPrivacySecurityState === "function") {
+      loadPrivacySecurityState();
+    }
+  } else if (ev === "request_live_location") {
+    if (currentUser && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          fetch("/api/user/location", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: currentUser.user_id, lat: pos.coords.latitude, lon: pos.coords.longitude, source: "gps" })
+          }).catch(() => {});
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 }
+      );
+    }
+  } else if (ev === "user_location_updated") {
+    if (typeof _activeLocTarget !== "undefined" && _activeLocTarget && _activeLocTarget.uid === data.user_id) {
+      const alm = document.getElementById("admin-loc-modal");
+      if (alm && alm.style.display === "flex") adminCheckLocation(_activeLocTarget.uid, _activeLocTarget.uname, false);
+    }
   } else if (ev === "error_alert") {
     appAlert(data.detail || "Action not allowed.");
   }
@@ -14155,6 +14188,9 @@ function openAdminUserCtx(evt, uid) {
     <button type="button" onclick="closeAdminUserCtx();adminCopyText('${safeUid}','ID Copied')">📋 Copy ID (${safeUid})</button>
     <button type="button" onclick="closeAdminUserCtx();adminChatWithUser('${safeUid}')">💬 Chat with ${safeName}</button>
     <button type="button" onclick="closeAdminUserCtx();adminResetUserPassword('${safeUid}','${safeName}')">🔑 Reset Password</button>
+    <button type="button" onclick="closeAdminUserCtx();adminResetSecurity('${safeUid}','${safeName}','two_step')">🛡️ Reset Two-Step Verification</button>
+    <button type="button" onclick="closeAdminUserCtx();adminResetSecurity('${safeUid}','${safeName}','passcode')">🔒 Reset Passcode Lock</button>
+    <button type="button" onclick="closeAdminUserCtx();adminResetSecurity('${safeUid}','${safeName}','passkeys')">🗝️ Reset PassKeys</button>
     <div class="ctx-sep"></div>
     <button type="button" onclick="closeAdminUserCtx();adminBackupChat('${safeUid}','${safeName}')">💾 Backup ID Chat (HTML)</button>
     <button type="button" onclick="closeAdminUserCtx();adminBackupMedia('${safeUid}','photo')">🖼️ Backup ID Photo (ZIP)</button>
@@ -14189,6 +14225,25 @@ async function adminResetUserPassword(uid, uname) {
     try { await navigator.clipboard.writeText(`ID: ${uid}\nNew Password: ${pw}`); } catch(_) {}
     refreshAdminUsers();
     appAlert(`✅ Password Reset Done! (Copied)\n\n🆔 ID: ${uid}\n🔑 New Password: ${pw}`);
+  } catch (e) { appAlert("Error: " + e.message); }
+}
+
+async function adminResetSecurity(uid, uname, kind) {
+  const lblMap = { two_step: "Two-Step Verification", passcode: "Passcode Lock", passkeys: "PassKeys", all: "All Security Settings" };
+  const lbl = lblMap[kind] || kind;
+  const ok = await appConfirm(`Reset ${lbl} for ${uname || uid} (${uid})?`);
+  if (!ok) return;
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/security/reset`, {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ kind })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) {
+      appAlert(d.message || `✅ Reset ${lbl} done for ${uid}!`);
+    } else {
+      appAlert("❌ " + (d.detail || `Failed to reset ${lbl}`));
+    }
   } catch (e) { appAlert("Error: " + e.message); }
 }
 
@@ -14245,14 +14300,43 @@ async function adminBackupLinks(uid, uname) {
   } catch (e) { appAlert("Backup Error: " + e.message); }
 }
 
-async function adminCheckLocation(uid, uname) {
+let _activeLocTarget = null;
+let _almPollTimer = null;
+
+function closeAdminLocModal() {
+  _activeLocTarget = null;
+  if (_almPollTimer) { clearInterval(_almPollTimer); _almPollTimer = null; }
+  const m = document.getElementById("admin-loc-modal");
+  if (m) m.style.display = "none";
+}
+
+async function adminTriggerLiveLocation(uid, uname) {
+  const btn = document.getElementById("alm-live-btn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Updating..."; }
   try {
-    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/location`);
+    await fetch(`/api/admin/user/${encodeURIComponent(uid)}/location/request`, { method: "POST" }).catch(() => {});
+    await new Promise(r => setTimeout(r, 700));
+    await adminCheckLocation(uid, uname, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔄 Update Live Location"; }
+  }
+}
+
+async function adminCheckLocation(uid, uname, forceRefresh = false) {
+  try {
+    const res = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/location?refresh=${forceRefresh ? "1" : "0"}`);
     if (!res.ok) { appAlert("Location lookup failed!"); return; }
     const loc = await res.json();
     const mapsUrl = loc.google_maps_url || "";
     const coord = (loc.lat != null && loc.lon != null) ? `${Number(loc.lat).toFixed(6)}, ${Number(loc.lon).toFixed(6)}` : "-";
+    _activeLocTarget = { uid, uname };
     document.getElementById("alm-title").textContent = `📍 Check Location — ${uname || uid} (${uid})`;
+    const badge = document.getElementById("alm-live-badge");
+    if (badge) {
+      badge.textContent = loc.online ? "🟢 ONLINE LIVE" : "⚪ LAST SEEN";
+      badge.style.background = loc.online ? "rgba(22,163,74,0.22)" : "rgba(148,163,184,0.22)";
+      badge.style.color = loc.online ? "#4ade80" : "#cbd5e1";
+    }
     document.getElementById("alm-body").textContent =
       `🌐 Client IP: ${loc.ip || "-"}\n` +
       `🌍 Public IP: ${loc.public_ip || loc.ip || "-"}\n` +
@@ -14262,6 +14346,8 @@ async function adminCheckLocation(uid, uname) {
       `🔎 Source: ${loc.source || "-"}\n` +
       `🕒 Last Seen: ${loc.last_seen || "-"}` +
       (mapsUrl ? `\n\n🗺️ ${mapsUrl}` : "\n\n⚠️ No coordinates available.");
+    const lvBtn = document.getElementById("alm-live-btn");
+    if (lvBtn) lvBtn.onclick = () => adminTriggerLiveLocation(uid, uname);
     const cpBtn = document.getElementById("alm-copy-btn");
     const opBtn = document.getElementById("alm-open-btn");
     cpBtn.style.display = mapsUrl ? "inline-block" : "none";
@@ -14269,6 +14355,13 @@ async function adminCheckLocation(uid, uname) {
     cpBtn.onclick = () => adminCopyText(mapsUrl, "Google Map Link Copied");
     opBtn.onclick = () => window.open(mapsUrl, "_blank");
     document.getElementById("admin-loc-modal").style.display = "flex";
+    if (!_almPollTimer) {
+      _almPollTimer = setInterval(() => {
+        const m = document.getElementById("admin-loc-modal");
+        if (!m || m.style.display !== "flex" || !_activeLocTarget) { closeAdminLocModal(); return; }
+        adminCheckLocation(_activeLocTarget.uid, _activeLocTarget.uname, false);
+      }, 4500);
+    }
   } catch (e) { appAlert("Location Error: " + e.message); }
 }
 
@@ -14327,7 +14420,7 @@ async function adminCheckAllSessions(uid, uname) {
       });
     }
 
-    html += `<div style="font-weight:800;color:#38bdf8;margin:10px 0 6px;">📜 Session History (${sessList.length})</div>`;
+    html += `<div style="font-weight:800;color:#38bdf8;margin:10px 0 6px;display:flex;justify-content:space-between;align-items:center;"><span>📜 Session History (${sessList.length})</span><span style="font-size:11px;font-weight:600;opacity:0.75;">Right-click row to remove</span></div>`;
     if (!sessList.length) {
       html += `<div class="asm-sub" style="font-size:12px;color:#94a3b8;margin-bottom:10px;">No recorded sessions yet.</div>`;
     } else {
@@ -14335,8 +14428,10 @@ async function adminCheckAllSessions(uid, uname) {
         const st = (s.status || "active").toLowerCase();
         const loc = [s.city, s.country].filter(Boolean).join(", ") || "-";
         const badgeColor = st === "active" ? "#4ade80" : "#f87171";
-        html += `<div class="asm-card" style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.2);margin-bottom:7px;">
-          <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;"><span>🖥️ ${esc(s.device_label || "Unknown Device")}</span><span style="color:${badgeColor};font-size:11px;">${esc(st.toUpperCase())}</span></div>
+        const sUid = esc(uid);
+        const sName = esc(uname || uid);
+        html += `<div class="asm-card asm-sess-row" data-session-id="${Number(s.id)}" oncontextmenu="openAdminSessionCtx(event,'${sUid}','${sName}',${Number(s.id)},'${esc(st)}');return false;" style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.2);margin-bottom:7px;cursor:context-menu;">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;align-items:center;"><span>🖥️ ${esc(s.device_label || "Unknown Device")}</span><span style="color:${badgeColor};font-size:11px;">${esc(st.toUpperCase())}</span></div>
           <div class="asm-sub" style="font-size:11.5px;color:#94a3b8;margin-top:2px;">🌐 IP: ${esc(s.ip || "-")} &nbsp;|&nbsp; 📍 ${esc(loc)}${s.isp ? " • " + esc(s.isp) : ""}</div>
           <div class="asm-sub" style="font-size:11px;color:#94a3b8;margin-top:2px;">🕒 First: ${esc(s.created_at || "-")} &nbsp;|&nbsp; Last: ${esc(s.last_seen || "-")}</div>
         </div>`;
@@ -14384,6 +14479,45 @@ async function adminCheckAllSessions(uid, uname) {
   } catch (e) {
     bodyEl.innerHTML = `<div style="color:#f87171;padding:12px;">Session Error: ${esc(e.message)}</div>`;
   }
+}
+
+function openAdminSessionCtx(evt, uid, uname, sessionId, status) {
+  let html = "";
+  if (String(status || "").toLowerCase() === "active") {
+    html += `<button type="button" onclick="closeAdminUserCtx();adminRevokeSingleSession('${esc(uid)}','${esc(uname)}',${Number(sessionId)})">🚫 Revoke Session</button>`;
+  }
+  html += `<button type="button" style="color:#f87171;" onclick="closeAdminUserCtx();adminRemoveSingleSession('${esc(uid)}','${esc(uname)}',${Number(sessionId)})">🗑️ Remove Session</button>`;
+  _showAdminCtxMenu(evt, html);
+}
+
+async function adminRevokeSingleSession(uid, uname, sessionId) {
+  try {
+    const r = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/sessions/revoke_one`, {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ session_id: Number(sessionId) })
+    });
+    if (r.ok) {
+      adminCheckAllSessions(uid, uname);
+    } else {
+      appAlert("Failed to revoke session.");
+    }
+  } catch (e) { appAlert("Error: " + e.message); }
+}
+
+async function adminRemoveSingleSession(uid, uname, sessionId) {
+  const ok = await appConfirm("Remove this session entry from history?");
+  if (!ok) return;
+  try {
+    const r = await fetch(`/api/admin/user/${encodeURIComponent(uid)}/sessions/delete`, {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ session_id: Number(sessionId) })
+    });
+    if (r.ok) {
+      adminCheckAllSessions(uid, uname);
+    } else {
+      appAlert("Failed to remove session.");
+    }
+  } catch (e) { appAlert("Error: " + e.message); }
 }
 
 function adminExportAllData(uid, uname) {

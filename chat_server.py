@@ -2746,6 +2746,7 @@ async def update_user_location(req: UpdateLocationReq, request: Request):
         )
         conn.commit()
         conn.close()
+    await manager.send_to_user("ADMIN", {"event": "user_location_updated", "user_id": uid})
     return {"ok": True}
 
 
@@ -2869,7 +2870,7 @@ async def admin_backup_user_media(user_id: str, kind: str = "photo"):
 
 
 @app.get("/api/admin/user/{user_id}/location")
-async def admin_check_user_location(user_id: str):
+async def admin_check_user_location(user_id: str, refresh: bool = False):
     uid = user_id.strip().upper()
     with _db_lock:
         conn = _get_conn()
@@ -2898,8 +2899,8 @@ async def admin_check_user_location(user_id: str):
     public_ip = ip_str
     is_lan = _is_private_ip(ip_str) if ip_str else True
 
-    # If we don't have coordinates yet (or IP-based lookup needed), resolve via IP geolocation
-    if lat is None or lon is None:
+    # If coordinates missing OR explicit refresh requested on non-GPS IP lookup, re-resolve IP geolocation
+    if lat is None or lon is None or (refresh and source != "gps"):
         geo = _geolocate_ip(ip_str)
         if geo.get("ok"):
             lat = geo["lat"]
@@ -2917,7 +2918,7 @@ async def admin_check_user_location(user_id: str):
             else:
                 source = "public_ip (4G/5G / Internet)"
             now = _now_str()
-            if not loc_at:
+            if not loc_at or refresh:
                 loc_at = now
             with _db_lock:
                 conn = _get_conn()
@@ -2925,10 +2926,10 @@ async def admin_check_user_location(user_id: str):
                     """
                     UPDATE users
                     SET last_lat = ?, last_lon = ?, last_city = ?, last_country = ?,
-                        last_isp = ?, last_loc_source = ?
+                        last_isp = ?, last_loc_source = ?, last_loc_at = ?
                     WHERE user_id = ?
                     """,
-                    (lat, lon, city, country, isp, source, uid),
+                    (lat, lon, city, country, isp, source, loc_at, uid),
                 )
                 conn.commit()
                 conn.close()
@@ -2995,6 +2996,95 @@ async def admin_revoke_user_sessions(user_id: str):
         conn.close()
     await manager.kick_user(uid, "All sessions terminated by Admin. Please login again.")
     return {"ok": True, "user_id": uid, "message": "All sessions terminated"}
+
+
+class AdminSessionItemReq(BaseModel):
+    session_id: int
+
+
+class AdminSecurityResetReq(BaseModel):
+    kind: str  # 'two_step' | 'passcode' | 'passkeys' | 'all'
+
+
+@app.post("/api/admin/user/{user_id}/sessions/revoke_one")
+async def admin_revoke_single_session(user_id: str, req: AdminSessionItemReq):
+    uid = user_id.strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT id FROM user_sessions WHERE id = ? AND user_id = ?", (req.session_id, uid)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Session not found")
+        conn.execute(
+            "UPDATE user_sessions SET status = 'revoked', last_seen = ? WHERE id = ? AND user_id = ?",
+            (now, req.session_id, uid),
+        )
+        conn.commit()
+        conn.close()
+    return {"ok": True, "session_id": req.session_id}
+
+
+@app.post("/api/admin/user/{user_id}/sessions/delete")
+async def admin_delete_single_session(user_id: str, req: AdminSessionItemReq):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT id, status FROM user_sessions WHERE id = ? AND user_id = ?", (req.session_id, uid)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Session not found")
+        conn.execute("DELETE FROM user_sessions WHERE id = ? AND user_id = ?", (req.session_id, uid))
+        conn.commit()
+        conn.close()
+    return {"ok": True, "deleted_id": req.session_id}
+
+
+@app.post("/api/admin/user/{user_id}/security/reset")
+async def admin_reset_user_security(user_id: str, req: AdminSecurityResetReq):
+    uid = user_id.strip().upper()
+    kind = (req.kind or "").strip().lower()
+    if kind not in ("two_step", "passcode", "passkeys", "all"):
+        raise HTTPException(status_code=400, detail="kind must be two_step, passcode, passkeys, or all")
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User ID not found")
+        if kind in ("two_step", "all"):
+            conn.execute(
+                "UPDATE users SET two_step_enabled = 0, two_step_hash = '', two_step_hint = '', two_step_email = '' WHERE user_id = ?",
+                (uid,),
+            )
+            lbl = "Two-Step Verification"
+        if kind in ("passcode", "all"):
+            conn.execute("UPDATE users SET passcode_enabled = 0, passcode_hash = '' WHERE user_id = ?", (uid,))
+            lbl = "Passcode Lock"
+        if kind in ("passkeys", "all"):
+            conn.execute("UPDATE users SET passkeys_json = '[]' WHERE user_id = ?", (uid,))
+            lbl = "PassKeys"
+        if kind == "all":
+            lbl = "All Security Settings"
+        conn.commit()
+        conn.close()
+    await manager.send_to_user(uid, {"event": "security_reset", "kind": kind})
+    return {"ok": True, "user_id": uid, "kind": kind, "message": f"✅ Reset {lbl} completed for {uid}!"}
+
+
+@app.post("/api/admin/user/{user_id}/location/request")
+async def admin_request_user_live_location(user_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone()
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="User ID not found")
+    online = manager.is_online(uid)
+    if online:
+        await manager.send_to_user(uid, {"event": "request_live_location", "user_id": uid})
+    return {"ok": True, "online": online}
 
 
 @app.get("/api/admin/user/{user_id}/backup_sessions")
