@@ -5,3 +5,4 @@ pywebpush
 py-vapid
 cryptography
 SpeechRecognition
+edge-tts
