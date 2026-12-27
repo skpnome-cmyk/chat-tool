@@ -14,5 +14,6 @@ services:
       - ./downloads:/app/downloads
       - ./Ring:/app/Ring
       - "./Story Song:/app/Story Song"
+      - "./Backgound Chat:/app/Backgound Chat"
       - ./icon:/app/icon
       - ./vapid_keys.json:/app/vapid_keys.json

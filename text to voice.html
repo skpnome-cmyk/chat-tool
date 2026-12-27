@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🎙️ Text ↔ Voice Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070b16;
+    --card:rgba(255,255,255,.045);
+    --card-2:rgba(255,255,255,.075);
+    --line:rgba(255,255,255,.1);
+    --txt:#e8eeff;
+    --muted:#93a1c4;
+    --accent:#7c5cff;
+    --accent2:#22d3ee;
+    --ok:#34d399;
+    --warn:#fbbf24;
+    --danger:#fb7185;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh;
+    font-family:'Kantumruy Pro','Noto Sans Khmer','Khmer OS Siemreap','Segoe UI',system-ui,-apple-system,sans-serif;
+    color:var(--txt);
+    background:
+      radial-gradient(1100px 600px at 8% -12%, rgba(124,92,255,.35), transparent 60%),
+      radial-gradient(900px 520px at 105% 5%, rgba(34,211,238,.22), transparent 55%),
+      radial-gradient(700px 500px at 50% 120%, rgba(236,72,153,.16), transparent 60%),
+      var(--bg);
+    padding:26px 16px 70px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:940px;margin:0 auto}
+
+  header{text-align:center;margin-bottom:22px}
+  header h1{
+    margin:0 0 8px; font-size:clamp(22px,4vw,32px); font-weight:700; letter-spacing:.3px;
+    background:linear-gradient(90deg,#a78bfa,#22d3ee,#a78bfa);
+    background-size:200% auto;
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:shine 6s linear infinite;
+  }
+  @keyframes shine{to{background-position:200% center}}
+  header p{margin:0;color:var(--muted);font-size:14px}
+
+  /* ---------- Banners / Badges ---------- */
+  .banner{
+    display:none; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    padding:12px 16px; border-radius:14px; margin-bottom:18px;
+    font-size:13.5px; line-height:1.65;
+  }
+  .banner.show{display:flex}
+  .banner.warn{
+    background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.35); color:#fde68a;
+  }
+  .banner.info{
+    background:rgba(34,211,238,.09); border:1px solid rgba(34,211,238,.3); color:#bae6fd;
+  }
+  .banner code{
+    background:rgba(0,0,0,.35); padding:2px 7px; border-radius:6px; font-family:Consolas,monospace; font-size:12.5px;
+  }
+
+  .status-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 11px;border-radius:999px;font-size:12px;font-weight:500;
+    border:1px solid var(--line);background:rgba(0,0,0,.28);color:var(--muted);
+  }
+  .badge.ok{border-color:rgba(52,211,153,.35);color:#6ee7b7;background:rgba(52,211,153,.09)}
+  .badge.warn{border-color:rgba(251,191,36,.35);color:#fcd34d;background:rgba(251,191,36,.09)}
+  .badge.err{border-color:rgba(251,113,133,.35);color:#fda4af;background:rgba(251,113,133,.09)}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex;gap:10px;justify-content:center;margin-bottom:22px;flex-wrap:wrap}
+  .tab{
+    border:1px solid var(--line); background:var(--card); color:var(--muted);
+    padding:11px 20px; border-radius:14px; font-size:14.5px; font-family:inherit;
+    cursor:pointer; transition:.22s; font-weight:500;
+  }
+  .tab:hover{color:#fff;border-color:rgba(255,255,255,.22)}
+  .tab.active{
+    color:#fff;
+    background:linear-gradient(135deg,rgba(124,92,255,.92),rgba(34,211,238,.82));
+    border-color:transparent;
+    box-shadow:0 10px 30px -12px rgba(124,92,255,.95);
+  }
+
+  /* ---------- Panels / Cards ---------- */
+  .panel{display:none;animation:fade .3s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:18px;
+    margin-bottom:16px;
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+  }
+  .card-title{
+    font-size:14px;font-weight:600;color:#d6e0ff;margin:0 0 12px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  }
+
+  textarea{
+    width:100%; min-height:155px; resize:vertical;
+    background:rgba(0,0,0,.32); border:1px solid var(--line);
+    border-radius:14px; color:var(--txt); padding:14px;
+    font-family:inherit; font-size:16px; line-height:1.75;
+    outline:none; transition:.2s;
+  }
+  textarea:focus{border-color:rgba(124,92,255,.75);box-shadow:0 0 0 4px rgba(124,92,255,.15)}
+
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .counter{font-size:12.5px;color:var(--muted)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:14px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px;font-weight:500}
+
+  select{
+    width:100%; padding:11px 34px 11px 12px; border-radius:12px;
+    font-family:inherit; font-size:14px; color:var(--txt);
+    background-color:rgba(0,0,0,.34);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2393a1c4' stroke-width='3' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat:no-repeat; background-position:right 12px center;
+    border:1px solid var(--line); outline:none; cursor:pointer;
+    appearance:none; -webkit-appearance:none;
+  }
+  select:focus{border-color:rgba(124,92,255,.75);box-shadow:0 0 0 4px rgba(124,92,255,.15)}
+  select option{background:#131a2c;color:#e8eeff}
+  select optgroup{background:#0f1524;color:#93a1c4;font-style:normal}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    outline:none;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#fff;border:3px solid #7c5cff;cursor:pointer;
+    box-shadow:0 0 0 4px rgba(124,92,255,.2);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:18px;height:18px;border-radius:50%;background:#fff;
+    border:3px solid #7c5cff;cursor:pointer;
+  }
+  .val{float:right;font-size:12.5px;color:var(--accent2);font-weight:600}
+
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{
+    border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);
+    padding:4px 10px;border-radius:999px;font-size:12px;font-family:inherit;cursor:pointer;transition:.18s;
+  }
+  .chip:hover{color:#fff;border-color:rgba(255,255,255,.25)}
+  .chip.active{background:rgba(124,92,255,.28);border-color:rgba(124,92,255,.7);color:#fff}
+
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  button.btn{
+    font-family:inherit;font-size:14px;font-weight:500;
+    padding:10px 17px;border-radius:12px;cursor:pointer;transition:.2s;
+    border:1px solid var(--line);background:var(--card-2);color:var(--txt);
+  }
+  button.btn:hover:not(:disabled){background:rgba(255,255,255,.15);transform:translateY(-1px)}
+  button.btn:active:not(:disabled){transform:translateY(0)}
+  button.btn:disabled{opacity:.38;cursor:not-allowed}
+  button.btn.primary{
+    background:linear-gradient(135deg,#7c5cff,#22d3ee);
+    border-color:transparent;color:#fff;font-weight:600;
+    box-shadow:0 10px 26px -12px rgba(124,92,255,.95);
+  }
+  button.btn.danger{background:rgba(251,113,133,.14);border-color:rgba(251,113,133,.4);color:#ffb4c0}
+  button.btn.mini{padding:7px 12px;font-size:12.5px;border-radius:10px}
+
+  .progress{height:6px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:16px;overflow:hidden}
+  .progress > i{
+    display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,#7c5cff,#22d3ee);
+    transition:width .25s ease;
+  }
+
+  .now-speaking{
+    display:none;margin-top:12px;padding:10px 13px;border-radius:12px;
+    background:rgba(124,92,255,.12);border:1px solid rgba(124,92,255,.32);
+    font-size:13px;color:#dbe4ff;line-height:1.6;
+  }
+  .now-speaking.show{display:block}
+  .now-speaking small{color:var(--accent2);font-weight:600;display:block;margin-bottom:2px}
+
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.75;margin-top:12px}
+  .hint b{color:#c9d6ff}
+
+  /* ---------- Recording / STT ---------- */
+  .rec-indicator{
+    display:none;align-items:center;gap:10px;
+    padding:11px 15px;border-radius:12px;margin-bottom:14px;
+    background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.35);
+    color:#ffc2cc;font-size:14px;
+  }
+  .rec-indicator.on{display:flex}
+  .dot{width:10px;height:10px;border-radius:50%;background:#fb7185;animation:pulse 1.2s infinite;flex-shrink:0}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(251,113,133,.7)}
+    70%{box-shadow:0 0 0 10px rgba(251,113,133,0)}
+    100%{box-shadow:0 0 0 0 rgba(251,113,133,0)}
+  }
+  .timer-pill{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;color:#ffd5dc}
+
+  .interim-box{
+    display:none;padding:9px 13px;border-radius:11px;margin-top:12px;
+    background:rgba(34,211,238,.08);border:1px dashed rgba(34,211,238,.35);
+    color:var(--accent2);font-size:14px;line-height:1.6;font-style:italic;
+  }
+  .interim-box.show{display:block}
+
+  .punct-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .punct-bar span{font-size:12px;color:var(--muted);margin-right:4px}
+
+  /* ---------- Audio Recorder ---------- */
+  .wave-wrap{
+    background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;
+    padding:12px;margin-top:12px;
+  }
+  canvas#recWave{width:100%;height:88px;display:block;border-radius:8px}
+
+  .clip-list{display:flex;flex-direction:column;gap:10px}
+  .clip-item{
+    display:flex;flex-direction:column;gap:10px;
+    padding:13px;border-radius:14px;
+    background:rgba(0,0,0,.25);border:1px solid var(--line);
+  }
+  .clip-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .clip-meta{font-size:13px;color:var(--txt);font-weight:500}
+  .clip-meta small{color:var(--muted);font-weight:400;margin-left:6px}
+  .clip-item audio{width:100%;height:38px;border-radius:10px}
+
+  /* ---------- History ---------- */
+  .history-list{display:flex;flex-direction:column;gap:8px}
+  .history-item{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.24);border:1px solid var(--line);
+    cursor:pointer;transition:.18s;
+  }
+  .history-item:hover{border-color:rgba(124,92,255,.55);background:rgba(124,92,255,.08)}
+  .history-txt{
+    font-size:13.5px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;
+  }
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+    background:rgba(15,20,38,.97);border:1px solid rgba(255,255,255,.16);
+    padding:12px 20px;border-radius:14px;font-size:14px;
+    opacity:0;pointer-events:none;transition:.28s;z-index:99;
+    max-width:92vw;text-align:center;box-shadow:0 18px 40px -20px #000;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:99px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <h1>🎙️ Text ↔ Voice Studio</h1>
+    <p>បម្លែង អក្សរ ⇄ សំឡេង · ថតសំឡេង Audio · គាំទ្រច្រើនភាសា</p>
+  </header>
+
+  <div class="banner warn" id="fileBanner">
+    <div>
+      ⚠️ អ្នកកំពុងបើកតាម <code>file://</code> — កម្មវិធីរុករកខ្លះអាចបិទមីក្រូហ្វូន ឬការស្គាល់សំឡេង។
+      សូមបើកតាម Local Server ដោយចុចពីរដងលើ <code>start.bat</code> ឬវាយ <code>python server.py</code> រួចចូល <code>http://127.0.0.1:8899</code>
+    </div>
+    <button class="btn mini" id="copyServerCmd">📋 ចម្លង Command</button>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="panel-tts">🔊 Text to Voice</button>
+    <button class="tab" data-tab="panel-stt">🎤 Voice to Text</button>
+    <button class="tab" data-tab="panel-rec">🎧 ថតសំឡេង (Recorder)</button>
+  </nav>
+
+  <!-- ==================== TEXT TO VOICE ==================== -->
+  <section id="panel-tts" class="panel active">
+
+    <div class="banner info" id="khmerVoiceBanner">
+      <div>
+        ℹ️ កម្មវិធីរុករកនេះមិនទាន់មានសំឡេងភាសាខ្មែរ (<code>km-KH</code>) ស្រាប់ទេ។
+        ដើម្បីបើកសំឡេងខ្មែរ Neural (<b>Piseth ♂</b> និង <b>Sreymom ♀</b>) និងទាញយក MP3 សូមដំណើរការ <code>start.bat</code> (ឬ <code>python server.py</code>) ឬបើកទំព័រនេះក្នុង <b>Microsoft Edge</b>។
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label for="ttsText">✍️ អត្ថបទដែលត្រូវនិយាយ <span style="opacity:.7;font-size:12px">(Ctrl+Enter ដើម្បីនិយាយ · Esc ដើម្បីឈប់)</span></label>
+        <textarea id="ttsText" placeholder="វាយ ឬ បិទភ្ជាប់អត្ថបទនៅទីនេះ..."></textarea>
+      </div>
+      <div class="row">
+        <span class="counter" id="charCount">0 តួអក្សរ · 0 ពាក្យ</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn mini" id="sampleKh">គំរូខ្មែរ</button>
+          <button class="btn mini" id="sampleEn">Sample EN</button>
+          <button class="btn mini" id="pasteBtn">📋 បិទភ្ជាប់</button>
+          <button class="btn mini" id="clearText">🗑 សម្អាត</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="status-row" style="justify-content:space-between">
+        <span class="badge" id="ttsEngineBadge">កំពុងពិនិត្យម៉ាស៊ីនសំឡេង...</span>
+        <select id="ttsEngine" style="width:auto;padding:6px 30px 6px 12px;font-size:12.5px">
+          <option value="auto">⚙️ ស្វ័យប្រវត្តិ (Neural + Browser)</option>
+          <option value="neural">✨ Neural TTS (គាំទ្រខ្មែរ)</option>
+          <option value="browser">🌐 Browser TTS</option>
+        </select>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label for="ttsLang">🌍 ភាសា</label>
+          <select id="ttsLang"></select>
+        </div>
+        <div class="field">
+          <label for="ttsGender">👤 ភេទសំឡេង</label>
+          <select id="ttsGender">
+            <option value="all">ទាំងអស់</option>
+            <option value="female">ស្រី ♀</option>
+            <option value="male">ប្រុស ♂</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ttsVoice">🔊 សំឡេង</label>
+          <select id="ttsVoice"></select>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="rate">⚡ ល្បឿននិយាយ <span class="val" id="rateVal">1.0</span></label>
+          <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1">
+          <div class="presets">
+            <button class="chip rate-preset" data-val="0.75">0.75x យឺត</button>
+            <button class="chip rate-preset active" data-val="1">1.0x ធម្មតា</button>
+            <button class="chip rate-preset" data-val="1.25">1.25x លឿន</button>
+            <button class="chip rate-preset" data-val="1.5">1.5x រហ័ស</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="pitch">🎵 កម្ពស់សំឡេង <span class="val" id="pitchVal">1.0</span></label>
+          <input type="range" id="pitch" min="0.2" max="2" step="0.1" value="1">
+        </div>
+        <div class="field">
+          <label for="volume">🔉 កម្រិតសំឡេង <span class="val" id="volVal">1.0</span></label>
+          <input type="range" id="volume" min="0" max="1" step="0.05" value="1">
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:14px">
+        <label for="voiceEffect">🎭 ស្ទាយ៍សំឡេងប្លែកៗ / កំប្លែង <span style="opacity:.7;font-size:12px">(Neural TTS · អនុវត្តពេលនិយាយ និងទាញយក MP3)</span></label>
+        <select id="voiceEffect">
+          <option value="normal">🎙️ ធម្មតា (Normal)</option>
+          <option value="chipmunk">🐿️ កំប្រុក / កូនក្មេងតូចស្រួយ (Chipmunk)</option>
+          <option value="cartoon">⚡ តុក្កតាកំប្លែងរហ័ស (Cartoon)</option>
+          <option value="giant">👹 យក្ស / បិសាចគ្រលរធំ (Giant)</option>
+          <option value="robot">🤖 រ៉ូបូត (Robot)</option>
+          <option value="alien">🛸 មនុស្សក្រៅភព (Alien)</option>
+          <option value="echo">🏔️ រំពងក្នុងរូងភ្នំ (Cave Echo)</option>
+          <option value="radio">📻 វិទ្យុចាស់ / ទូរស័ព្ទ (Vintage Radio)</option>
+        </select>
+        <div class="presets">
+          <button class="chip effect-preset active" data-val="normal">🎙️ ធម្មតា</button>
+          <button class="chip effect-preset" data-val="chipmunk">🐿️ កំប្រុក</button>
+          <button class="chip effect-preset" data-val="cartoon">⚡ តុក្កតា</button>
+          <button class="chip effect-preset" data-val="giant">👹 យក្ស</button>
+          <button class="chip effect-preset" data-val="robot">🤖 រ៉ូបូត</button>
+          <button class="chip effect-preset" data-val="alien">🛸 ក្រៅភព</button>
+          <button class="chip effect-preset" data-val="echo">🏔️ រំពង</button>
+          <button class="chip effect-preset" data-val="radio">📻 វិទ្យុចាស់</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="speakBtn">▶ និយាយ</button>
+        <button class="btn" id="pauseBtn" disabled>⏸ ផ្អាក</button>
+        <button class="btn danger" id="stopBtn" disabled>⏹ ឈប់</button>
+        <button class="btn" id="testBtn">🔈 សាកល្បងសំឡេង</button>
+        <button class="btn" id="downloadMp3Btn" disabled title="ត្រូវការ server.py ដើម្បីបង្កើត MP3">⬇ ទាញយក MP3</button>
+        <button class="btn" id="reloadVoicesBtn" title="ផ្ទុកបញ្ជីសំឡេងឡើងវិញ">🔄 ផ្ទុកសំឡេង</button>
+      </div>
+
+      <div class="progress"><i id="ttsProgress"></i></div>
+      <div class="now-speaking" id="nowSpeaking">
+        <small id="nowSpeakingStep"></small>
+        <span id="nowSpeakingText"></span>
+      </div>
+      <div class="hint" id="voiceInfo">កំពុងផ្ទុកសំឡេង...</div>
+    </div>
+
+    <div class="card" id="historyCard" style="display:none">
+      <div class="card-title">
+        <span>🕘 ប្រវត្តិអត្ថបទថ្មីៗ</span>
+        <button class="btn mini" id="clearHistoryBtn">🗑 លុបប្រវត្តិ</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </section>
+
+  <!-- ==================== VOICE TO TEXT ==================== -->
+  <section id="panel-stt" class="panel">
+
+    <div class="card">
+      <div class="status-row">
+        <span class="badge" id="sttSupportBadge">កំពុងពិនិត្យ Speech Recognition...</span>
+        <span class="badge" id="sttOriginBadge"></span>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="sttLang">🌍 ភាសាដែលត្រូវស្គាល់</label>
+          <select id="sttLang">
+            <option value="km-KH">ខ្មែរ (Khmer - Cambodia)</option>
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="th-TH">ไทย (Thai)</option>
+            <option value="vi-VN">Tiếng Việt</option>
+            <option value="lo-LA">ລາວ (Lao)</option>
+            <option value="my-MM">မြန်မာ (Burmese)</option>
+            <option value="zh-CN">中文 (Chinese)</option>
+            <option value="ja-JP">日本語 (Japanese)</option>
+            <option value="ko-KR">한국어 (Korean)</option>
+            <option value="fr-FR">Français</option>
+            <option value="de-DE">Deutsch</option>
+            <option value="es-ES">Español</option>
+            <option value="pt-BR">Português</option>
+            <option value="ru-RU">Русский</option>
+            <option value="hi-IN">हिन्दी</option>
+            <option value="id-ID">Bahasa Indonesia</option>
+            <option value="ms-MY">Bahasa Melayu</option>
+            <option value="fil-PH">Filipino</option>
+            <option value="ar-SA">العربية</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sttMode">⚙️ របៀបថត</label>
+          <select id="sttMode">
+            <option value="continuous">បន្ត (Continuous — និយាយបានយូរ)</option>
+            <option value="single">ម្តងមួយៗ (Single)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rec-indicator" id="recIndicator">
+        <span class="dot"></span>
+        <span>កំពុងស្តាប់... សូមនិយាយចូលមីក្រូហ្វូន</span>
+        <span class="timer-pill" id="recTime">00:00</span>
+      </div>
+
+      <div class="controls" style="margin-top:0">
+        <button class="btn primary" id="recBtn">🎤 ចាប់ផ្តើមថត</button>
+        <button class="btn danger" id="sttStopBtn" disabled>⏹ ឈប់</button>
+        <button class="btn" id="sttClearBtn">🗑 សម្អាត</button>
+        <button class="btn" id="sttCopyBtn">📋 ចម្លង</button>
+        <button class="btn" id="sttDownloadBtn">⬇ ទាញយក .txt</button>
+        <button class="btn" id="sttToTts">🔊 អានអត្ថបទនេះ</button>
+      </div>
+
+      <div class="interim-box" id="interimBox"></div>
+
+      <div class="field" style="margin-top:14px">
+        <label for="sttText">📝 អត្ថបទលទ្ធផល (អាចកែសម្រួលដោយផ្ទាល់បាន)</label>
+        <textarea id="sttText" placeholder="លទ្ធផលនិយាយនឹងបង្ហាញនៅទីនេះ... អ្នកក៏អាចវាយកែសម្រួលបន្ថែមបានដែរ"></textarea>
+      </div>
+
+      <div class="row">
+        <span class="counter" id="sttCounter">0 តួអក្សរ · 0 ពាក្យ</span>
+        <div class="punct-bar">
+          <span>បន្ថែមសញ្ញា៖</span>
+          <button class="btn mini punct-btn" data-char="។">។</button>
+          <button class="btn mini punct-btn" data-char="៕">៕</button>
+          <button class="btn mini punct-btn" data-char="៖">៖</button>
+          <button class="btn mini punct-btn" data-char=", "> , </button>
+          <button class="btn mini punct-btn" data-char=". "> . </button>
+          <button class="btn mini punct-btn" data-char="? "> ? </button>
+          <button class="btn mini punct-btn" data-char="! "> ! </button>
+          <button class="btn mini punct-btn" data-char="&#10;">↵ ចុះបន្ទាត់</button>
+        </div>
+      </div>
+
+      <div class="hint">
+        💡 <b>ចំណាំ៖</b> Web Speech API ត្រូវការអ៊ីនធឺណិត និងការអនុញ្ញាតមីក្រូហ្វូន (Allow)។
+        បើកម្មវិធីរុករកបង្ហាញ <code>network</code> ឬ <code>language-not-supported</code> សូមសាក <b>Google Chrome</b> លើ <code>localhost</code> ឬប្រើផ្ទាំង <b>🎧 ថតសំឡេង</b> ដែលដំណើរការក្រៅបណ្តាញបាន។
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== AUDIO RECORDER ==================== -->
+  <section id="panel-rec" class="panel">
+
+    <div class="card">
+      <div class="status-row">
+        <span class="badge" id="micSupportBadge">កំពុងពិនិត្យមីក្រូហ្វូន...</span>
+      </div>
+
+      <div class="rec-indicator" id="audioRecIndicator">
+        <span class="dot"></span>
+        <span id="audioRecLabel">កំពុងថតសំឡេង...</span>
+        <span class="timer-pill" id="audioRecTime">00:00</span>
+      </div>
+
+      <div class="controls" style="margin-top:0">
+        <button class="btn primary" id="audioStartBtn">🔴 ចាប់ផ្តើមថតសំឡេង</button>
+        <button class="btn" id="audioPauseBtn" disabled>⏸ ផ្អាក</button>
+        <button class="btn danger" id="audioStopBtn" disabled>⏹ បញ្ឈប់ &amp; រក្សាទុក</button>
+      </div>
+
+      <div class="wave-wrap">
+        <canvas id="recWave" width="840" height="110"></canvas>
+      </div>
+
+      <div class="hint">
+        💡 <b>មុខងារថតសំឡេង៖</b> ដំណើរការគ្រប់កម្មវិធីរុករកទំនើប (Chrome, Edge, Firefox) និងអាចថតទុកជាឯកសារ Audio ដើម្បីចាក់ស្តាប់ ឬទាញយកបានភ្លាមៗ។
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>🎵 សំឡេងដែលបានថត (<span id="clipCount">0</span>)</span>
+        <button class="btn mini" id="clearClipsBtn" disabled>🗑 លុបទាំងអស់</button>
+      </div>
+      <div id="clipEmpty" class="hint" style="margin-top:0">មិនទាន់មានសំឡេងថតទុកនៅឡើយទេ។</div>
+      <div class="clip-list" id="clipList"></div>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   Helpers & Storage
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = 'tvs_studio_v2';
+
+function loadStore(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+  catch(e){ return {}; }
+}
+function saveStore(patch){
+  try {
+    const cur = loadStore();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cur, ...patch }));
+  } catch(e){}
+}
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function countWords(text){
+  const trimmed = text.trim();
+  if(!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+function formatDuration(sec){
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+/* =========================================================
+   Environment Check (file:// warning)
+   ========================================================= */
+(function checkOrigin(){
+  const isFile = location.protocol === 'file:';
+  if(isFile){
+    $('fileBanner').classList.add('show');
+    $('sttOriginBadge').textContent = '⚠️ file:// (អាចបិទ Mic/STT)';
+    $('sttOriginBadge').className = 'badge warn';
+  } else {
+    $('sttOriginBadge').textContent = window.isSecureContext ? '🔒 Secure Context' : '⚠️ Non-HTTPS';
+    $('sttOriginBadge').className = window.isSecureContext ? 'badge ok' : 'badge warn';
+  }
+
+  $('copyServerCmd').onclick = async () => {
+    const cmd = 'python server.py';
+    try {
+      await navigator.clipboard.writeText(cmd);
+      toast('បានចម្លង command ✅');
+    } catch(e) {
+      toast('Command: ' + cmd);
+    }
+  };
+})();
+
+/* =========================================================
+   Tabs
+   ========================================================= */
+function switchTab(tabId){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === tabId));
+  saveStore({ activeTab: tabId });
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+/* =========================================================
+   TEXT TO SPEECH (Hybrid: Neural Server + Browser Speech)
+   ========================================================= */
+const synth = window.speechSynthesis || null;
+let apiBase = null;       // '' or 'http://127.0.0.1:8899'
+let neuralVoices = [];
+let browserVoices = [];
+let voices = [];
+let langBuilt = false;
+let activeUtterance = null;
+let ttsState = 'idle'; // idle | speaking | paused
+let chunks = [];
+let chunkIdx = 0;
+
+let neuralAudio = new Audio();
+let neuralBlobCache = new Map();
+let neuralAbort = null;
+let ttsRunId = 0;
+
+const FEMALE_HINTS = [
+  'female','woman','girl','zira','hazel','samantha','victoria','karen','moira','tessa',
+  'fiona','susan','linda','heather','sara','kate','serena','allison','ava','emma','olivia',
+  'chloe','eva','paulina','monica','milena','yelda','tingting','sinji','meijia','lisa',
+  'sora','kyoko','mariska','ann','alice','amelie','audrey','catherine','nicky','martha',
+  'majedah','laila','zeina','hoda','salma','yuna','zuzana','mela','iveta','joana','carmit',
+  'ellen','damayanti','kalpana','swara','neerja','heera','sophea','sreymom','bopha','srey',
+  'channy','kannika','aria','jenny','sonia','libby','natasha','clara','mia','ana','elena',
+  'nanami','sunhi','xiaoxiao','xiaoyi','premwadee','achara','hoaimy','mayu',
+  'google us english','google uk english female'
+];
+const MALE_HINTS = [
+  'male','man','boy','david','mark','george','daniel','alex','thomas','fred','james','guy',
+  'ryan','aaron','arthur','gordon','tom','oliver','lee','jamie','matej','yuri','dmitri',
+  'pavel','rishi','hemant','otoya','hatano','ichiro','takumi','daichi','naoki','karthik',
+  'prabhat','mikhail','maksim','filip','ondrej','luka','aleksander','somsak','minh',
+  'bong','sokha','vichea','dara','piseth','niwat','keita','injoon','yunxi','yunjian','namminh'
+];
+
+function guessGender(name){
+  const n = (name || '').toLowerCase();
+  if(/\bfemale\b/.test(n)) return 'female';
+  if(/\bmale\b/.test(n)) return 'male';
+  if(FEMALE_HINTS.some(k => n.includes(k))) return 'female';
+  if(MALE_HINTS.some(k => n.includes(k))) return 'male';
+  return 'unknown';
+}
+
+let displayNames = null;
+try {
+  if (typeof Intl !== 'undefined' && Intl.DisplayNames) {
+    displayNames = new Intl.DisplayNames(['en'], { type: 'language' });
+  }
+} catch(e) { displayNames = null; }
+
+function langName(code){
+  try{
+    if(!displayNames) return code;
+    const base = code.split('-')[0];
+    const n = displayNames.of(base);
+    return n ? `${n} (${code})` : code;
+  }catch(e){ return code; }
+}
+
+function detectScriptPrefix(text){
+  if(/[\u1780-\u17FF]/.test(text)) return 'km';
+  if(/[\u0E00-\u0E7F]/.test(text)) return 'th';
+  if(/[\u0E80-\u0EFF]/.test(text)) return 'lo';
+  if(/[\u1000-\u109F]/.test(text)) return 'my';
+  if(/[\u3040-\u30FF]/.test(text)) return 'ja';
+  if(/[\uAC00-\uD7AF]/.test(text)) return 'ko';
+  if(/[\u4E00-\u9FFF]/.test(text)) return 'zh';
+  if(/[\u0600-\u06FF]/.test(text)) return 'ar';
+  return null;
+}
+
+function updateKhmerNotice(){
+  const txt = $('ttsText').value;
+  const hasKhmerText = /[\u1780-\u17FF]/.test(txt);
+  const hasKhmerVoice = voices.some(v => (v.lang || '').toLowerCase().startsWith('km'));
+  $('khmerVoiceBanner').classList.toggle('show', hasKhmerText && !hasKhmerVoice);
+}
+
+function activeEngineMode(){
+  const sel = $('ttsEngine').value;
+  if(sel === 'neural') return neuralVoices.length ? 'neural' : 'none';
+  if(sel === 'browser') return 'browser';
+  return neuralVoices.length ? 'neural' : 'browser';
+}
+
+function refreshActiveVoices(resetLangMatch = false){
+  const mode = activeEngineMode();
+  if(mode === 'neural'){
+    voices = neuralVoices;
+  } else if(mode === 'browser'){
+    voices = browserVoices;
+  } else {
+    voices = [];
+  }
+  if(resetLangMatch) langBuilt = false;
+
+  const badge = $('ttsEngineBadge');
+  if(neuralVoices.length){
+    badge.textContent = mode === 'neural'
+      ? `✨ Neural TTS រួចរាល់ (${neuralVoices.length} សំឡេង · គាំទ្រខ្មែរ ✅)`
+      : `🌐 Browser TTS (Neural Server មានស្រាប់)`;
+    badge.className = 'badge ok';
+  } else {
+    badge.textContent = '🌐 Browser TTS (ដំណើរការ server.py ដើម្បីបើកសំឡេងខ្មែរ)';
+    badge.className = 'badge warn';
+  }
+  $('downloadMp3Btn').disabled = (apiBase === null);
+
+  if(voices.length){
+    buildLangSelect();
+    buildVoiceSelect();
+  } else {
+    $('ttsLang').innerHTML = '<option value="all">— គ្មានសំឡេង —</option>';
+    $('ttsVoice').innerHTML = '<option value="">— គ្មានសំឡេង —</option>';
+    updateVoiceInfo();
+  }
+  updateKhmerNotice();
+}
+
+function loadBrowserVoices(){
+  if(!synth) return;
+  browserVoices = (synth.getVoices() || []).map(v => ({
+    voiceURI: v.voiceURI,
+    name: v.name,
+    lang: v.lang,
+    gender: guessGender(v.name),
+    localService: v.localService,
+    engine: 'browser',
+    raw: v
+  }));
+  if(activeEngineMode() === 'browser'){
+    refreshActiveVoices();
+  }
+}
+
+async function initNeuralServer(){
+  const candidates = location.protocol.startsWith('http')
+    ? ['', 'http://127.0.0.1:8899']
+    : ['http://127.0.0.1:8899'];
+
+  for(const base of candidates){
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 2200);
+    try {
+      const h = await fetch(base + '/api/health', { signal: ctrl.signal });
+      clearTimeout(tm);
+      if(!h.ok) continue;
+      const r = await fetch(base + '/api/voices');
+      if(!r.ok) continue;
+      const data = await r.json();
+      apiBase = base;
+      neuralVoices = (data.voices || []).map(v => ({
+        voiceURI: 'neural:' + v.shortName,
+        shortName: v.shortName,
+        name: v.name,
+        lang: v.lang,
+        gender: v.gender || guessGender(v.shortName),
+        localService: false,
+        engine: 'neural'
+      }));
+      refreshActiveVoices(true);
+      // បើអត្ថបទបច្ចុប្បន្នជាខ្មែរ ឬមិនទាន់រើស ឱ្យចាប់យកសំឡេងខ្មែរ
+      const txt = $('ttsText').value;
+      const pfx = detectScriptPrefix(txt);
+      if(pfx) tryAutoSelectLang(pfx, true);
+      return true;
+    } catch(e){
+      clearTimeout(tm);
+    }
+  }
+  apiBase = null;
+  neuralVoices = [];
+  refreshActiveVoices();
+  return false;
+}
+
+if (synth) {
+  synth.onvoiceschanged = loadBrowserVoices;
+  loadBrowserVoices();
+  let tries = 0;
+  const timer = setInterval(() => {
+    if (browserVoices.length) { clearInterval(timer); return; }
+    if (tries++ > 20) {
+      clearInterval(timer);
+      if(!voices.length){
+        $('voiceInfo').textContent = '⚠️ រកមិនឃើញសំឡេងទេ។ សូមដំណើរការ start.bat (python server.py) ដើម្បីប្រើសំឡេងខ្មែរ និងអន្តរជាតិ 300+។';
+      }
+      return;
+    }
+    loadBrowserVoices();
+  }, 300);
+} else {
+  $('voiceInfo').textContent = '⚠️ Browser មិនគាំទ្រ Web Speech API ទេ — សូមដំណើរការ server.py។';
+}
+
+initNeuralServer();
+
+$('ttsEngine').addEventListener('change', () => {
+  saveStore({ ttsEngine: $('ttsEngine').value });
+  refreshActiveVoices(true);
+});
+
+$('reloadVoicesBtn').onclick = async () => {
+  loadBrowserVoices();
+  const ok = await initNeuralServer();
+  toast(ok ? `ផ្ទុក Neural Voices បាន ${neuralVoices.length} ✅` : `ផ្ទុក Browser Voices បាន ${browserVoices.length}`);
+};
+
+function buildLangSelect(){
+  const sel = $('ttsLang');
+  const langs = [...new Set(voices.map(v => v.lang))].sort((a,b) => a.localeCompare(b));
+  const stored = loadStore();
+  const prev = sel.value || stored.ttsLang;
+
+  sel.innerHTML = '<option value="all">🌍 ភាសាទាំងអស់ (All)</option>';
+  langs.forEach(l => {
+    const o = document.createElement('option');
+    o.value = l;
+    o.textContent = langName(l);
+    sel.appendChild(o);
+  });
+
+  if(prev && [...sel.options].some(o => o.value === prev)){
+    sel.value = prev;
+  } else if(!langBuilt){
+    const nav = (navigator.language || 'en-US').toLowerCase();
+    const match = langs.find(l => l.toLowerCase() === nav)
+               || langs.find(l => l.toLowerCase().split('-')[0] === nav.split('-')[0])
+               || langs.find(l => l.toLowerCase().startsWith('km'))
+               || langs.find(l => l.toLowerCase().startsWith('en'));
+    if(match) sel.value = match;
+    langBuilt = true;
+  }
+}
+
+function buildVoiceSelect(){
+  const sel = $('ttsVoice');
+  const lang = $('ttsLang').value;
+  const gender = $('ttsGender').value;
+  const stored = loadStore();
+  const prev = sel.value || stored.ttsVoice;
+
+  const list = voices.filter(v =>
+    (lang === 'all' || v.lang === lang) &&
+    (gender === 'all' || (v.gender || guessGender(v.name)) === gender)
+  );
+
+  sel.innerHTML = '';
+
+  if(!list.length){
+    const o = document.createElement('option');
+    o.value = '';
+    o.textContent = '— គ្មានសំឡេងត្រូវគ្នា (សាកប្តូរភេទ/ភាសា) —';
+    sel.appendChild(o);
+    updateVoiceInfo();
+    return;
+  }
+
+  const groups = {};
+  list.forEach(v => (groups[v.lang] = groups[v.lang] || []).push(v));
+
+  Object.keys(groups).sort().forEach(l => {
+    const og = document.createElement('optgroup');
+    og.label = langName(l);
+    groups[l].forEach(v => {
+      const g = v.gender || guessGender(v.name);
+      const o = document.createElement('option');
+      o.value = v.voiceURI;
+      o.textContent = (g === 'female' ? '♀ ' : g === 'male' ? '♂ ' : '• ') + v.name;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+
+  if(prev && list.some(v => v.voiceURI === prev)) sel.value = prev;
+  updateVoiceInfo();
+}
+
+function currentVoice(){
+  const uri = $('ttsVoice').value;
+  return voices.find(v => v.voiceURI === uri) || null;
+}
+
+function updateVoiceInfo(){
+  const el = $('voiceInfo');
+  const v = currentVoice();
+  el.textContent = '';
+  if(!v){
+    el.textContent = '⚠️ មិនមានសំឡេងត្រូវគ្នាទេ។ សូមជ្រើស "ទាំងអស់" ក្នុងប្រអប់ភេទ ឬប្តូរភាសា។';
+    return;
+  }
+  const g = v.gender || guessGender(v.name);
+  const gtxt = g === 'female' ? 'ស្រី ♀' : g === 'male' ? 'ប្រុស ♂' : 'ទូទៅ';
+  const modeTxt = v.engine === 'neural' ? 'Neural AI ✨' : (v.localService ? 'ក្រៅបណ្តាញ ✅' : 'អនឡាញ 🌐');
+
+  const parts = [
+    ['សំឡេងបច្ចុប្បន្ន៖ ', false], [v.name, true],
+    [' · ភាសា ', false], [v.lang, true],
+    [' · ភេទ ', false], [gtxt, true],
+    [' · ', false], [modeTxt, false]
+  ];
+  parts.forEach(([txt, bold]) => {
+    if(bold){
+      const b = document.createElement('b');
+      b.textContent = txt;
+      el.appendChild(b);
+    } else {
+      el.appendChild(document.createTextNode(txt));
+    }
+  });
+}
+
+function tryAutoSelectLang(prefix, silent = false){
+  if(!prefix || !voices.length) return false;
+  const cur = currentVoice();
+  if(cur && (cur.lang || '').toLowerCase().startsWith(prefix)) return true;
+
+  const langOpt = [...$('ttsLang').options].find(o => o.value.toLowerCase().startsWith(prefix));
+  if(langOpt){
+    $('ttsLang').value = langOpt.value;
+    $('ttsGender').value = 'all';
+    buildVoiceSelect();
+    saveStore({ ttsLang: $('ttsLang').value, ttsGender: 'all', ttsVoice: $('ttsVoice').value });
+    if(!silent) toast(`បានប្តូរទៅសំឡេងភាសា ${langOpt.value} ស្វ័យប្រវត្តិ`);
+    return true;
+  }
+  return false;
+}
+
+$('ttsLang').addEventListener('change', () => {
+  buildVoiceSelect();
+  saveStore({ ttsLang: $('ttsLang').value, ttsVoice: $('ttsVoice').value });
+});
+$('ttsGender').addEventListener('change', () => {
+  buildVoiceSelect();
+  saveStore({ ttsGender: $('ttsGender').value, ttsVoice: $('ttsVoice').value });
+});
+$('ttsVoice').addEventListener('change', () => {
+  updateVoiceInfo();
+  saveStore({ ttsVoice: $('ttsVoice').value });
+});
+
+function syncTtsCounters(){
+  const txt = $('ttsText').value;
+  $('charCount').textContent = `${txt.length} តួអក្សរ · ${countWords(txt)} ពាក្យ`;
+  updateKhmerNotice();
+  saveStore({ ttsText: txt });
+}
+$('ttsText').addEventListener('input', syncTtsCounters);
+
+function setRate(val){
+  const v = Number(val);
+  $('rate').value = v;
+  $('rateVal').textContent = v.toFixed(2).replace(/0$/, '');
+  document.querySelectorAll('.rate-preset').forEach(c => {
+    c.classList.toggle('active', Math.abs(Number(c.dataset.val) - v) < 0.01);
+  });
+  saveStore({ rate: v });
+}
+$('rate').addEventListener('input', e => setRate(e.target.value));
+document.querySelectorAll('.rate-preset').forEach(btn => {
+  btn.addEventListener('click', () => setRate(btn.dataset.val));
+});
+
+$('pitch').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  $('pitchVal').textContent = v.toFixed(1);
+  saveStore({ pitch: v });
+});
+$('volume').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  $('volVal').textContent = v.toFixed(2).replace(/0$/, '');
+  if(neuralAudio) neuralAudio.volume = v;
+  saveStore({ volume: v });
+});
+
+$('sampleKh').onclick = () => {
+  $('ttsText').value =
+    'សួស្តី! នេះជាការសាកល្បងបម្លែងអក្សរទៅជាសំឡេង។ ' +
+    'ខ្ញុំអាចនិយាយបានច្រើនភាសា និងអាចកែសម្រួលល្បឿន និងកម្ពស់សំឡេងបាន។ ' +
+    'សូមជ្រើសរើសសំឡេងដែលអ្នកចូលចិត្ត ហើយចុចប៊ូតុងនិយាយ។';
+  syncTtsCounters();
+  tryAutoSelectLang('km');
+};
+$('sampleEn').onclick = () => {
+  $('ttsText').value =
+    'Hello! This is a text to speech studio demo. ' +
+    'You can switch between male and female voices, change the language, ' +
+    'and adjust the speed, pitch and volume. Enjoy!';
+  syncTtsCounters();
+  tryAutoSelectLang('en');
+};
+$('clearText').onclick = () => {
+  $('ttsText').value = '';
+  syncTtsCounters();
+  $('ttsText').focus();
+};
+$('pasteBtn').onclick = async () => {
+  try{
+    const txt = await navigator.clipboard.readText();
+    $('ttsText').value = txt;
+    syncTtsCounters();
+    toast('បានបិទភ្ជាប់អត្ថបទ ✅');
+  }catch(e){
+    toast('មិនអាចអាន clipboard បានទេ — សូមចុច Ctrl+V ក្នុងប្រអប់អត្ថបទ');
+  }
+};
+
+/* ---- បែងចែកអត្ថបទ (គាំទ្រខ្មែរគ្មានដកឃ្លាផងដែរ) ---- */
+function splitLongSegment(str, maxLen){
+  const out = [];
+  let rest = str.trim();
+  while(rest.length > maxLen){
+    let cut = -1;
+    // រកដកឃ្លា ឬ zero-width space ជិត maxLen
+    for(let i = maxLen; i >= Math.floor(maxLen * 0.45); i--){
+      const ch = rest[i];
+      if(ch === ' ' || ch === '\u200B' || ch === '។' || ch === '៕' || ch === '៖' || ch === ',' || ch === '、' || ch === '，'){
+        cut = i + 1;
+        break;
+      }
+    }
+    // បើគ្មានដកឃ្លា (ភាសាខ្មែរ) កុំកាត់ចំស្រៈ/ជើងអក្សរ -> រកព្យញ្ជនៈគោល
+    if(cut === -1){
+      for(let i = maxLen; i >= Math.floor(maxLen * 0.5); i--){
+        const code = rest.charCodeAt(i);
+        const prev = rest.charCodeAt(i - 1);
+        if(code >= 0x1780 && code <= 0x17A2 && prev !== 0x17D2){
+          cut = i;
+          break;
+        }
+      }
+    }
+    if(cut === -1) cut = maxLen;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if(rest) out.push(rest);
+  return out;
+}
+
+function splitText(text, maxLen = 150){
+  const lines = text.replace(/\r/g, '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+
+  for(const line of lines){
+    const parts = line.match(/[^.!?។៕…]+[.!?។៕…]*/g) || [line];
+    let cur = '';
+    for(let p of parts){
+      p = p.trim();
+      if(!p) continue;
+      if(p.length > maxLen){
+        if(cur){ out.push(cur); cur = ''; }
+        out.push(...splitLongSegment(p, maxLen));
+      } else if((cur + ' ' + p).trim().length > maxLen){
+        if(cur) out.push(cur);
+        cur = p;
+      } else {
+        cur = (cur + ' ' + p).trim();
+      }
+    }
+    if(cur) out.push(cur);
+  }
+  return out.filter(Boolean);
+}
+
+/* ---- ប្រវត្តិ TTS ---- */
+function renderHistory(){
+  const hist = loadStore().ttsHistory || [];
+  const card = $('historyCard');
+  const list = $('historyList');
+  list.innerHTML = '';
+  if(!hist.length){ card.style.display = 'none'; return; }
+  card.style.display = 'block';
+
+  hist.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'history-item';
+
+    const span = document.createElement('span');
+    span.className = 'history-txt';
+    span.textContent = item;
+
+    const actions = document.createElement('div');
+    actions.style.display = 'flex';
+    actions.style.gap = '6px';
+
+    const play = document.createElement('button');
+    play.className = 'btn mini';
+    play.textContent = '▶';
+    play.title = 'ដាក់បញ្ចូល និងនិយាយ';
+    play.onclick = (e) => {
+      e.stopPropagation();
+      $('ttsText').value = item;
+      syncTtsCounters();
+      speakAll();
+    };
+
+    const del = document.createElement('button');
+    del.className = 'btn mini';
+    del.textContent = '✕';
+    del.title = 'លុប';
+    del.onclick = (e) => {
+      e.stopPropagation();
+      const next = (loadStore().ttsHistory || []).filter((_, i) => i !== idx);
+      saveStore({ ttsHistory: next });
+      renderHistory();
+    };
+
+    row.onclick = () => {
+      $('ttsText').value = item;
+      syncTtsCounters();
+      toast('បានបញ្ចូលអត្ថបទពីប្រវត្តិ');
+    };
+
+    actions.appendChild(play);
+    actions.appendChild(del);
+    row.appendChild(span);
+    row.appendChild(actions);
+    list.appendChild(row);
+  });
+}
+
+function pushHistory(text){
+  const clean = text.trim();
+  if(!clean) return;
+  const cur = (loadStore().ttsHistory || []).filter(t => t !== clean);
+  cur.unshift(clean);
+  saveStore({ ttsHistory: cur.slice(0, 8) });
+  renderHistory();
+}
+
+$('clearHistoryBtn').onclick = () => {
+  saveStore({ ttsHistory: [] });
+  renderHistory();
+};
+
+/* ---- ម៉ាស៊ីននិយាយ TTS ---- */
+function setTtsState(s){
+  ttsState = s;
+  $('pauseBtn').disabled = (s === 'idle');
+  $('stopBtn').disabled  = (s === 'idle');
+  $('pauseBtn').textContent = (s === 'paused') ? '▶ បន្ត' : '⏸ ផ្អាក';
+  if(s === 'idle'){
+    $('nowSpeaking').classList.remove('show');
+    activeUtterance = null;
+  }
+}
+
+function updateProgress(){
+  const pct = chunks.length ? (chunkIdx / chunks.length) * 100 : 0;
+  $('ttsProgress').style.width = Math.min(100, pct) + '%';
+}
+
+function clearNeuralCache(){
+  if(neuralAbort){ try{ neuralAbort.abort(); }catch(e){} neuralAbort = null; }
+  neuralBlobCache.forEach(url => { try{ URL.revokeObjectURL(url); }catch(e){} });
+  neuralBlobCache.clear();
+}
+
+function cancelAllAudio(){
+  ttsRunId++;
+  if(synth){
+    try {
+      if(synth.paused) synth.resume();
+      synth.cancel();
+    } catch(e){}
+  }
+  try {
+    neuralAudio.onended = null;
+    neuralAudio.onerror = null;
+    neuralAudio.pause();
+    neuralAudio.removeAttribute('src');
+  } catch(e){}
+  clearNeuralCache();
+}
+
+async function fetchNeuralAudioUrl(text, voiceShortName, rate, pitch, effect, signal){
+  const key = `${voiceShortName}|${rate}|${pitch}|${effect}|${text}`;
+  if(neuralBlobCache.has(key)) return neuralBlobCache.get(key);
+
+  const res = await fetch(apiBase + '/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, voice: voiceShortName, rate, pitch, effect }),
+    signal
+  });
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  neuralBlobCache.set(key, url);
+  return url;
+}
+
+let activePlaybackMode = 'browser';
+
+function speakAll(){
+  const text = $('ttsText').value.trim();
+  if(!text){ toast('សូមវាយអត្ថបទជាមុនសិន ✍️'); $('ttsText').focus(); return; }
+
+  if(!voices.length){
+    loadBrowserVoices();
+    if(!voices.length){ toast('មិនមានសំឡេងអាចប្រើបានទេ — សូមដំណើរការ start.bat ឬប្រើ Edge/Chrome'); return; }
+  }
+
+  // បើអក្សរជាខ្មែរ/ថៃ/... ហើយសំឡេងបច្ចុប្បន្នមិនមែនភាសានោះទេ សាកប្តូរស្វ័យប្រវត្តិ
+  const scriptPrefix = detectScriptPrefix(text);
+  if(scriptPrefix){
+    const switched = tryAutoSelectLang(scriptPrefix);
+    if(!switched && scriptPrefix === 'km'){
+      toast('⚠️ គ្មានសំឡេងខ្មែរ (km-KH) ទេ — សូមបើកតាម start.bat ឬ Microsoft Edge');
+    }
+  }
+
+  const v = currentVoice();
+  activePlaybackMode = (v && v.engine === 'neural') ? 'neural' : 'browser';
+  if(activePlaybackMode === 'browser' && !synth){
+    toast('កម្មវិធីរុករកនេះមិនគាំទ្រ Browser TTS ទេ');
+    return;
+  }
+
+  pushHistory(text);
+  cancelAllAudio();
+  chunks = splitText(text);
+  chunkIdx = 0;
+  $('ttsProgress').style.width = '0%';
+  setTtsState('speaking');
+
+  const runId = ttsRunId;
+  setTimeout(() => speakChunk(runId), 60);
+}
+
+async function speakChunk(runId = ttsRunId){
+  if(ttsState === 'idle' || runId !== ttsRunId) return;
+  if(chunkIdx >= chunks.length){ finishTts(); return; }
+
+  const chunkText = chunks[chunkIdx];
+  const v = currentVoice();
+  const rate = +$('rate').value;
+  const pitch = +$('pitch').value;
+  const volume = +$('volume').value;
+  const effect = $('voiceEffect').value || 'normal';
+
+  $('nowSpeaking').classList.add('show');
+  $('nowSpeakingStep').textContent = `កំពុងនិយាយ (${chunkIdx + 1} / ${chunks.length})`;
+  $('nowSpeakingText').textContent = chunkText;
+  updateProgress();
+
+  if(activePlaybackMode === 'neural' && v && apiBase !== null){
+    neuralAbort = new AbortController();
+    const signal = neuralAbort.signal;
+    $('nowSpeakingStep').textContent = `កំពុងបង្កើតសំឡេង (${chunkIdx + 1} / ${chunks.length})...`;
+    try {
+      const url = await fetchNeuralAudioUrl(chunkText, v.shortName, rate, pitch, effect, signal);
+      if(ttsState === 'idle' || runId !== ttsRunId) return;
+
+      // Pre-fetch កំណាត់បន្ទាប់ទុកជាមុនដើម្បីកុំឱ្យរអាក់រអួល
+      if(chunkIdx + 1 < chunks.length){
+        fetchNeuralAudioUrl(chunks[chunkIdx + 1], v.shortName, rate, pitch, effect, signal).catch(() => {});
+      }
+
+      $('nowSpeakingStep').textContent = `កំពុងនិយាយ (${chunkIdx + 1} / ${chunks.length})`;
+      neuralAudio.src = url;
+      neuralAudio.volume = volume;
+      neuralAudio.onended = () => {
+        if(ttsState === 'idle' || runId !== ttsRunId) return;
+        chunkIdx++;
+        updateProgress();
+        speakChunk(runId);
+      };
+      neuralAudio.onerror = () => {
+        if(ttsState === 'idle' || runId !== ttsRunId) return;
+        toast('មិនអាចចាក់សំឡេងបានទេ');
+        chunkIdx++;
+        updateProgress();
+        speakChunk(runId);
+      };
+      await neuralAudio.play();
+    } catch(err){
+      if(err.name === 'AbortError' || ttsState === 'idle' || runId !== ttsRunId) return;
+      console.warn('Neural TTS error:', err);
+      toast('បរាជ័យ Neural TTS: ' + err.message);
+      stopTts();
+    }
+    return;
+  }
+
+  // Browser Web Speech API
+  const u = new SpeechSynthesisUtterance(chunkText);
+  activeUtterance = u; // ការពារ Chrome GC កុំឱ្យលុប object មុន onend
+  if(v && v.raw) u.voice = v.raw;
+  u.lang   = v ? v.lang : ($('ttsLang').value !== 'all' ? $('ttsLang').value : 'en-US');
+  u.rate   = rate;
+  u.pitch  = pitch;
+  u.volume = volume;
+
+  u.onend = () => {
+    if(activeUtterance !== u || ttsState === 'idle' || runId !== ttsRunId) return;
+    chunkIdx++;
+    updateProgress();
+    speakChunk(runId);
+  };
+
+  u.onerror = (e) => {
+    if(e.error === 'interrupted' || e.error === 'canceled') return;
+    console.warn('TTS error:', e.error);
+    if(activeUtterance !== u || ttsState === 'idle' || runId !== ttsRunId) return;
+    toast('មានបញ្ហាសំឡេង (' + e.error + ')');
+    chunkIdx++;
+    updateProgress();
+    speakChunk(runId);
+  };
+
+  synth.speak(u);
+}
+
+function finishTts(){
+  chunks = []; chunkIdx = 0;
+  $('ttsProgress').style.width = '100%';
+  setTtsState('idle');
+  setTimeout(() => { if(ttsState === 'idle') $('ttsProgress').style.width = '0%'; }, 700);
+}
+
+function stopTts(){
+  setTtsState('idle');
+  chunks = []; chunkIdx = 0;
+  cancelAllAudio();
+  $('ttsProgress').style.width = '0%';
+}
+
+$('speakBtn').onclick = speakAll;
+
+$('pauseBtn').onclick = () => {
+  if(activePlaybackMode === 'neural'){
+    if(ttsState === 'speaking'){
+      neuralAudio.pause();
+      setTtsState('paused');
+    } else if(ttsState === 'paused'){
+      neuralAudio.play().catch(() => {});
+      setTtsState('speaking');
+    }
+    return;
+  }
+  if(!synth) return;
+  if(ttsState === 'speaking'){
+    synth.pause();
+    setTtsState('paused');
+  } else if(ttsState === 'paused'){
+    synth.resume();
+    setTtsState('speaking');
+  }
+};
+
+$('stopBtn').onclick = stopTts;
+
+$('testBtn').onclick = () => {
+  const v = currentVoice();
+  if(!v){ toast('មិនមានសំឡេងត្រូវគ្នាទេ'); return; }
+
+  activePlaybackMode = (v.engine === 'neural') ? 'neural' : 'browser';
+  if(activePlaybackMode === 'browser' && !synth){ toast('មិនគាំទ្រ Text-to-Speech ទេ'); return; }
+
+  cancelAllAudio();
+  const isKhmer = (v.lang || '').toLowerCase().startsWith('km');
+  const sample = isKhmer
+    ? 'សួស្តី! នេះជាសំឡេងសាកល្បងរបស់ខ្ញុំ។'
+    : 'Hello! This is a sample of my voice.';
+
+  chunks = [sample];
+  chunkIdx = 0;
+  setTtsState('speaking');
+  const runId = ttsRunId;
+  setTimeout(() => speakChunk(runId), 60);
+};
+
+$('downloadMp3Btn').onclick = async () => {
+  if(apiBase === null){
+    toast('សូមដំណើរការ start.bat (python server.py) ដើម្បីទាញយក MP3');
+    return;
+  }
+  const text = $('ttsText').value.trim();
+  if(!text){ toast('សូមវាយអត្ថបទជាមុនសិន ✍️'); $('ttsText').focus(); return; }
+
+  const v = currentVoice();
+  const voiceShort = (v && v.engine === 'neural') ? v.shortName : 'km-KH-SreymomNeural';
+  const btn = $('downloadMp3Btn');
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ កំពុងបង្កើត MP3...';
+
+  const effect = $('voiceEffect').value || 'normal';
+  try {
+    const url = await fetchNeuralAudioUrl(text, voiceShort, +$('rate').value, +$('pitch').value, effect);
+    const a = document.createElement('a');
+    a.href = url;
+    const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+    a.download = `voice-${effect}-${ts}.mp3`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('បានទាញយក MP3 ✅');
+  } catch(e){
+    toast('មិនអាចបង្កើត MP3 បានទេ: ' + e.message);
+  } finally {
+    btn.disabled = (apiBase === null);
+    btn.textContent = origText;
+  }
+};
+
+// Keyboard shortcuts in TTS panel
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'Escape' && ttsState !== 'idle'){
+    stopTts();
+  } else if(e.ctrlKey && e.key === 'Enter' && $('panel-tts').classList.contains('active')){
+    e.preventDefault();
+    speakAll();
+  }
+});
+
+window.addEventListener('beforeunload', () => { try{ synth && synth.cancel(); }catch(e){} });
+
+/* =========================================================
+   VOICE TO TEXT (STT)
+   ========================================================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognizer = null;
+let isRecording = false;
+let recTimer = null;
+let recStart = 0;
+let fatalSttError = false;
+let restartCount = 0;
+let lastRestartTime = 0;
+
+(function initSttUI(){
+  const badge = $('sttSupportBadge');
+  if(SR){
+    badge.textContent = '✅ កម្មវិធីរុករកគាំទ្រ Speech Recognition';
+    badge.className = 'badge ok';
+  } else {
+    badge.textContent = '❌ មិនគាំទ្រ Speech Recognition (សូមប្រើ Chrome/Edge)';
+    badge.className = 'badge err';
+    $('recBtn').disabled = true;
+  }
+
+  const stored = loadStore();
+  const sel = $('sttLang');
+  if(stored.sttLang && [...sel.options].some(o => o.value === stored.sttLang)){
+    sel.value = stored.sttLang;
+  } else {
+    const nav = (navigator.language || 'en-US').toLowerCase();
+    const found = [...sel.options].find(o => o.value.toLowerCase() === nav)
+               || [...sel.options].find(o => o.value.toLowerCase().split('-')[0] === nav.split('-')[0]);
+    if(found) sel.value = found.value;
+  }
+  if(stored.sttMode) $('sttMode').value = stored.sttMode;
+})();
+
+$('sttLang').addEventListener('change', () => saveStore({ sttLang: $('sttLang').value }));
+$('sttMode').addEventListener('change', () => saveStore({ sttMode: $('sttMode').value }));
+
+function syncSttCounter(){
+  const txt = $('sttText').value;
+  $('sttCounter').textContent = `${txt.length} តួអក្សរ · ${countWords(txt)} ពាក្យ`;
+  saveStore({ sttText: txt });
+}
+$('sttText').addEventListener('input', syncSttCounter);
+
+function setRecUI(on, resetClock = false){
+  $('recIndicator').classList.toggle('on', on);
+  $('recBtn').disabled = on || !SR;
+  $('sttStopBtn').disabled = !on;
+  if(on){
+    if(resetClock || !recStart){
+      recStart = Date.now();
+      $('recTime').textContent = '00:00';
+    }
+    if(!recTimer){
+      recTimer = setInterval(() => {
+        const s = Math.floor((Date.now() - recStart) / 1000);
+        $('recTime').textContent = formatDuration(s);
+      }, 500);
+    }
+  } else {
+    clearInterval(recTimer);
+    recTimer = null;
+    recStart = 0;
+  }
+}
+
+function appendSttFinal(chunk){
+  const clean = chunk.trim();
+  if(!clean) return;
+  const ta = $('sttText');
+  const cur = ta.value;
+  const needsSpace = cur.length > 0 && !/[\s\n]$/.test(cur);
+  ta.value = cur + (needsSpace ? ' ' : '') + clean;
+  ta.scrollTop = ta.scrollHeight;
+  syncSttCounter();
+}
+
+function startStt(){
+  if(!SR){
+    toast('កម្មវិធីរុករកនេះមិនគាំទ្រការស្គាល់សំឡេងទេ។ សូមប្រើ Chrome ឬ Edge។');
+    return;
+  }
+  if(isRecording) return;
+
+  fatalSttError = false;
+  restartCount = 0;
+  lastRestartTime = 0;
+
+  recognizer = new SR();
+  recognizer.lang = $('sttLang').value;
+  recognizer.continuous = ($('sttMode').value === 'continuous');
+  recognizer.interimResults = true;
+  recognizer.maxAlternatives = 1;
+
+  recognizer.onstart = () => {
+    isRecording = true;
+    setRecUI(true, false);
+  };
+
+  recognizer.onresult = (event) => {
+    restartCount = 0; // បានលទ្ធផលល្អ -> reset loop guard
+    let interim = '';
+    for(let i = event.resultIndex; i < event.results.length; i++){
+      const res = event.results[i];
+      if(res.isFinal){
+        appendSttFinal(res[0].transcript);
+      } else {
+        interim += res[0].transcript;
+      }
+    }
+    const ib = $('interimBox');
+    ib.textContent = interim ? 'កំពុងស្ដាប់៖ ' + interim : '';
+    ib.classList.toggle('show', Boolean(interim));
+  };
+
+  recognizer.onerror = (e) => {
+    console.warn('STT error:', e.error);
+    if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){
+      fatalSttError = true;
+      stopStt();
+      toast('មិនអាចប្រើមីក្រូហ្វូនបានទេ (' + e.error + ') — សូមអនុញ្ញាត Allow');
+    } else if(e.error === 'network'){
+      fatalSttError = true;
+      stopStt();
+      toast('បរាជ័យការតភ្ជាប់ (network) — ត្រូវការអ៊ីនធឺណិត និង Google Chrome/Edge');
+    } else if(e.error === 'language-not-supported'){
+      fatalSttError = true;
+      stopStt();
+      toast('ភាសានេះមិនគាំទ្រសម្រាប់ STT ទេ — សូមសាក en-US ឬប្រើ Audio Recorder');
+    } else if(e.error === 'aborted'){
+      fatalSttError = true;
+      stopStt();
+    } else if(e.error === 'no-speech'){
+      // មិនបាននិយាយ — អនុញ្ញាតឱ្យបន្ត
+    } else {
+      fatalSttError = true;
+      stopStt();
+      toast('មានបញ្ហា STT: ' + e.error);
+    }
+  };
+
+  recognizer.onend = () => {
+    $('interimBox').classList.remove('show');
+    $('interimBox').textContent = '';
+
+    if(isRecording && !fatalSttError && $('sttMode').value === 'continuous'){
+      const now = Date.now();
+      if(now - lastRestartTime < 1500) restartCount++;
+      else restartCount = 0;
+      lastRestartTime = now;
+
+      if(restartCount >= 4){
+        stopStt();
+        toast('ការស្គាល់សំឡេងបានឈប់ដោយសារបរាជ័យជាប់ៗគ្នា');
+        return;
+      }
+
+      setTimeout(() => {
+        if(isRecording && !fatalSttError){
+          try { recognizer.start(); }
+          catch(err){ stopStt(); }
+        }
+      }, 260);
+    } else {
+      isRecording = false;
+      setRecUI(false);
+    }
+  };
+
+  try{
+    isRecording = true;
+    setRecUI(true, true);
+    recognizer.start();
+  }catch(e){
+    isRecording = false;
+    setRecUI(false);
+    toast('មិនអាចចាប់ផ្តើមបានទេ: ' + e.message);
+  }
+}
+
+function stopStt(){
+  isRecording = false;
+  setRecUI(false);
+  $('interimBox').classList.remove('show');
+  $('interimBox').textContent = '';
+  try { recognizer && recognizer.stop(); } catch(e){}
+}
+
+$('recBtn').onclick = startStt;
+$('sttStopBtn').onclick = stopStt;
+
+$('sttClearBtn').onclick = () => {
+  $('sttText').value = '';
+  $('interimBox').classList.remove('show');
+  $('interimBox').textContent = '';
+  syncSttCounter();
+};
+
+/* ---- ប៊ូតុងសញ្ញាវណ្ណយុត្ត ---- */
+document.querySelectorAll('.punct-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const ta = $('sttText');
+    const ch = btn.dataset.char;
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? ta.value.length;
+    ta.value = ta.value.slice(0, start) + ch + ta.value.slice(end);
+    const pos = start + ch.length;
+    ta.focus();
+    ta.setSelectionRange(pos, pos);
+    syncSttCounter();
+  });
+});
+
+$('sttCopyBtn').onclick = async () => {
+  const text = $('sttText').value.trim();
+  if(!text){ toast('គ្មានអត្ថបទសម្រាប់ចម្លងទេ'); return; }
+  try{
+    await navigator.clipboard.writeText(text);
+    toast('បានចម្លងអត្ថបទ ✅');
+  }catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove();
+    toast('បានចម្លងអត្ថបទ ✅');
+  }
+};
+
+$('sttDownloadBtn').onclick = () => {
+  const text = $('sttText').value.trim();
+  if(!text){ toast('គ្មានអត្ថបទសម្រាប់ទាញយកទេ'); return; }
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+  a.download = 'transcript-' + ts + '.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('បានទាញយកឯកសារ ⬇');
+};
+
+$('sttToTts').onclick = () => {
+  const text = $('sttText').value.trim();
+  if(!text){ toast('គ្មានអត្ថបទទេ — សូមនិយាយ ឬវាយអត្ថបទជាមុនសិន 🎤'); return; }
+
+  $('ttsText').value = text;
+  syncTtsCounters();
+  switchTab('panel-tts');
+  setTimeout(speakAll, 260);
+  toast('បានបញ្ជូនអត្ថបទទៅ Text-to-Voice 🔊');
+};
+
+window.addEventListener('beforeunload', () => {
+  try { if(isRecording && recognizer) recognizer.stop(); } catch(e){}
+});
+
+/* =========================================================
+   AUDIO RECORDER + WAVEFORM VISUALIZER
+   ========================================================= */
+let mediaRecorder = null;
+let audioStream = null;
+let audioChunks = [];
+let audioCtx = null;
+let analyser = null;
+let waveRaf = null;
+let audioRecTimer = null;
+let audioElapsedMs = 0;
+let audioSegmentStart = 0;
+let clips = [];
+
+(function initRecSupport(){
+  const ok = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const b = $('micSupportBadge');
+  if(ok){
+    b.textContent = '✅ កម្មវិធីរុករកគាំទ្រការថតសំឡេង (MediaRecorder)';
+    b.className = 'badge ok';
+  } else {
+    b.textContent = '❌ កម្មវិធីរុករកមិនគាំទ្រ MediaRecorder';
+    b.className = 'badge err';
+    $('audioStartBtn').disabled = true;
+  }
+  drawIdleWave();
+})();
+
+function drawIdleWave(){
+  const canvas = $('recWave');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = 'rgba(147,161,196,0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, canvas.height / 2);
+  ctx.lineTo(canvas.width, canvas.height / 2);
+  ctx.stroke();
+}
+
+function drawWave(){
+  if(!analyser) return;
+  const canvas = $('recWave');
+  const ctx = canvas.getContext('2d');
+  const data = new Uint8Array(analyser.frequencyBinCount);
+
+  const render = () => {
+    if(!analyser) return;
+    analyser.getByteFrequencyData(data);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const bars = 48;
+    const step = Math.max(1, Math.floor(data.length / bars));
+    const barW = canvas.width / bars;
+    const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+    grad.addColorStop(0, '#7c5cff');
+    grad.addColorStop(1, '#22d3ee');
+    ctx.fillStyle = grad;
+
+    for(let i = 0; i < bars; i++){
+      const v = data[i * step] / 255;
+      const h = Math.max(4, v * (canvas.height - 14));
+      const x = i * barW + 3;
+      const y = (canvas.height - h) / 2;
+      ctx.fillRect(x, y, Math.max(4, barW - 6), h);
+    }
+    waveRaf = requestAnimationFrame(render);
+  };
+  waveRaf = requestAnimationFrame(render);
+}
+
+function pickAudioMime(){
+  if(!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus',
+    'audio/mp4'
+  ];
+  return candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+
+function updateAudioClock(){
+  const totalSec = Math.floor((audioElapsedMs + (audioSegmentStart ? (Date.now() - audioSegmentStart) : 0)) / 1000);
+  $('audioRecTime').textContent = formatDuration(totalSec);
+}
+
+function cleanupAudioResources(){
+  cancelAnimationFrame(waveRaf);
+  waveRaf = null;
+  clearInterval(audioRecTimer);
+  audioRecTimer = null;
+  analyser = null;
+  if(audioCtx){ try{ audioCtx.close(); }catch(e){} audioCtx = null; }
+  if(audioStream){ audioStream.getTracks().forEach(t => t.stop()); audioStream = null; }
+  drawIdleWave();
+}
+
+function renderClips(){
+  const list = $('clipList');
+  list.innerHTML = '';
+  $('clipCount').textContent = clips.length;
+  $('clipEmpty').style.display = clips.length ? 'none' : 'block';
+  $('clearClipsBtn').disabled = clips.length === 0;
+
+  clips.forEach((clip, idx) => {
+    const item = document.createElement('div');
+    item.className = 'clip-item';
+
+    const head = document.createElement('div');
+    head.className = 'clip-head';
+
+    const meta = document.createElement('div');
+    meta.className = 'clip-meta';
+    meta.textContent = clip.name;
+    const small = document.createElement('small');
+    small.textContent = `(${clip.duration} · ${clip.ext.toUpperCase()})`;
+    meta.appendChild(small);
+
+    const btns = document.createElement('div');
+    btns.style.display = 'flex';
+    btns.style.gap = '8px';
+
+    const dl = document.createElement('button');
+    dl.className = 'btn mini';
+    dl.textContent = '⬇ ទាញយក';
+    dl.onclick = () => {
+      const a = document.createElement('a');
+      a.href = clip.url;
+      a.download = `${clip.fileBase}.${clip.ext}`;
+      a.click();
+    };
+
+    const del = document.createElement('button');
+    del.className = 'btn mini danger';
+    del.textContent = '🗑 លុប';
+    del.onclick = () => {
+      URL.revokeObjectURL(clip.url);
+      clips.splice(idx, 1);
+      renderClips();
+    };
+
+    btns.appendChild(dl);
+    btns.appendChild(del);
+    head.appendChild(meta);
+    head.appendChild(btns);
+
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.src = clip.url;
+
+    item.appendChild(head);
+    item.appendChild(audio);
+    list.appendChild(item);
+  });
+}
+
+$('audioStartBtn').onclick = async () => {
+  try {
+    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch(e) {
+    toast('មិនអាចបើកមីក្រូហ្វូនបានទេ: ' + (e.name || e.message));
+    return;
+  }
+
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(AC){
+      audioCtx = new AC();
+      const src = audioCtx.createMediaStreamSource(audioStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      drawWave();
+    }
+
+    const mime = pickAudioMime();
+    mediaRecorder = mime ? new MediaRecorder(audioStream, { mimeType: mime }) : new MediaRecorder(audioStream);
+    audioChunks = [];
+    audioElapsedMs = 0;
+    audioSegmentStart = Date.now();
+
+    mediaRecorder.ondataavailable = (e) => {
+      if(e.data && e.data.size > 0) audioChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      if(audioSegmentStart){
+        audioElapsedMs += Date.now() - audioSegmentStart;
+        audioSegmentStart = 0;
+      }
+      const finalMime = mediaRecorder.mimeType || mime || 'audio/webm';
+      const ext = finalMime.includes('ogg') ? 'ogg' : finalMime.includes('mp4') ? 'm4a' : 'webm';
+      const blob = new Blob(audioChunks, { type: finalMime });
+      const url = URL.createObjectURL(blob);
+      const totalSec = Math.max(1, Math.round(audioElapsedMs / 1000));
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      clips.unshift({
+        name: `សំឡេងថត #${clips.length + 1} · ${ts}`,
+        fileBase: 'recording-' + Date.now(),
+        ext,
+        duration: formatDuration(totalSec),
+        url
+      });
+      renderClips();
+      cleanupAudioResources();
+      $('audioRecIndicator').classList.remove('on');
+      $('audioStartBtn').disabled = false;
+      $('audioPauseBtn').disabled = true;
+      $('audioStopBtn').disabled = true;
+      $('audioPauseBtn').textContent = '⏸ ផ្អាក';
+      toast('បានរក្សាទុកសំឡេង ✅');
+    };
+
+    mediaRecorder.start(250);
+    $('audioRecIndicator').classList.add('on');
+    $('audioRecLabel').textContent = 'កំពុងថតសំឡេង...';
+    $('audioRecTime').textContent = '00:00';
+    $('audioStartBtn').disabled = true;
+    $('audioPauseBtn').disabled = false;
+    $('audioStopBtn').disabled = false;
+
+    clearInterval(audioRecTimer);
+    audioRecTimer = setInterval(updateAudioClock, 300);
+  } catch(e) {
+    cleanupAudioResources();
+    toast('មិនអាចចាប់ផ្តើមថតសំឡេងបានទេ: ' + e.message);
+  }
+};
+
+$('audioPauseBtn').onclick = () => {
+  if(!mediaRecorder) return;
+  if(mediaRecorder.state === 'recording'){
+    mediaRecorder.pause();
+    audioElapsedMs += Date.now() - audioSegmentStart;
+    audioSegmentStart = 0;
+    $('audioRecLabel').textContent = 'បានផ្អាកការថត';
+    $('audioPauseBtn').textContent = '▶ បន្តថត';
+  } else if(mediaRecorder.state === 'paused'){
+    mediaRecorder.resume();
+    audioSegmentStart = Date.now();
+    $('audioRecLabel').textContent = 'កំពុងថតសំឡេង...';
+    $('audioPauseBtn').textContent = '⏸ ផ្អាក';
+  }
+};
+
+$('audioStopBtn').onclick = () => {
+  if(!mediaRecorder || mediaRecorder.state === 'inactive') return;
+  if(audioSegmentStart){
+    audioElapsedMs += Date.now() - audioSegmentStart;
+    audioSegmentStart = 0;
+  }
+  mediaRecorder.stop();
+};
+
+$('clearClipsBtn').onclick = () => {
+  clips.forEach(c => URL.revokeObjectURL(c.url));
+  clips = [];
+  renderClips();
+};
+
+function setVoiceEffect(val){
+  const v = val || 'normal';
+  $('voiceEffect').value = v;
+  document.querySelectorAll('.effect-preset').forEach(c => {
+    c.classList.toggle('active', c.dataset.val === v);
+  });
+  saveStore({ voiceEffect: v });
+}
+$('voiceEffect').addEventListener('change', e => setVoiceEffect(e.target.value));
+document.querySelectorAll('.effect-preset').forEach(btn => {
+  btn.addEventListener('click', () => setVoiceEffect(btn.dataset.val));
+});
+
+/* =========================================================
+   Restore Saved Settings on Load
+   ========================================================= */
+(function restoreSettings(){
+  const s = loadStore();
+  if(s.activeTab && $(s.activeTab)) switchTab(s.activeTab);
+  if(typeof s.ttsText === 'string'){
+    $('ttsText').value = s.ttsText;
+    syncTtsCounters();
+  }
+  if(typeof s.sttText === 'string'){
+    $('sttText').value = s.sttText;
+    syncSttCounter();
+  }
+  if(s.ttsEngine) $('ttsEngine').value = s.ttsEngine;
+  if(s.voiceEffect) setVoiceEffect(s.voiceEffect);
+  if(s.ttsGender){
+    $('ttsGender').value = s.ttsGender;
+    if(voices.length) buildVoiceSelect();
+  }
+  if(typeof s.rate === 'number') setRate(s.rate);
+  if(typeof s.pitch === 'number'){
+    $('pitch').value = s.pitch;
+    $('pitchVal').textContent = s.pitch.toFixed(1);
+  }
+  if(typeof s.volume === 'number'){
+    $('volume').value = s.volume;
+    $('volVal').textContent = s.volume.toFixed(2).replace(/0$/, '');
+  }
+  renderHistory();
+})();
+</script>
+</body>
+</html>
