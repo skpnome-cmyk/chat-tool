@@ -201,6 +201,18 @@ def init_db():
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS group_join_requests (
+                group_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                invited_by TEXT DEFAULT '',
+                via_code TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL,
+                reviewed_by TEXT DEFAULT '',
+                reviewed_at TEXT DEFAULT '',
+                PRIMARY KEY (group_id, user_id)
+            );
+
             CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 sender_id TEXT NOT NULL,
@@ -263,6 +275,17 @@ def init_db():
                 blocked_id TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 PRIMARY KEY (user_id, blocked_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS user_stickers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                url TEXT NOT NULL,
+                title TEXT DEFAULT 'Custom Sticker',
+                sound_url TEXT DEFAULT '',
+                sound_name TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                UNIQUE(user_id, url)
             );
 
             CREATE TABLE IF NOT EXISTS otp_codes (
@@ -333,6 +356,7 @@ def init_db():
                 webhook_secret TEXT DEFAULT '',
                 commands_json TEXT DEFAULT '[]',
                 auto_replies_json TEXT DEFAULT '[]',
+                group_all_messages INTEGER DEFAULT 1,
                 created_at TEXT NOT NULL
             );
 
@@ -344,6 +368,48 @@ def init_db():
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_bot_updates_bid ON bot_updates(bot_id, update_id);
+
+            CREATE TABLE IF NOT EXISTS feed_posts (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                caption TEXT DEFAULT '',
+                media_json TEXT DEFAULT '[]',
+                privacy TEXT DEFAULT 'public',
+                created_at TEXT NOT NULL,
+                updated_at TEXT DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_feed_posts_created ON feed_posts(created_at DESC);
+
+            CREATE TABLE IF NOT EXISTS feed_reactions (
+                post_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                reaction TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (post_id, user_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_feed_reactions_pid ON feed_reactions(post_id);
+
+            CREATE TABLE IF NOT EXISTS feed_comments (
+                id TEXT PRIMARY KEY,
+                post_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_feed_comments_pid ON feed_comments(post_id, created_at);
+
+            CREATE TABLE IF NOT EXISTS user_notifications (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                notif_type TEXT NOT NULL,
+                post_id TEXT DEFAULT '',
+                reaction TEXT DEFAULT '',
+                message TEXT DEFAULT '',
+                is_read INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_user_notifs_uid ON user_notifications(user_id, created_at DESC);
             """
         )
         # Auto-migrate existing DBs to include seen_by, album_id, auth & story media columns
@@ -358,6 +424,9 @@ def init_db():
             if col_name not in story_cols:
                 cur.execute(f"ALTER TABLE stories ADD COLUMN {col_name} {col_def}")
         msg_cols = [r["name"] for r in cur.execute("PRAGMA table_info(messages)").fetchall()]
+        bot_cols = [r["name"] for r in cur.execute("PRAGMA table_info(bots)").fetchall()]
+        if "group_all_messages" not in bot_cols:
+            cur.execute("ALTER TABLE bots ADD COLUMN group_all_messages INTEGER DEFAULT 1")
         if "seen_by" not in msg_cols:
             cur.execute("ALTER TABLE messages ADD COLUMN seen_by TEXT DEFAULT '[]'")
         if "album_id" not in msg_cols:
@@ -416,6 +485,7 @@ def init_db():
                 cur.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
 
         grp_cols = [r["name"] for r in cur.execute("PRAGMA table_info(groups)").fetchall()]
+        had_welcome_enabled = "welcome_enabled" in grp_cols
         for col_name, col_def in (
             ("avatar_url", "TEXT DEFAULT ''"),
             ("cover_url", "TEXT DEFAULT ''"),
@@ -424,16 +494,26 @@ def init_db():
             ("history_visible", "INTEGER DEFAULT 0"),
             ("reactions", "TEXT DEFAULT 'All'"),
             ("welcome_msg", "TEXT DEFAULT ''"),
+            ("welcome_enabled", "INTEGER DEFAULT 0"),
+            ("approve_new_members", "INTEGER DEFAULT 0"),
             ("permissions_json", "TEXT DEFAULT ''"),
         ):
             if col_name not in grp_cols:
                 cur.execute(f"ALTER TABLE groups ADD COLUMN {col_name} {col_def}")
+        if not had_welcome_enabled:
+            cur.execute("UPDATE groups SET welcome_enabled = 1 WHERE COALESCE(TRIM(welcome_msg),'') != ''")
 
         gm_cols = [r["name"] for r in cur.execute("PRAGMA table_info(group_members)").fetchall()]
         if "role" not in gm_cols:
             cur.execute("ALTER TABLE group_members ADD COLUMN role TEXT DEFAULT 'member'")
         if "restricted" not in gm_cols:
             cur.execute("ALTER TABLE group_members ADD COLUMN restricted INTEGER DEFAULT 0")
+
+        us_cols = [r["name"] for r in cur.execute("PRAGMA table_info(user_stickers)").fetchall()]
+        if "sound_url" not in us_cols:
+            cur.execute("ALTER TABLE user_stickers ADD COLUMN sound_url TEXT DEFAULT ''")
+        if "sound_name" not in us_cols:
+            cur.execute("ALTER TABLE user_stickers ADD COLUMN sound_name TEXT DEFAULT ''")
 
         cp_cols = [r["name"] for r in cur.execute("PRAGMA table_info(chat_prefs)").fetchall()]
         for col_name, col_def in (
@@ -446,6 +526,13 @@ def init_db():
         ):
             if col_name not in cp_cols:
                 cur.execute(f"ALTER TABLE chat_prefs ADD COLUMN {col_name} {col_def}")
+
+        # Startup hygiene: remove 0-member groups and any orphaned group records
+        cur.execute("DELETE FROM groups WHERE group_id NOT IN (SELECT DISTINCT group_id FROM group_members)")
+        cur.execute("DELETE FROM group_invite_links WHERE group_id NOT IN (SELECT group_id FROM groups)")
+        cur.execute("DELETE FROM group_join_requests WHERE group_id NOT IN (SELECT group_id FROM groups)")
+        cur.execute("DELETE FROM messages WHERE target_type = 'group' AND target_id NOT IN (SELECT group_id FROM groups)")
+        cur.execute("DELETE FROM chat_prefs WHERE target_type = 'group' AND target_id NOT IN (SELECT group_id FROM groups)")
 
         # Ensure default ADMIN user exists (default password: admin123)
         admin_row = cur.execute("SELECT user_id, password_hash FROM users WHERE user_id = 'ADMIN'").fetchone()
@@ -2242,9 +2329,14 @@ async def serve_pwa_manifest():
 @app.get("/static/asset/{filename}")
 async def serve_static_asset(filename: str):
     safe = os.path.basename(filename)
+    low = safe.lower()
     for rel in (safe, os.path.join("icon", safe)):
         p = _find_web_asset(rel)
         if p:
+            if low.endswith(".css"):
+                return FileResponse(p, media_type="text/css; charset=utf-8")
+            if low.endswith(".js"):
+                return FileResponse(p, media_type="application/javascript; charset=utf-8")
             return FileResponse(p)
     raise HTTPException(status_code=404, detail="Asset not found")
 
@@ -2293,6 +2385,87 @@ async def serve_sticker_asset(pack_id: str, filename: str):
     if p:
         return FileResponse(p, media_type=_emoji_media_type(safe_file), headers={"Cache-Control": "public, max-age=604800"})
     raise HTTPException(status_code=404, detail="Sticker not found")
+
+
+class CustomStickerReq(BaseModel):
+    user_id: str
+    url: str
+    title: str = "Custom Sticker"
+    sound_url: str = ""
+    sound_name: str = ""
+
+
+def _fetch_user_custom_stickers(conn, uid: str) -> list:
+    rows = conn.execute(
+        "SELECT id, url, COALESCE(title,'Custom Sticker') AS title, COALESCE(sound_url,'') AS sound_url, COALESCE(sound_name,'') AS sound_name, created_at FROM user_stickers WHERE user_id = ? ORDER BY id DESC LIMIT 60",
+        (uid,),
+    ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "url": r["url"],
+            "title": r["title"],
+            "sound_url": r["sound_url"],
+            "sound_name": r["sound_name"],
+            "created_at": r["created_at"],
+        }
+        for r in rows
+    ]
+
+
+@app.get("/api/stickers/custom/{user_id}")
+async def get_user_custom_stickers(user_id: str):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        items = _fetch_user_custom_stickers(conn, uid)
+        conn.close()
+    return {"ok": True, "stickers": items}
+
+
+@app.post("/api/stickers/custom")
+async def save_user_custom_sticker(req: CustomStickerReq):
+    uid = req.user_id.strip().upper()
+    url = (req.url or "").strip()
+    title = (req.title or "Custom Sticker").strip()[:80]
+    sound_url = (req.sound_url or "").strip()
+    sound_name = (req.sound_name or "").strip()[:60]
+    if not uid or not url:
+        raise HTTPException(status_code=400, detail="Missing user_id or url")
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        conn.execute(
+            """
+            INSERT INTO user_stickers (user_id, url, title, sound_url, sound_name, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, url) DO UPDATE SET
+                title = excluded.title,
+                sound_url = excluded.sound_url,
+                sound_name = excluded.sound_name,
+                created_at = excluded.created_at
+            """,
+            (uid, url, title, sound_url, sound_name, now),
+        )
+        conn.commit()
+        items = _fetch_user_custom_stickers(conn, uid)
+        conn.close()
+    return {"ok": True, "stickers": items}
+
+
+@app.delete("/api/stickers/custom")
+async def delete_user_custom_sticker(req: CustomStickerReq):
+    uid = req.user_id.strip().upper()
+    url = (req.url or "").strip()
+    if not uid or not url:
+        raise HTTPException(status_code=400, detail="Missing user_id or url")
+    with _db_lock:
+        conn = _get_conn()
+        conn.execute("DELETE FROM user_stickers WHERE user_id = ? AND url = ?", (uid, url))
+        conn.commit()
+        items = _fetch_user_custom_stickers(conn, uid)
+        conn.close()
+    return {"ok": True, "stickers": items}
 
 
 _GIF_SEARCH_CACHE: dict = {}
@@ -2540,6 +2713,8 @@ async def delete_user(user_id: str):
         cur.execute("DELETE FROM users WHERE user_id = ?", (uid,))
         cur.execute("DELETE FROM friends WHERE user_id = ? OR friend_id = ?", (uid, uid))
         cur.execute("DELETE FROM group_members WHERE user_id = ?", (uid,))
+        cur.execute("DELETE FROM group_join_requests WHERE user_id = ?", (uid,))
+        _cleanup_empty_groups(conn)
         conn.commit()
         conn.close()
 
@@ -5034,7 +5209,7 @@ def _send_sms_plasgate_sync(cfg: dict, phone_digits: str, code: str, purpose: st
             "X-Secret": secret,
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "SivMeyChat/2.6",
+            "User-Agent": "SivMeyChat/2.7",
         },
     )
     try:
@@ -6030,6 +6205,47 @@ async def search_users_api(q: str = "", user_id: str = ""):
         ).fetchall()
         f_rows = conn.execute("SELECT friend_id FROM friends WHERE user_id = ?", (uid,)).fetchall()
         f_set = {fr["friend_id"] for fr in f_rows}
+
+        q_up = q_clean.upper()
+        grp_like = f"%{q_clean}%"
+        grp_rows = conn.execute(
+            """
+            SELECT g.group_id, g.name, COALESCE(g.avatar_url,'') AS avatar_url,
+                   COALESCE(g.cover_url,'') AS cover_url, COALESCE(g.description,'') AS description,
+                   COALESCE(g.group_type,'Private') AS group_type,
+                   COALESCE(g.history_visible,0) AS history_visible,
+                   COALESCE(g.approve_new_members,0) AS approve_new_members
+            FROM groups g
+            WHERE EXISTS (SELECT 1 FROM group_members gm2 WHERE gm2.group_id = g.group_id)
+              AND (UPPER(g.group_id) LIKE UPPER(?) OR (LOWER(COALESCE(g.group_type,'Private')) = 'public' AND LOWER(g.name) LIKE LOWER(?)))
+            ORDER BY CASE WHEN UPPER(g.group_id) = ? THEN 0 ELSE 1 END, g.created_at DESC
+            LIMIT 15
+            """,
+            (grp_like, grp_like, q_up),
+        ).fetchall()
+        groups_out = []
+        for gr in grp_rows:
+            gid_r = gr["group_id"]
+            mcnt = conn.execute("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid_r,)).fetchone()["c"]
+            is_mem = bool(conn.execute("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", (gid_r, uid)).fetchone())
+            is_pend = False if is_mem else bool(
+                conn.execute("SELECT 1 FROM group_join_requests WHERE group_id = ? AND user_id = ? AND status = 'pending'", (gid_r, uid)).fetchone()
+            )
+            groups_out.append(
+                {
+                    "group_id": gid_r,
+                    "name": gr["name"],
+                    "avatar_url": gr["avatar_url"],
+                    "cover_url": gr["cover_url"],
+                    "description": gr["description"],
+                    "group_type": gr["group_type"],
+                    "history_visible": bool(gr["history_visible"]),
+                    "approve_new_members": bool(gr["approve_new_members"]),
+                    "member_count": mcnt,
+                    "is_member": is_mem,
+                    "pending_request": is_pend,
+                }
+            )
         conn.close()
     return {
         "users": [
@@ -6044,7 +6260,8 @@ async def search_users_api(q: str = "", user_id: str = ""):
                 "online": bool(getattr(manager, "is_online", lambda _: False)(r["user_id"])) if _can_view_privacy(r["privacy_last_seen"], r["user_id"] in f_set, uid, r["user_id"]) else False,
             }
             for r in rows
-        ]
+        ],
+        "groups": groups_out,
     }
 
 
@@ -6161,7 +6378,40 @@ async def get_friend_requests(user_id: str):
         }
         for r in rows
     ]
-    return {"requests": reqs}
+    with _db_lock:
+        conn = _get_conn()
+        grp_rows = conn.execute(
+            """
+            SELECT r.group_id, COALESCE(g.name, r.group_id) AS group_name,
+                   COALESCE(g.avatar_url, '') AS group_avatar,
+                   r.user_id, COALESCE(u.username, r.user_id) AS username,
+                   COALESCE(u.avatar_url, '') AS avatar_url,
+                   r.invited_by, r.created_at
+            FROM group_join_requests r
+            JOIN groups g ON g.group_id = r.group_id
+            LEFT JOIN users u ON u.user_id = r.user_id
+            LEFT JOIN group_members gm ON gm.group_id = g.group_id AND gm.user_id = ?
+            WHERE r.status = 'pending'
+              AND (? = 'ADMIN' OR UPPER(g.created_by) = ? OR COALESCE(gm.role, '') = 'admin')
+            ORDER BY r.created_at DESC
+            """,
+            (uid, uid, uid),
+        ).fetchall()
+        conn.close()
+    grp_reqs = [
+        {
+            "group_id": gr["group_id"],
+            "group_name": gr["group_name"] or gr["group_id"],
+            "group_avatar": gr["group_avatar"] or "",
+            "user_id": gr["user_id"],
+            "username": gr["username"] or gr["user_id"],
+            "avatar_url": gr["avatar_url"] or "",
+            "invited_by": gr["invited_by"] or "",
+            "created_at": gr["created_at"],
+        }
+        for gr in grp_rows
+    ]
+    return {"requests": reqs, "group_requests": grp_reqs}
 
 
 @app.post("/api/friends/confirm")
@@ -6206,6 +6456,7 @@ async def confirm_friend_request(req: AddFriendReq):
             (u1, u2, welcome_txt, now),
         )
         msg_id = cur.lastrowid
+        _create_user_notif(conn, u2, u1, "friend_accepted", message="accepted your friend request")
         conn.commit()
         conn.close()
 
@@ -6232,6 +6483,7 @@ async def confirm_friend_request(req: AddFriendReq):
     await manager.send_to_user(u2, msg_payload)
     await manager.send_to_user(u1, {"event": "contacts_updated"})
     await manager.send_to_user(u2, {"event": "contacts_updated"})
+    await manager.send_to_user(u2, {"event": "notification_new", "notif_type": "friend_accepted", "actor_id": u1})
     return {"ok": True, "friend_id": u2}
 
 
@@ -6273,6 +6525,8 @@ class UpdateGroupReq(BaseModel):
     history_visible: Optional[bool] = None
     reactions: Optional[str] = None
     welcome_msg: Optional[str] = None
+    welcome_enabled: Optional[bool] = None
+    approve_new_members: Optional[bool] = None
     permissions_json: Optional[str] = None
 
 
@@ -6351,26 +6605,247 @@ async def create_group_invite(group_id: str, req: CreateInviteReq):
     return {"ok": True, "code": code, "links": [{"code": r["code"], "is_primary": bool(r["is_primary"]), "created_at": r["created_at"]} for r in rows]}
 
 
+def _get_group_admin_uids(conn, gid: str) -> set[str]:
+    """Return all user IDs with admin/owner authority for a group."""
+    grp = conn.execute("SELECT created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+    admins = {"ADMIN"}
+    if grp and grp["created_by"]:
+        admins.add(str(grp["created_by"]).strip().upper())
+    rows = conn.execute(
+        "SELECT user_id FROM group_members WHERE group_id = ? AND role = 'admin'",
+        (gid,),
+    ).fetchall()
+    for r in rows:
+        if r["user_id"]:
+            admins.add(str(r["user_id"]).strip().upper())
+    return admins
+
+
+async def _notify_group_admins_join_request(gid: str, requester_id: str = ""):
+    """Notify group owner/admins via WebSocket + Push when pending join requests change."""
+    admin_uids = set()
+    pending_cnt = 0
+    g_name = gid
+    req_name = requester_id
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute("SELECT name, created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if grp:
+            g_name = grp["name"] or gid
+        admin_uids = _get_group_admin_uids(conn, gid)
+        pending_cnt = conn.execute(
+            "SELECT COUNT(*) AS c FROM group_join_requests WHERE group_id = ? AND status = 'pending'",
+            (gid,),
+        ).fetchone()["c"]
+        if requester_id:
+            ur = conn.execute("SELECT username FROM users WHERE user_id = ?", (requester_id.strip().upper(),)).fetchone()
+            if ur and ur["username"]:
+                req_name = ur["username"]
+        conn.close()
+    payload = {
+        "event": "group_join_request_updated",
+        "group_id": gid,
+        "group_name": g_name,
+        "pending_count": pending_cnt,
+        "requester_id": requester_id,
+        "requester_name": req_name,
+    }
+    for auid in admin_uids:
+        await manager.send_to_user(auid, payload)
+        if requester_id and auid != requester_id.strip().upper():
+            _push_notify_user(
+                auid,
+                {
+                    "title": f"🕒 Join Request — {g_name}",
+                    "body": f"{req_name} ស្នើសុំចូលក្រុម {g_name} (Pending Approval)",
+                    "tag": f"join_req_{gid}",
+                    "target_type": "group",
+                    "target_id": gid,
+                    "is_call": False,
+                },
+            )
+
+
+class RequestJoinGroupReq(BaseModel):
+    user_id: str
+    group_id: str = ""
+    code: str = ""
+
+
+def _purge_group_records(conn, gid: str):
+    """Completely remove a group and all related members, invite links, join requests, prefs, and messages."""
+    conn.execute("DELETE FROM group_members WHERE group_id = ?", (gid,))
+    conn.execute("DELETE FROM group_join_requests WHERE group_id = ?", (gid,))
+    conn.execute("DELETE FROM group_invite_links WHERE group_id = ?", (gid,))
+    conn.execute("DELETE FROM chat_prefs WHERE target_type = 'group' AND target_id = ?", (gid,))
+    conn.execute("DELETE FROM messages WHERE target_type = 'group' AND target_id = ?", (gid,))
+    conn.execute("DELETE FROM groups WHERE group_id = ?", (gid,))
+
+
+def _cleanup_empty_groups(conn):
+    """Delete any groups that have 0 remaining members along with their invite links, requests, and messages."""
+    empty_rows = conn.execute(
+        "SELECT group_id FROM groups WHERE group_id NOT IN (SELECT DISTINCT group_id FROM group_members)"
+    ).fetchall()
+    for er in empty_rows:
+        _purge_group_records(conn, er["group_id"])
+
+
+def _resolve_group_id_from_input(conn, group_id: str = "", code: str = "") -> str:
+    """Resolve an active (>=1 member) group_id from group_id or invite code (with GRP- fallback)."""
+    c = (code or "").strip()
+    cand_gid = ""
+    if c:
+        row = conn.execute("SELECT group_id FROM group_invite_links WHERE code = ?", (c,)).fetchone()
+        if row:
+            cand_gid = row["group_id"]
+        elif c.upper().startswith("GRP-"):
+            cand_gid = c.upper()
+    elif (group_id or "").strip():
+        cand_gid = (group_id or "").strip().upper()
+    if not cand_gid:
+        return ""
+    g = conn.execute(
+        "SELECT g.group_id FROM groups g WHERE g.group_id = ? AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = g.group_id)",
+        (cand_gid,),
+    ).fetchone()
+    return g["group_id"] if g else ""
+
+
+async def _perform_group_join(gid: str, uid: str, via_code: str = "") -> dict:
+    """Shared join helper enforcing approve_new_members and sending welcome message on direct join."""
+    newly_joined = False
+    pending_approval = False
+    already_member = False
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute(
+            "SELECT name, created_by, COALESCE(approve_new_members,0) AS approve_new_members FROM groups WHERE group_id = ?",
+            (gid,),
+        ).fetchone()
+        if not grp:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found.")
+        already = conn.execute(
+            "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?",
+            (gid, uid),
+        ).fetchone()
+        owner_id = (grp["created_by"] or "").strip().upper()
+        needs_approval = bool(grp["approve_new_members"]) and uid not in ("ADMIN", owner_id)
+        if already:
+            already_member = True
+        elif needs_approval:
+            pending_approval = True
+            now = _now_str()
+            conn.execute(
+                """
+                INSERT INTO group_join_requests (group_id, user_id, invited_by, via_code, status, created_at, reviewed_by, reviewed_at)
+                VALUES (?, ?, '', ?, 'pending', ?, '', '')
+                ON CONFLICT(group_id, user_id) DO UPDATE SET
+                    via_code = excluded.via_code,
+                    status = 'pending',
+                    created_at = excluded.created_at,
+                    reviewed_by = '',
+                    reviewed_at = ''
+                """,
+                (gid, uid, via_code, now),
+            )
+            conn.commit()
+        else:
+            newly_joined = True
+            conn.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (gid, uid))
+            conn.execute("DELETE FROM group_join_requests WHERE group_id = ? AND user_id = ?", (gid, uid))
+            conn.commit()
+        conn.close()
+    if pending_approval:
+        await _notify_group_admins_join_request(gid, uid)
+        return {
+            "ok": True,
+            "pending": True,
+            "already_member": False,
+            "group_id": gid,
+            "name": grp["name"],
+            "detail": "Join request sent. Waiting for admin approval.",
+        }
+    if not already_member:
+        await manager.broadcast_all({"event": "contacts_updated"})
+    if newly_joined:
+        await _send_group_welcome_messages(gid, [uid])
+    return {"ok": True, "pending": False, "already_member": already_member, "group_id": gid, "name": grp["name"]}
+
+
+@app.get("/api/groups/preview")
+async def preview_group_api(group_id: str = "", code: str = "", user_id: str = ""):
+    uid = user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        gid = _resolve_group_id_from_input(conn, group_id, code)
+        if not gid:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group or invite link not found.")
+        grp = conn.execute(
+            """
+            SELECT group_id, name, created_by, COALESCE(avatar_url,'') AS avatar_url,
+                   COALESCE(cover_url,'') AS cover_url, COALESCE(description,'') AS description,
+                   COALESCE(group_type,'Private') AS group_type,
+                   COALESCE(history_visible,0) AS history_visible,
+                   COALESCE(approve_new_members,0) AS approve_new_members
+            FROM groups WHERE group_id = ?
+            """,
+            (gid,),
+        ).fetchone()
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid,)).fetchone()["c"]
+        is_mem = bool(uid and conn.execute("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", (gid, uid)).fetchone())
+        is_pend = False if is_mem else bool(
+            uid and conn.execute("SELECT 1 FROM group_join_requests WHERE group_id = ? AND user_id = ? AND status = 'pending'", (gid, uid)).fetchone()
+        )
+        conn.close()
+    can_view_history = bool(is_mem or grp["history_visible"] or str(grp["group_type"]).lower() == "public" or bool(code.strip()))
+    return {
+        "ok": True,
+        "group": {
+            "group_id": grp["group_id"],
+            "name": grp["name"],
+            "avatar_url": grp["avatar_url"],
+            "cover_url": grp["cover_url"],
+            "description": grp["description"],
+            "group_type": grp["group_type"],
+            "history_visible": bool(grp["history_visible"]),
+            "approve_new_members": bool(grp["approve_new_members"]),
+            "member_count": cnt,
+            "is_member": is_mem,
+            "pending_request": is_pend,
+            "can_view_history": can_view_history,
+            "via_code": (code or "").strip(),
+        },
+    }
+
+
+@app.post("/api/groups/request_join")
+async def request_join_group(req: RequestJoinGroupReq):
+    uid = req.user_id.strip().upper()
+    if not uid:
+        raise HTTPException(status_code=400, detail="Missing user_id")
+    with _db_lock:
+        conn = _get_conn()
+        gid = _resolve_group_id_from_input(conn, req.group_id, req.code)
+        conn.close()
+    if not gid:
+        raise HTTPException(status_code=404, detail="Group or invite link is invalid or expired.")
+    return await _perform_group_join(gid, uid, via_code=(req.code or "").strip())
+
+
 @app.post("/api/groups/join_link")
 async def join_group_by_link(req: JoinInviteReq):
     code = req.code.strip()
     uid = req.user_id.strip().upper()
     with _db_lock:
         conn = _get_conn()
-        row = conn.execute("SELECT group_id FROM group_invite_links WHERE code = ?", (code,)).fetchone()
-        if not row:
-            conn.close()
-            raise HTTPException(status_code=404, detail="Invite link is invalid or expired.")
-        gid = row["group_id"]
-        grp = conn.execute("SELECT name FROM groups WHERE group_id = ?", (gid,)).fetchone()
-        if not grp:
-            conn.close()
-            raise HTTPException(status_code=404, detail="Group not found.")
-        conn.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (gid, uid))
-        conn.commit()
+        gid = _resolve_group_id_from_input(conn, "", code)
         conn.close()
-    await manager.broadcast_all({"event": "contacts_updated"})
-    return {"ok": True, "group_id": gid, "name": grp["name"]}
+    if not gid:
+        raise HTTPException(status_code=404, detail="Invite link is invalid or expired.")
+    return await _perform_group_join(gid, uid, via_code=code)
 
 
 def _get_group_role_and_perms(conn, gid: str, uid: str):
@@ -6410,7 +6885,7 @@ async def get_group_info(group_id: str, user_id: str = ""):
     with _db_lock:
         conn = _get_conn()
         grp = conn.execute(
-            "SELECT group_id, name, created_by, created_at, COALESCE(avatar_url,'') AS avatar_url, COALESCE(cover_url,'') AS cover_url, COALESCE(description,'') AS description, COALESCE(group_type,'Private') AS group_type, COALESCE(history_visible,0) AS history_visible, COALESCE(reactions,'All') AS reactions, COALESCE(welcome_msg,'') AS welcome_msg, COALESCE(permissions_json,'') AS permissions_json FROM groups WHERE group_id = ?",
+            "SELECT group_id, name, created_by, created_at, COALESCE(avatar_url,'') AS avatar_url, COALESCE(cover_url,'') AS cover_url, COALESCE(description,'') AS description, COALESCE(group_type,'Private') AS group_type, COALESCE(history_visible,0) AS history_visible, COALESCE(reactions,'All') AS reactions, COALESCE(welcome_msg,'') AS welcome_msg, COALESCE(welcome_enabled,0) AS welcome_enabled, COALESCE(approve_new_members,0) AS approve_new_members, COALESCE(permissions_json,'') AS permissions_json FROM groups WHERE group_id = ?",
             (gid,),
         ).fetchone()
         if not grp:
@@ -6437,6 +6912,10 @@ async def get_group_info(group_id: str, user_id: str = ""):
             conn.commit()
         else:
             primary_code = inv_row["code"]
+        pending_join_cnt = conn.execute(
+            "SELECT COUNT(*) AS c FROM group_join_requests WHERE group_id = ? AND status = 'pending'",
+            (gid,),
+        ).fetchone()["c"]
         role_info = _get_group_role_and_perms(conn, gid, user_id) if user_id else {"is_owner": False, "is_admin": False, "is_restricted": False}
         conn.close()
     return {
@@ -6453,6 +6932,9 @@ async def get_group_info(group_id: str, user_id: str = ""):
             "history_visible": bool(grp["history_visible"]),
             "reactions": grp["reactions"],
             "welcome_msg": grp["welcome_msg"],
+            "welcome_enabled": bool(grp["welcome_enabled"]),
+            "approve_new_members": bool(grp["approve_new_members"]),
+            "pending_join_count": pending_join_cnt if role_info["is_admin"] else 0,
             "permissions_json": grp["permissions_json"],
             "member_count": cnt,
             "admin_count": max(1, admin_cnt),
@@ -6492,6 +6974,12 @@ async def update_group_info(req: UpdateGroupReq):
             conn.execute("UPDATE groups SET reactions = ? WHERE group_id = ?", (req.reactions.strip(), gid))
         if req.welcome_msg is not None:
             conn.execute("UPDATE groups SET welcome_msg = ? WHERE group_id = ?", (req.welcome_msg.strip(), gid))
+        if req.welcome_enabled is not None:
+            conn.execute("UPDATE groups SET welcome_enabled = ? WHERE group_id = ?", (1 if req.welcome_enabled else 0, gid))
+        elif req.welcome_msg is not None:
+            conn.execute("UPDATE groups SET welcome_enabled = ? WHERE group_id = ?", (1 if req.welcome_msg.strip() else 0, gid))
+        if req.approve_new_members is not None:
+            conn.execute("UPDATE groups SET approve_new_members = ? WHERE group_id = ?", (1 if req.approve_new_members else 0, gid))
         if req.permissions_json is not None:
             conn.execute("UPDATE groups SET permissions_json = ? WHERE group_id = ?", (req.permissions_json, gid))
         conn.commit()
@@ -6513,11 +7001,10 @@ async def delete_group_endpoint(req: DeleteGroupReq):
         if uid != "ADMIN" and grp["created_by"] != uid:
             conn.close()
             raise HTTPException(status_code=403, detail="Only the group owner or Admin can delete this group.")
-        conn.execute("DELETE FROM group_members WHERE group_id = ?", (gid,))
-        conn.execute("DELETE FROM messages WHERE target_type = 'group' AND target_id = ?", (gid,))
-        conn.execute("DELETE FROM groups WHERE group_id = ?", (gid,))
+        _purge_group_records(conn, gid)
         conn.commit()
         conn.close()
+    await manager.broadcast_all({"event": "chat_deleted", "target_type": "group", "target_id": gid})
     await manager.broadcast_all({"event": "contacts_updated"})
     return {"ok": True}
 
@@ -6571,6 +7058,7 @@ async def leave_group_endpoint(req: DeleteGroupReq):
             conn.close()
             raise HTTPException(status_code=400, detail="Group Owner cannot leave; please delete the group instead.")
         conn.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (gid, uid))
+        _cleanup_empty_groups(conn)
         conn.commit()
         conn.close()
     await manager.broadcast_all({"event": "contacts_updated"})
@@ -6634,9 +7122,9 @@ async def get_group_members(group_id: str):
         owner_id = grp["created_by"] if grp else ""
         rows = conn.execute(
             """
-            SELECT u.user_id, u.username, u.avatar_url, COALESCE(gm.role, 'member') AS gm_role, COALESCE(gm.restricted, 0) AS gm_restricted
+            SELECT gm.user_id, COALESCE(u.username, gm.user_id) AS username, COALESCE(u.avatar_url, '') AS avatar_url, COALESCE(gm.role, 'member') AS gm_role, COALESCE(gm.restricted, 0) AS gm_restricted
             FROM group_members gm
-            JOIN users u ON u.user_id = gm.user_id
+            LEFT JOIN users u ON u.user_id = gm.user_id
             WHERE gm.group_id = ?
             """,
             (gid,),
@@ -6657,12 +7145,302 @@ async def get_group_members(group_id: str):
     return {"members": members}
 
 
+def _format_group_welcome_text(template: str, member_name: str, member_id: str, group_name: str, member_count: int) -> str:
+    """Substitute supported placeholders ({name}, {username}, {user_id}, {group}, {count}) in welcome templates."""
+    repls = {
+        "{name}": member_name or member_id,
+        "{user}": member_name or member_id,
+        "{username}": f"@{member_name or member_id}",
+        "{user_id}": member_id,
+        "{id}": member_id,
+        "{group}": group_name or "Group",
+        "{group_name}": group_name or "Group",
+        "{count}": str(max(1, int(member_count or 1))),
+        "{members}": str(max(1, int(member_count or 1))),
+    }
+    out = template or ""
+    for k, v in repls.items():
+        out = re.sub(re.escape(k), lambda _, val=v: val, out, flags=re.IGNORECASE)
+    return out
+
+
+async def _send_group_welcome_messages(gid: str, new_member_ids: list[str], force_test: bool = False, override_text: str = "") -> list[dict]:
+    """Send configured welcome message into group chat using the Group profile (name & avatar)."""
+    if not new_member_ids:
+        return []
+    sent_payloads = []
+    recipient_ids = set()
+    sender_id = gid
+    with _db_lock:
+        conn = _get_conn()
+        grp = conn.execute(
+            "SELECT group_id, name, created_by, COALESCE(avatar_url,'') AS avatar_url, COALESCE(welcome_msg,'') AS welcome_msg, COALESCE(welcome_enabled,0) AS welcome_enabled FROM groups WHERE group_id = ?",
+            (gid,),
+        ).fetchone()
+        if not grp:
+            conn.close()
+            return []
+        raw_tpl = (override_text if force_test and override_text.strip() else grp["welcome_msg"] or "").strip()
+        enabled = bool(grp["welcome_enabled"])
+        if not force_test and (not enabled or not raw_tpl):
+            conn.close()
+            return []
+        if not raw_tpl:
+            conn.close()
+            return []
+
+        m_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (gid,)).fetchall()
+        recipient_ids = {str(r["user_id"]).strip().upper() for r in m_rows if r["user_id"]}
+        member_cnt = len(recipient_ids)
+
+        sender_id = gid
+        sender_name = grp["name"] or gid
+        sender_avatar = grp["avatar_url"] or ""
+
+        bot_ids = {str(br["bot_id"]).strip().upper() for br in conn.execute("SELECT bot_id FROM bots").fetchall()}
+        cur = conn.cursor()
+        for raw_uid in new_member_ids:
+            nuid = (raw_uid or "").strip().upper()
+            if not nuid:
+                continue
+            if not force_test and nuid in bot_ids:
+                continue
+            u_row = conn.execute("SELECT username FROM users WHERE user_id = ?", (nuid,)).fetchone()
+            m_name = (u_row["username"] or nuid) if u_row else nuid
+            content = _format_group_welcome_text(raw_tpl, m_name, nuid, grp["name"] or gid, member_cnt)
+            now = _now_str()
+            seen_init = json.dumps([])
+            cur.execute(
+                """
+                INSERT INTO messages (sender_id, target_type, target_id, msg_type, content, file_url, file_name, created_at, seen_by)
+                VALUES (?, 'group', ?, 'text', ?, '', '', ?, ?)
+                """,
+                (sender_id, gid, content, now, seen_init),
+            )
+            msg_id = cur.lastrowid
+            sent_payloads.append({
+                "id": msg_id,
+                "sender_id": sender_id,
+                "sender_name": sender_name,
+                "sender_avatar": sender_avatar,
+                "target_type": "group",
+                "target_id": gid,
+                "msg_type": "text",
+                "content": content,
+                "file_url": "",
+                "file_name": "",
+                "album_id": "",
+                "reactions": [],
+                "seen_by": [],
+                "created_at": now,
+                "time_short": _time_short(now),
+            })
+        conn.commit()
+        conn.close()
+
+    for msg_obj in sent_payloads:
+        for r_uid in recipient_ids:
+            await manager.send_to_user(r_uid, {"event": "new_message", "message": msg_obj})
+        for r_uid in recipient_ids:
+            if not _is_chat_muted_db(r_uid, "group", gid):
+                _push_notify_user(
+                    r_uid,
+                    {
+                        "title": f"👋 {msg_obj['sender_name']}",
+                        "body": (msg_obj["content"] or "Welcome!")[:140],
+                        "tag": f"chat_group_{gid}",
+                        "sender_id": sender_id,
+                        "target_type": "group",
+                        "target_id": gid,
+                        "is_call": False,
+                    },
+                )
+    return sent_payloads
+
+
+class TestGroupWelcomeReq(BaseModel):
+    group_id: str
+    user_id: str
+    welcome_msg: Optional[str] = None
+
+
+@app.post("/api/groups/test_welcome")
+async def test_group_welcome(req: TestGroupWelcomeReq):
+    gid = req.group_id.strip().upper()
+    uid = req.user_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        role_info = _get_group_role_and_perms(conn, gid, uid)
+        conn.close()
+    if not role_info:
+        raise HTTPException(status_code=404, detail="Group not found")
+    if not role_info["is_admin"]:
+        raise HTTPException(status_code=403, detail="Only Group Admins or Owner can test welcome messages.")
+    sent = await _send_group_welcome_messages(gid, [uid], force_test=True, override_text=(req.welcome_msg or "").strip())
+    if not sent:
+        raise HTTPException(status_code=400, detail="Please enter a welcome message first.")
+    return {"ok": True, "sent": len(sent), "message": sent[0]}
+
+
+class HandleJoinRequestReq(BaseModel):
+    group_id: str
+    user_id: str
+    target_user_id: str = ""
+    action: str  # "approve", "decline", "approve_all", "decline_all"
+
+
+@app.get("/api/groups/{group_id}/join_requests")
+async def get_group_join_requests(group_id: str, user_id: str = ""):
+    gid = group_id.strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        role_info = _get_group_role_and_perms(conn, gid, user_id)
+        if not role_info:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if not role_info["is_admin"]:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Only Group Admins or Owner can view join requests.")
+        rows = conn.execute(
+            """
+            SELECT r.user_id, r.invited_by, r.via_code, r.created_at,
+                   COALESCE(u.username, r.user_id) AS username,
+                   COALESCE(u.avatar_url, '') AS avatar_url,
+                   COALESCE(u.bio, '') AS bio
+            FROM group_join_requests r
+            LEFT JOIN users u ON u.user_id = r.user_id
+            WHERE r.group_id = ? AND r.status = 'pending'
+            ORDER BY r.created_at DESC
+            """,
+            (gid,),
+        ).fetchall()
+        conn.close()
+    return {
+        "ok": True,
+        "requests": [
+            {
+                "user_id": r["user_id"],
+                "username": r["username"] or r["user_id"],
+                "avatar_url": r["avatar_url"] or "",
+                "bio": r["bio"] or "",
+                "invited_by": r["invited_by"] or "",
+                "via_code": r["via_code"] or "",
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ],
+    }
+
+
+@app.post("/api/groups/join_requests/handle")
+async def handle_group_join_request(req: HandleJoinRequestReq):
+    gid = req.group_id.strip().upper()
+    actor = req.user_id.strip().upper()
+    tuid = req.target_user_id.strip().upper()
+    act = (req.action or "").strip().lower()
+    if act not in ("approve", "decline", "approve_all", "decline_all"):
+        raise HTTPException(status_code=400, detail="Invalid action")
+    newly_added = []
+    approved_uids = []
+    declined_uids = []
+    group_name = gid
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        role_info = _get_group_role_and_perms(conn, gid, actor)
+        if not role_info:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if not role_info["is_admin"]:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Only Group Admins or Owner can approve/decline join requests.")
+        grp = conn.execute("SELECT name FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        if grp:
+            group_name = grp["name"] or gid
+
+        if act in ("approve_all", "decline_all"):
+            pending_rows = conn.execute(
+                "SELECT user_id FROM group_join_requests WHERE group_id = ? AND status = 'pending'",
+                (gid,),
+            ).fetchall()
+            targets = [str(r["user_id"]).strip().upper() for r in pending_rows if r["user_id"]]
+        else:
+            if not tuid:
+                conn.close()
+                raise HTTPException(status_code=400, detail="Missing target_user_id")
+            targets = [tuid]
+
+        is_approve = act in ("approve", "approve_all")
+        for uid_t in targets:
+            if is_approve:
+                already = conn.execute(
+                    "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?",
+                    (gid, uid_t),
+                ).fetchone()
+                conn.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (gid, uid_t))
+                conn.execute(
+                    "UPDATE group_join_requests SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE group_id = ? AND user_id = ?",
+                    (actor, now, gid, uid_t),
+                )
+                approved_uids.append(uid_t)
+                if not already:
+                    newly_added.append(uid_t)
+            else:
+                conn.execute(
+                    "UPDATE group_join_requests SET status = 'declined', reviewed_by = ?, reviewed_at = ? WHERE group_id = ? AND user_id = ?",
+                    (actor, now, gid, uid_t),
+                )
+                declined_uids.append(uid_t)
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid,)).fetchone()["c"]
+        pending_left = conn.execute(
+            "SELECT COUNT(*) AS c FROM group_join_requests WHERE group_id = ? AND status = 'pending'",
+            (gid,),
+        ).fetchone()["c"]
+        conn.commit()
+        conn.close()
+
+    if approved_uids:
+        await manager.broadcast_all({"event": "contacts_updated"})
+        for au in approved_uids:
+            await manager.send_to_user(au, {"event": "group_join_approved", "group_id": gid, "group_name": group_name})
+            _push_notify_user(
+                au,
+                {
+                    "title": f"✅ {group_name}",
+                    "body": f"Admin បានអនុម័តឱ្យអ្នកចូលក្រុម {group_name} រួចហើយ!",
+                    "tag": f"join_ok_{gid}",
+                    "target_type": "group",
+                    "target_id": gid,
+                    "is_call": False,
+                },
+            )
+    for du in declined_uids:
+        await manager.send_to_user(du, {"event": "group_join_declined", "group_id": gid, "group_name": group_name})
+
+    await _notify_group_admins_join_request(gid)
+    if newly_added:
+        await _send_group_welcome_messages(gid, newly_added)
+    return {
+        "ok": True,
+        "approved": approved_uids,
+        "declined": declined_uids,
+        "member_count": cnt,
+        "pending_count": pending_left,
+    }
+
+
 @app.post("/api/groups/add_member")
 async def add_group_members(req: AddGroupMembersReq):
     gid = req.group_id.strip().upper()
+    actor = (req.user_id or "").strip().upper()
+    newly_added = []
+    pending_requests = []
     with _db_lock:
         conn = _get_conn()
-        grp = conn.execute("SELECT group_id, created_by FROM groups WHERE group_id = ?", (gid,)).fetchone()
+        grp = conn.execute(
+            "SELECT group_id, name, created_by, COALESCE(approve_new_members,0) AS approve_new_members FROM groups WHERE group_id = ?",
+            (gid,),
+        ).fetchone()
         if not grp:
             conn.close()
             raise HTTPException(status_code=404, detail="Group not found")
@@ -6673,18 +7451,45 @@ async def add_group_members(req: AddGroupMembersReq):
             if perms.get("add_members") is False:
                 conn.close()
                 raise HTTPException(status_code=403, detail="Group permissions do not allow adding members.")
+        prev_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (gid,)).fetchall()
+        prev_members = {str(r["user_id"]).strip().upper() for r in prev_rows if r["user_id"]}
         clean_members = {m.strip().upper() for m in req.members if m and m.strip()}
         if grp["created_by"]:
             clean_members.add(grp["created_by"].strip().upper())
         if req.sync and is_admin:
             conn.execute("DELETE FROM group_members WHERE group_id = ?", (gid,))
+        require_approval = bool(grp["approve_new_members"]) and (not is_admin)
+        now = _now_str()
         for uid in clean_members:
-            conn.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (gid, uid))
+            if require_approval and uid not in prev_members and uid != actor:
+                conn.execute(
+                    """
+                    INSERT INTO group_join_requests (group_id, user_id, invited_by, via_code, status, created_at, reviewed_by, reviewed_at)
+                    VALUES (?, ?, ?, '', 'pending', ?, '', '')
+                    ON CONFLICT(group_id, user_id) DO UPDATE SET
+                        invited_by = excluded.invited_by,
+                        status = 'pending',
+                        created_at = excluded.created_at,
+                        reviewed_by = '',
+                        reviewed_at = ''
+                    """,
+                    (gid, uid, actor, now),
+                )
+                pending_requests.append(uid)
+            else:
+                conn.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (gid, uid))
+                conn.execute("DELETE FROM group_join_requests WHERE group_id = ? AND user_id = ?", (gid, uid))
+                if uid not in prev_members and uid != actor:
+                    newly_added.append(uid)
         cnt = conn.execute("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", (gid,)).fetchone()["c"]
         conn.commit()
         conn.close()
     await manager.broadcast_all({"event": "contacts_updated"})
-    return {"ok": True, "member_count": cnt}
+    for pr_uid in pending_requests:
+        await _notify_group_admins_join_request(gid, pr_uid)
+    if newly_added:
+        await _send_group_welcome_messages(gid, newly_added)
+    return {"ok": True, "member_count": cnt, "newly_added": newly_added, "pending_requests": pending_requests}
 
 
 @app.post("/api/groups/create")
@@ -6736,8 +7541,12 @@ def _build_contact_last_preview(conn, last_msg, target_type: str, uid: str, peer
     sort_ts = last_msg["created_at"]
     t_short = _time_short(sort_ts)
     last_sender_id = str(last_msg["sender_id"] or "").upper()
-    s_row = conn.execute("SELECT username FROM users WHERE user_id = ?", (last_sender_id,)).fetchone()
-    last_sender_name = (s_row["username"] or last_sender_id) if s_row else last_sender_id
+    if target_type == "group" and last_sender_id == str(peer_id or "").strip().upper():
+        g_row = conn.execute("SELECT name FROM groups WHERE group_id = ?", (last_sender_id,)).fetchone()
+        last_sender_name = (g_row["name"] or last_sender_id) if g_row else last_sender_id
+    else:
+        s_row = conn.execute("SELECT username FROM users WHERE user_id = ?", (last_sender_id,)).fetchone()
+        last_sender_name = (s_row["username"] or last_sender_id) if s_row else last_sender_id
     readers = [u for u in _parse_seen_by(last_msg["seen_by"]) if u != last_sender_id]
     last_seen = len(readers) > 0
     mt = (last_msg["msg_type"] or "text").lower()
@@ -6927,7 +7736,12 @@ async def get_contacts(user_id: str):
         # 2. Groups the user is in
         group_rows = conn.execute(
             """
-            SELECT g.group_id, g.name, g.created_at, COALESCE(g.avatar_url, '') AS avatar_url, COALESCE(g.cover_url, '') AS cover_url, COALESCE(g.description, '') AS description
+            SELECT g.group_id, g.name, g.created_by, g.created_at,
+                   COALESCE(g.avatar_url, '') AS avatar_url,
+                   COALESCE(g.cover_url, '') AS cover_url,
+                   COALESCE(g.description, '') AS description,
+                   COALESCE(g.approve_new_members, 0) AS approve_new_members,
+                   COALESCE(gm.role, 'member') AS my_gm_role
             FROM groups g
             JOIN group_members gm ON gm.group_id = g.group_id
             WHERE gm.user_id = ?
@@ -6972,6 +7786,13 @@ async def get_contacts(user_id: str):
             manual_unread = bool(pr.get("manual_unread"))
             if manual_unread and unread_cnt == 0:
                 unread_cnt = 1
+            is_grp_admin = (uid == "ADMIN") or (uid == str(gr["created_by"] or "").upper()) or (str(gr["my_gm_role"] or "").lower() == "admin")
+            pending_join_cnt = 0
+            if is_grp_admin:
+                pending_join_cnt = conn.execute(
+                    "SELECT COUNT(*) AS c FROM group_join_requests WHERE group_id = ? AND status = 'pending'",
+                    (gid,),
+                ).fetchone()["c"]
 
             contacts.append(
                 {
@@ -6981,6 +7802,9 @@ async def get_contacts(user_id: str):
                     "avatar_url": gr["avatar_url"] or "",
                     "cover_url": gr["cover_url"] or "",
                     "description": gr["description"] or "",
+                    "approve_new_members": bool(gr["approve_new_members"]),
+                    "my_is_admin": is_grp_admin,
+                    "pending_join_count": pending_join_cnt,
                     "member_count": cnt,
                     "online": online_others > 0,
                     "online_count": online_total,
@@ -7193,6 +8017,7 @@ class ChatBgSaveReq(BaseModel):
     target_type: str = "default"
     target_id: str = ""
     bg: Optional[dict] = None
+    share_both: bool = False
 
 
 def _parse_bg_dict(raw: str):
@@ -7237,6 +8062,7 @@ async def save_user_chat_background(req: ChatBgSaveReq):
     t_id = (req.target_id or "").strip().upper()
     bg_obj = req.bg if isinstance(req.bg, dict) and req.bg else None
     bg_str = json.dumps(bg_obj, ensure_ascii=False) if bg_obj else ""
+    extra_notify = []
     with _db_lock:
         conn = _get_conn()
         if t_type == "default" or not t_id:
@@ -7244,14 +8070,23 @@ async def save_user_chat_background(req: ChatBgSaveReq):
             t_id = ""
             conn.execute("UPDATE users SET chat_bg_default = ? WHERE user_id = ?", (bg_str, uid))
         else:
-            conn.execute(
-                """
+            upsert_sql = """
                 INSERT INTO chat_prefs (user_id, target_type, target_id, bg_json)
                 VALUES (?, ?, ?, ?)
                 ON CONFLICT(user_id, target_type, target_id) DO UPDATE SET bg_json = excluded.bg_json
-                """,
-                (uid, t_type, t_id, bg_str),
-            )
+            """
+            conn.execute(upsert_sql, (uid, t_type, t_id, bg_str))
+            if req.share_both:
+                if t_type == "user" and t_id != uid:
+                    conn.execute(upsert_sql, (t_id, "user", uid, bg_str))
+                    extra_notify.append((t_id, "user", uid))
+                elif t_type == "group":
+                    g_rows = conn.execute("SELECT user_id FROM group_members WHERE group_id = ?", (t_id,)).fetchall()
+                    for gr in g_rows:
+                        m_uid = str(gr["user_id"] or "").strip().upper()
+                        if m_uid and m_uid != uid:
+                            conn.execute(upsert_sql, (m_uid, "group", t_id, bg_str))
+                            extra_notify.append((m_uid, "group", t_id))
         conn.commit()
         conn.close()
     await manager.send_to_user(uid, {
@@ -7260,7 +8095,14 @@ async def save_user_chat_background(req: ChatBgSaveReq):
         "target_id": t_id,
         "bg": bg_obj,
     })
-    return {"ok": True, "target_type": t_type, "target_id": t_id, "bg": bg_obj}
+    for n_uid, n_type, n_id in extra_notify:
+        await manager.send_to_user(n_uid, {
+            "event": "chat_bg_updated",
+            "target_type": n_type,
+            "target_id": n_id,
+            "bg": bg_obj,
+        })
+    return {"ok": True, "target_type": t_type, "target_id": t_id, "bg": bg_obj, "shared_count": len(extra_notify)}
 
 
 @app.post("/api/chat/delete")
@@ -7288,8 +8130,7 @@ async def delete_chat(req: DeleteChatReq):
                 (tid,),
             ).fetchone()["c"]
             if rem == 0:
-                conn.execute("DELETE FROM messages WHERE target_type = 'group' AND target_id = ?", (tid,))
-                conn.execute("DELETE FROM groups WHERE group_id = ?", (tid,))
+                _purge_group_records(conn, tid)
         else:
             # Clear 1-on-1 messages and hide/remove from uid's chat list
             conn.execute(
@@ -7453,10 +8294,12 @@ async def get_messages(user_id: str, target_type: str, target_id: str, limit: in
         if target_type == "group":
             rows = conn.execute(
                 """
-                SELECT m.*, COALESCE(u.username, m.sender_id) AS sender_name,
-                       COALESCE(u.avatar_url, '') AS sender_avatar
+                SELECT m.*,
+                       CASE WHEN m.sender_id = g.group_id THEN COALESCE(g.name, m.sender_id) ELSE COALESCE(u.username, m.sender_id) END AS sender_name,
+                       CASE WHEN m.sender_id = g.group_id THEN COALESCE(g.avatar_url, '') ELSE COALESCE(u.avatar_url, '') END AS sender_avatar
                 FROM messages m
                 LEFT JOIN users u ON u.user_id = m.sender_id
+                LEFT JOIN groups g ON g.group_id = m.target_id
                 WHERE m.target_type = 'group' AND m.target_id = ?
                   AND COALESCE(m.hidden_for, '[]') NOT LIKE ?
                 ORDER BY m.id ASC LIMIT ?
@@ -8656,6 +9499,600 @@ async def delete_story(story_id: str, user_id: str):
 
 
 # ==============================================================================
+# FACEBOOK-STYLE POST FEED ENDPOINTS (Public & Friends Privacy)
+# ==============================================================================
+_FEED_VALID_REACTIONS = {"like", "love", "haha", "wow", "sad", "angry"}
+
+
+class FeedPostCreateReq(BaseModel):
+    user_id: str
+    caption: str = ""
+    media: list = []
+    privacy: str = "public"
+
+
+class FeedPostUpdateReq(BaseModel):
+    user_id: str
+    caption: Optional[str] = None
+    privacy: Optional[str] = None
+
+
+class FeedReactReq(BaseModel):
+    user_id: str
+    reaction: str = ""
+
+
+class FeedCommentReq(BaseModel):
+    user_id: str
+    content: str
+
+
+def _get_friend_ids(conn, uid: str) -> set:
+    f_rows = conn.execute(
+        """
+        SELECT friend_id AS fid FROM friends WHERE user_id = ?
+        UNION
+        SELECT user_id AS fid FROM friends WHERE friend_id = ?
+        """,
+        (uid, uid),
+    ).fetchall()
+    return {r["fid"] for r in f_rows}
+
+
+def _norm_feed_privacy(val: Optional[str]) -> str:
+    v = (val or "public").strip().lower()
+    return "friends" if v in ("friend", "friends", "contacts") else "public"
+
+
+def _build_feed_reaction_summary(rows, viewer_uid: str) -> dict:
+    counts: Dict[str, int] = {}
+    my_reaction = ""
+    for r in rows:
+        rx = (r["reaction"] or "").strip().lower()
+        if rx not in _FEED_VALID_REACTIONS:
+            continue
+        counts[rx] = counts.get(rx, 0) + 1
+        if r["user_id"] == viewer_uid:
+            my_reaction = rx
+    top_reactions = [k for k, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:3]]
+    return {
+        "counts": counts,
+        "total": sum(counts.values()),
+        "my_reaction": my_reaction,
+        "top_reactions": top_reactions,
+    }
+
+
+async def _broadcast_feed_event(friend_ids: set, uid: str, privacy: str, action: str, post_id: str):
+    ev = {"event": "feed_updated", "action": action, "post_id": post_id, "user_id": uid}
+    if privacy == "public":
+        await manager.broadcast_all(ev)
+    else:
+        for fid in friend_ids | {uid, "ADMIN"}:
+            await manager.send_to_user(fid, ev)
+
+
+def _can_view_feed_post(conn, viewer_uid: str, author_id: str, privacy: str, friend_ids: set) -> bool:
+    if viewer_uid == author_id or viewer_uid == "ADMIN":
+        return True
+    i_blk, p_blk = _is_blocked_pair(conn, viewer_uid, author_id)
+    if i_blk or p_blk:
+        return False
+    if privacy == "friends" and author_id not in friend_ids:
+        return False
+    return True
+
+
+@app.get("/api/feed")
+async def list_feed_posts(user_id: str, scope: str = "all", limit: int = 15, offset: int = 0):
+    uid = (user_id or "").strip().upper()
+    if not uid:
+        raise HTTPException(status_code=400, detail="user_id is required.")
+    sc = (scope or "all").strip().lower()
+    lim = max(1, min(50, int(limit or 15)))
+    off = max(0, int(offset or 0))
+    with _db_lock:
+        conn = _get_conn()
+        friend_ids = _get_friend_ids(conn, uid)
+        rows = conn.execute(
+            """
+            SELECT p.*, u.username, u.avatar_url
+            FROM feed_posts p
+            LEFT JOIN users u ON u.user_id = p.user_id
+            ORDER BY p.created_at DESC, p.id DESC
+            """
+        ).fetchall()
+
+        visible = []
+        for r in rows:
+            author = r["user_id"]
+            privacy = _norm_feed_privacy(r["privacy"])
+            if not _can_view_feed_post(conn, uid, author, privacy, friend_ids):
+                continue
+            if sc == "friends" and not (author == uid or author in friend_ids):
+                continue
+            if sc == "mine" and author != uid:
+                continue
+            visible.append(r)
+
+        has_more = len(visible) > off + lim
+        page_rows = visible[off : off + lim]
+        pids = [r["id"] for r in page_rows]
+
+        rx_by_post: Dict[str, list] = {}
+        cmt_counts: Dict[str, int] = {}
+        if pids:
+            ph = ",".join("?" for _ in pids)
+            for rr in conn.execute(
+                f"SELECT post_id, user_id, reaction FROM feed_reactions WHERE post_id IN ({ph})",
+                pids,
+            ).fetchall():
+                rx_by_post.setdefault(rr["post_id"], []).append(rr)
+            for cr in conn.execute(
+                f"SELECT post_id, COUNT(*) AS cnt FROM feed_comments WHERE post_id IN ({ph}) GROUP BY post_id",
+                pids,
+            ).fetchall():
+                cmt_counts[cr["post_id"]] = int(cr["cnt"] or 0)
+        conn.close()
+
+    posts = []
+    for r in page_rows:
+        try:
+            media = json.loads(r["media_json"] or "[]")
+            if not isinstance(media, list):
+                media = []
+        except Exception:
+            media = []
+        author = r["user_id"]
+        is_owner_or_admin = (author == uid or uid == "ADMIN")
+        posts.append(
+            {
+                "id": r["id"],
+                "user_id": author,
+                "username": r["username"] or author,
+                "avatar_url": r["avatar_url"] or "",
+                "caption": r["caption"] or "",
+                "media": media,
+                "privacy": _norm_feed_privacy(r["privacy"]),
+                "created_at": r["created_at"],
+                "updated_at": r["updated_at"] or "",
+                "can_edit": is_owner_or_admin,
+                "can_delete": is_owner_or_admin,
+                "reactions": _build_feed_reaction_summary(rx_by_post.get(r["id"], []), uid),
+                "comment_count": cmt_counts.get(r["id"], 0),
+            }
+        )
+    return {"ok": True, "posts": posts, "has_more": has_more}
+
+
+@app.post("/api/feed")
+async def create_feed_post(req: FeedPostCreateReq):
+    uid = (req.user_id or "").strip().upper()
+    caption = (req.caption or "").strip()
+    privacy = _norm_feed_privacy(req.privacy)
+    clean_media = []
+    for item in (req.media or [])[:12]:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "").strip()
+        if not url:
+            continue
+        kind = str(item.get("kind") or "image").strip().lower()
+        if kind not in ("image", "video"):
+            kind = "video" if re.search(r"\.(mp4|mov|webm|m4v)(\?|$)", url.lower()) else "image"
+        clean_media.append(
+            {
+                "url": url,
+                "kind": kind,
+                "name": str(item.get("name") or "")[:120],
+            }
+        )
+    if not caption and not clean_media:
+        raise HTTPException(status_code=400, detail="Post must include text or media.")
+
+    pid = f"post_{uuid.uuid4().hex[:12]}"
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        if not conn.execute("SELECT user_id FROM users WHERE user_id = ?", (uid,)).fetchone():
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found.")
+        conn.execute(
+            """
+            INSERT INTO feed_posts (id, user_id, caption, media_json, privacy, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, '')
+            """,
+            (pid, uid, caption, json.dumps(clean_media, ensure_ascii=False), privacy, now),
+        )
+        friend_ids = _get_friend_ids(conn, uid)
+        notified_fids = []
+        for fid in friend_ids:
+            if _create_user_notif(conn, fid, uid, "new_post", post_id=pid, message=caption[:90]):
+                notified_fids.append(fid)
+        conn.commit()
+        conn.close()
+
+    await _broadcast_feed_event(friend_ids, uid, privacy, "create", pid)
+    for fid in notified_fids:
+        await manager.send_to_user(fid, {"event": "notification_new", "notif_type": "new_post", "post_id": pid, "actor_id": uid})
+    return {"ok": True, "post_id": pid, "created_at": now}
+
+
+@app.put("/api/feed/{post_id}")
+async def update_feed_post(post_id: str, req: FeedPostUpdateReq):
+    uid = (req.user_id or "").strip().upper()
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT * FROM feed_posts WHERE id = ?", (post_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Post not found.")
+        if row["user_id"] != uid and uid != "ADMIN":
+            conn.close()
+            raise HTTPException(status_code=403, detail="Not authorized to edit this post.")
+        new_caption = row["caption"] if req.caption is None else req.caption.strip()
+        new_privacy = _norm_feed_privacy(row["privacy"] if req.privacy is None else req.privacy)
+        old_privacy = _norm_feed_privacy(row["privacy"])
+        conn.execute(
+            "UPDATE feed_posts SET caption = ?, privacy = ?, updated_at = ? WHERE id = ?",
+            (new_caption, new_privacy, now, post_id),
+        )
+        friend_ids = _get_friend_ids(conn, row["user_id"])
+        conn.commit()
+        conn.close()
+
+    bc_priv = "public" if (old_privacy == "public" or new_privacy == "public") else "friends"
+    await _broadcast_feed_event(friend_ids, row["user_id"], bc_priv, "update", post_id)
+    return {"ok": True, "post_id": post_id, "caption": new_caption, "privacy": new_privacy, "updated_at": now}
+
+
+@app.delete("/api/feed/{post_id}")
+async def delete_feed_post(post_id: str, user_id: str):
+    uid = (user_id or "").strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        row = conn.execute("SELECT user_id, privacy FROM feed_posts WHERE id = ?", (post_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Post not found.")
+        if row["user_id"] != uid and uid != "ADMIN":
+            conn.close()
+            raise HTTPException(status_code=403, detail="Not authorized to delete this post.")
+        friend_ids = _get_friend_ids(conn, row["user_id"])
+        privacy = _norm_feed_privacy(row["privacy"])
+        conn.execute("DELETE FROM feed_reactions WHERE post_id = ?", (post_id,))
+        conn.execute("DELETE FROM feed_comments WHERE post_id = ?", (post_id,))
+        conn.execute("DELETE FROM feed_posts WHERE id = ?", (post_id,))
+        conn.commit()
+        conn.close()
+
+    await _broadcast_feed_event(friend_ids, row["user_id"], privacy, "delete", post_id)
+    return {"ok": True}
+
+
+@app.post("/api/feed/{post_id}/react")
+async def react_feed_post(post_id: str, req: FeedReactReq):
+    uid = (req.user_id or "").strip().upper()
+    rx = (req.reaction or "").strip().lower()
+    if rx and rx not in _FEED_VALID_REACTIONS:
+        raise HTTPException(status_code=400, detail="Invalid reaction.")
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        p_row = conn.execute("SELECT user_id, privacy, caption FROM feed_posts WHERE id = ?", (post_id,)).fetchone()
+        if not p_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Post not found.")
+        friend_ids = _get_friend_ids(conn, p_row["user_id"])
+        privacy = _norm_feed_privacy(p_row["privacy"])
+        if not _can_view_feed_post(conn, uid, p_row["user_id"], privacy, friend_ids):
+            conn.close()
+            raise HTTPException(status_code=403, detail="Not authorized to view this post.")
+
+        cur_row = conn.execute(
+            "SELECT reaction FROM feed_reactions WHERE post_id = ? AND user_id = ?",
+            (post_id, uid),
+        ).fetchone()
+        should_notify = False
+        if not rx or (cur_row and (cur_row["reaction"] or "").lower() == rx):
+            conn.execute("DELETE FROM feed_reactions WHERE post_id = ? AND user_id = ?", (post_id, uid))
+        else:
+            conn.execute(
+                "INSERT OR REPLACE INTO feed_reactions (post_id, user_id, reaction, created_at) VALUES (?, ?, ?, ?)",
+                (post_id, uid, rx, now),
+            )
+            if p_row["user_id"] != uid:
+                should_notify = bool(
+                    _create_user_notif(
+                        conn,
+                        p_row["user_id"],
+                        uid,
+                        "post_react",
+                        post_id=post_id,
+                        reaction=rx,
+                        message=(p_row["caption"] or "")[:80],
+                        dedup=True,
+                    )
+                )
+        r_rows = conn.execute(
+            "SELECT post_id, user_id, reaction FROM feed_reactions WHERE post_id = ?",
+            (post_id,),
+        ).fetchall()
+        summary = _build_feed_reaction_summary(r_rows, uid)
+        conn.commit()
+        conn.close()
+
+    await _broadcast_feed_event(friend_ids, p_row["user_id"], privacy, "react", post_id)
+    if should_notify:
+        await manager.send_to_user(p_row["user_id"], {"event": "notification_new", "notif_type": "post_react", "post_id": post_id, "actor_id": uid})
+    return {"ok": True, "post_id": post_id, "reactions": summary}
+
+
+@app.get("/api/feed/{post_id}/comments")
+async def list_feed_comments(post_id: str, user_id: str):
+    uid = (user_id or "").strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        p_row = conn.execute("SELECT user_id, privacy FROM feed_posts WHERE id = ?", (post_id,)).fetchone()
+        if not p_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Post not found.")
+        friend_ids = _get_friend_ids(conn, p_row["user_id"])
+        privacy = _norm_feed_privacy(p_row["privacy"])
+        if not _can_view_feed_post(conn, uid, p_row["user_id"], privacy, friend_ids):
+            conn.close()
+            raise HTTPException(status_code=403, detail="Not authorized to view comments.")
+        c_rows = conn.execute(
+            """
+            SELECT c.*, u.username, u.avatar_url
+            FROM feed_comments c
+            LEFT JOIN users u ON u.user_id = c.user_id
+            WHERE c.post_id = ?
+            ORDER BY c.created_at ASC, c.id ASC
+            """,
+            (post_id,),
+        ).fetchall()
+        conn.close()
+
+    post_owner = p_row["user_id"]
+    comments = [
+        {
+            "id": r["id"],
+            "post_id": r["post_id"],
+            "user_id": r["user_id"],
+            "username": r["username"] or r["user_id"],
+            "avatar_url": r["avatar_url"] or "",
+            "content": r["content"],
+            "created_at": r["created_at"],
+            "can_delete": (r["user_id"] == uid or post_owner == uid or uid == "ADMIN"),
+        }
+        for r in c_rows
+    ]
+    return {"ok": True, "comments": comments}
+
+
+@app.post("/api/feed/{post_id}/comments")
+async def add_feed_comment(post_id: str, req: FeedCommentReq):
+    uid = (req.user_id or "").strip().upper()
+    content = (req.content or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Comment cannot be empty.")
+    cid = f"cmt_{uuid.uuid4().hex[:12]}"
+    now = _now_str()
+    with _db_lock:
+        conn = _get_conn()
+        p_row = conn.execute("SELECT user_id, privacy FROM feed_posts WHERE id = ?", (post_id,)).fetchone()
+        if not p_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Post not found.")
+        u_row = conn.execute("SELECT username, avatar_url FROM users WHERE user_id = ?", (uid,)).fetchone()
+        if not u_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="User not found.")
+        friend_ids = _get_friend_ids(conn, p_row["user_id"])
+        privacy = _norm_feed_privacy(p_row["privacy"])
+        if not _can_view_feed_post(conn, uid, p_row["user_id"], privacy, friend_ids):
+            conn.close()
+            raise HTTPException(status_code=403, detail="Not authorized to comment on this post.")
+        conn.execute(
+            "INSERT INTO feed_comments (id, post_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?)",
+            (cid, post_id, uid, content[:2000], now),
+        )
+        should_notify = False
+        if p_row["user_id"] != uid:
+            should_notify = bool(
+                _create_user_notif(conn, p_row["user_id"], uid, "post_comment", post_id=post_id, message=content[:100])
+            )
+        cnt = conn.execute("SELECT COUNT(*) AS cnt FROM feed_comments WHERE post_id = ?", (post_id,)).fetchone()["cnt"]
+        conn.commit()
+        conn.close()
+
+    await _broadcast_feed_event(friend_ids, p_row["user_id"], privacy, "comment", post_id)
+    if should_notify:
+        await manager.send_to_user(p_row["user_id"], {"event": "notification_new", "notif_type": "post_comment", "post_id": post_id, "actor_id": uid})
+    return {
+        "ok": True,
+        "comment": {
+            "id": cid,
+            "post_id": post_id,
+            "user_id": uid,
+            "username": u_row["username"] or uid,
+            "avatar_url": u_row["avatar_url"] or "",
+            "content": content[:2000],
+            "created_at": now,
+            "can_delete": True,
+        },
+        "comment_count": int(cnt or 0),
+    }
+
+
+@app.delete("/api/feed/comments/{comment_id}")
+async def delete_feed_comment(comment_id: str, user_id: str):
+    uid = (user_id or "").strip().upper()
+    with _db_lock:
+        conn = _get_conn()
+        c_row = conn.execute("SELECT post_id, user_id FROM feed_comments WHERE id = ?", (comment_id,)).fetchone()
+        if not c_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Comment not found.")
+        p_row = conn.execute("SELECT user_id, privacy FROM feed_posts WHERE id = ?", (c_row["post_id"],)).fetchone()
+        post_owner = p_row["user_id"] if p_row else ""
+        if c_row["user_id"] != uid and post_owner != uid and uid != "ADMIN":
+            conn.close()
+            raise HTTPException(status_code=403, detail="Not authorized to delete this comment.")
+        friend_ids = _get_friend_ids(conn, post_owner) if post_owner else set()
+        privacy = _norm_feed_privacy(p_row["privacy"]) if p_row else "public"
+        conn.execute("DELETE FROM feed_comments WHERE id = ?", (comment_id,))
+        conn.commit()
+        conn.close()
+
+    await _broadcast_feed_event(friend_ids, post_owner or uid, privacy, "comment_delete", c_row["post_id"])
+    return {"ok": True}
+
+
+# ==============================================================================
+# FACEBOOK-STYLE USER NOTIFICATIONS CENTER
+# ==============================================================================
+def _create_user_notif(
+    conn,
+    recipient_id: str,
+    actor_id: str,
+    notif_type: str,
+    post_id: str = "",
+    reaction: str = "",
+    message: str = "",
+    dedup: bool = False,
+) -> str:
+    rid = (recipient_id or "").strip().upper()
+    aid = (actor_id or "").strip().upper()
+    if not rid or not aid or rid == aid:
+        return ""
+    i_blk, p_blk = _is_blocked_pair(conn, rid, aid)
+    if i_blk or p_blk:
+        return ""
+    if dedup:
+        conn.execute(
+            "DELETE FROM user_notifications WHERE user_id = ? AND actor_id = ? AND notif_type = ? AND post_id = ?",
+            (rid, aid, notif_type, post_id or ""),
+        )
+    nid = f"ntf_{uuid.uuid4().hex[:12]}"
+    now = _now_str()
+    conn.execute(
+        """
+        INSERT INTO user_notifications (id, user_id, actor_id, notif_type, post_id, reaction, message, is_read, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+        """,
+        (nid, rid, aid, notif_type, post_id or "", reaction or "", (message or "")[:200], now),
+    )
+    return nid
+
+
+class NotifReadReq(BaseModel):
+    user_id: str
+    notif_id: str = ""
+    mark_all: bool = False
+
+
+@app.get("/api/notifications")
+async def list_user_notifications(user_id: str, filter: str = "all", limit: int = 40):
+    uid = (user_id or "").strip().upper()
+    if not uid:
+        raise HTTPException(status_code=400, detail="user_id is required.")
+    flt = (filter or "all").strip().lower()
+    lim = max(1, min(100, int(limit or 40)))
+    with _db_lock:
+        conn = _get_conn()
+        unread_count = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM user_notifications WHERE user_id = ? AND is_read = 0",
+            (uid,),
+        ).fetchone()["cnt"]
+        if flt == "unread":
+            rows = conn.execute(
+                """
+                SELECT n.*, u.username AS actor_name, u.avatar_url AS actor_avatar
+                FROM user_notifications n
+                LEFT JOIN users u ON u.user_id = n.actor_id
+                WHERE n.user_id = ? AND n.is_read = 0
+                ORDER BY n.created_at DESC, n.id DESC
+                LIMIT ?
+                """,
+                (uid, lim),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT n.*, u.username AS actor_name, u.avatar_url AS actor_avatar
+                FROM user_notifications n
+                LEFT JOIN users u ON u.user_id = n.actor_id
+                WHERE n.user_id = ?
+                ORDER BY n.created_at DESC, n.id DESC
+                LIMIT ?
+                """,
+                (uid, lim),
+            ).fetchall()
+        conn.close()
+
+    items = [
+        {
+            "id": r["id"],
+            "user_id": r["user_id"],
+            "actor_id": r["actor_id"],
+            "actor_name": r["actor_name"] or r["actor_id"],
+            "actor_avatar": r["actor_avatar"] or "",
+            "notif_type": r["notif_type"],
+            "post_id": r["post_id"] or "",
+            "reaction": r["reaction"] or "",
+            "message": r["message"] or "",
+            "is_read": bool(r["is_read"]),
+            "created_at": r["created_at"],
+        }
+        for r in rows
+    ]
+    return {"ok": True, "notifications": items, "unread_count": int(unread_count or 0)}
+
+
+@app.post("/api/notifications/read")
+async def mark_user_notifications_read(req: NotifReadReq):
+    uid = (req.user_id or "").strip().upper()
+    if not uid:
+        raise HTTPException(status_code=400, detail="user_id is required.")
+    with _db_lock:
+        conn = _get_conn()
+        if req.mark_all:
+            conn.execute("UPDATE user_notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0", (uid,))
+        elif req.notif_id:
+            conn.execute("UPDATE user_notifications SET is_read = 1 WHERE id = ? AND user_id = ?", (req.notif_id, uid))
+        unread_count = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM user_notifications WHERE user_id = ? AND is_read = 0",
+            (uid,),
+        ).fetchone()["cnt"]
+        conn.commit()
+        conn.close()
+    return {"ok": True, "unread_count": int(unread_count or 0)}
+
+
+@app.delete("/api/notifications/{notif_id}")
+async def delete_user_notification(notif_id: str, user_id: str):
+    uid = (user_id or "").strip().upper()
+    if not uid:
+        raise HTTPException(status_code=400, detail="user_id is required.")
+    with _db_lock:
+        conn = _get_conn()
+        cur = conn.execute("DELETE FROM user_notifications WHERE id = ? AND user_id = ?", (notif_id, uid))
+        if cur.rowcount == 0:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Notification not found.")
+        unread_count = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM user_notifications WHERE user_id = ? AND is_read = 0",
+            (uid,),
+        ).fetchone()["cnt"]
+        conn.commit()
+        conn.close()
+    return {"ok": True, "unread_count": int(unread_count or 0)}
+
+
+# ==============================================================================
 # STORY MUSIC CATALOG & UPLOAD ENDPOINTS
 # ==============================================================================
 _MUSIC_EXTS = {".mp3", ".m4a", ".m4r", ".wav", ".ogg", ".aac", ".flac"}
@@ -9180,22 +10617,26 @@ def _get_wallpaper_dirs():
 @app.get("/api/wallpapers")
 async def list_chat_wallpapers():
     seen = {}
-    img_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+    media_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".webm", ".mov", ".m4v"}
+    vid_exts = {".mp4", ".webm", ".mov", ".m4v"}
     for wdir in _get_wallpaper_dirs():
         try:
             for fn in os.listdir(wdir):
                 p = os.path.join(wdir, fn)
                 if not os.path.isfile(p):
                     continue
-                if os.path.splitext(fn)[1].lower() in img_exts and fn not in seen:
-                    seen[fn] = p
+                ext = os.path.splitext(fn)[1].lower()
+                if ext in media_exts and fn not in seen:
+                    seen[fn] = (p, ext)
         except Exception:
             pass
     items = []
-    for fn, fp in sorted(seen.items(), key=lambda kv: kv[0].lower()):
+    for fn, (fp, ext) in sorted(seen.items(), key=lambda kv: kv[0].lower()):
+        kind = "video" if ext in vid_exts else ("gif" if ext == ".gif" else "image")
         items.append({
             "file": fn,
             "name": os.path.splitext(fn)[0].strip(),
+            "kind": kind,
             "url": f"/api/wallpapers/{urllib.parse.quote(fn)}",
         })
     return {"ok": True, "wallpapers": items}
@@ -9204,13 +10645,15 @@ async def list_chat_wallpapers():
 @app.get("/api/wallpapers/{filename}")
 async def serve_chat_wallpaper(filename: str, thumb: int = 0, orig: int = 0):
     safe = os.path.basename(filename)
+    ext_lower = os.path.splitext(safe)[1].lower()
+    is_anim = ext_lower in {".gif", ".mp4", ".webm", ".mov", ".m4v"}
     base_jpg = os.path.splitext(safe)[0] + ".jpg"
     for wdir in _get_wallpaper_dirs():
-        if thumb:
+        if thumb and not is_anim:
             tp = os.path.join(wdir, "thumbs", base_jpg)
             if os.path.isfile(tp):
                 return FileResponse(tp, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
-        if not orig:
+        if not orig and not is_anim:
             hp = os.path.join(wdir, "hd", base_jpg)
             if os.path.isfile(hp):
                 return FileResponse(hp, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
@@ -9220,6 +10663,236 @@ async def serve_chat_wallpaper(filename: str, thumb: int = 0, orig: int = 0):
             mt = _MEDIA_MIME_MAP.get(ext, "image/jpeg")
             return FileResponse(p, media_type=mt, headers={"Cache-Control": "public, max-age=86400"})
     raise HTTPException(status_code=404, detail="Wallpaper not found")
+
+
+class TranslateTextReq(BaseModel):
+    text: str
+    target_lang: str = "km"
+
+
+def _sync_free_translate(text: str, target_lang: str) -> str:
+    url = (
+        "https://translate.googleapis.com/translate_a/single"
+        f"?client=gtx&sl=auto&tl={urllib.parse.quote(target_lang)}&dt=t&q={urllib.parse.quote(text[:4500])}"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    if isinstance(data, list) and data and isinstance(data[0], list):
+        return "".join(str(seg[0] or "") for seg in data[0] if isinstance(seg, list) and seg).strip()
+    return ""
+
+
+@app.post("/api/translate")
+async def api_translate_text(req: TranslateTextReq):
+    txt = (req.text or "").strip()
+    tl = (req.target_lang or "km").strip()
+    if not txt:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    try:
+        translated = await asyncio.to_thread(_sync_free_translate, txt, tl)
+        if not translated:
+            raise RuntimeError("Empty translation")
+        return {"ok": True, "translated": translated, "target_lang": tl}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Translate failed: {e}")
+
+
+class FreeImageGenReq(BaseModel):
+    prompt: str
+    width: int = 768
+    height: int = 768
+    seed: int = 0
+
+
+def _sync_free_ai_image(prompt: str, width: int, height: int, seed: int):
+    import random, re
+    clean = re.sub(r"[*#>`]+", " ", str(prompt or "")).strip()
+    clean = re.sub(r"\s+", " ", clean)[:650]
+    if not clean:
+        raise RuntimeError("Empty prompt")
+    w = max(384, min(1024, int(width or 768)))
+    h = max(384, min(1024, int(height or 768)))
+    sd = int(seed) if seed else random.randint(1, 9999999)
+    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(clean)}?width={w}&height={h}&nologo=true&seed={sd}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=40) as resp:
+        ct = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+        data = resp.read()
+    if not ct.startswith("image/") or len(data) < 1000:
+        raise RuntimeError("Image provider returned invalid data")
+    b64 = base64.b64encode(data).decode("ascii")
+    return {"ok": True, "mime": ct, "data_url": f"data:{ct};base64,{b64}", "prompt": clean}
+
+
+@app.post("/api/ai_free_image")
+async def api_ai_free_image(req: FreeImageGenReq):
+    try:
+        return await asyncio.to_thread(_sync_free_ai_image, req.prompt, req.width, req.height, req.seed)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Free Image AI failed: {e}")
+
+
+class HFImageGenReq(BaseModel):
+    prompt: str
+    api_key: str
+    model: str = "black-forest-labs/FLUX.1-schnell"
+
+
+def _sync_hf_ai_image(prompt: str, api_key: str, model: str):
+    import re
+    clean = re.sub(r"[*#>`]+", " ", str(prompt or "")).strip()
+    clean = re.sub(r"\s+", " ", clean)[:800]
+    mdl = (model or "black-forest-labs/FLUX.1-schnell").strip()
+    if not clean or not api_key:
+        raise RuntimeError("Missing prompt or Hugging Face token")
+    endpoints = [
+        f"https://router.huggingface.co/hf-inference/models/{urllib.parse.quote(mdl, safe='/')}",
+        f"https://api-inference.huggingface.co/models/{urllib.parse.quote(mdl, safe='/')}"
+    ]
+    payload = json.dumps({"inputs": clean}).encode("utf-8")
+    last_err = "Hugging Face request failed"
+    for url in endpoints:
+        try:
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {api_key.strip()}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "Mozilla/5.0"
+                }
+            )
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                ct = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+                data = resp.read()
+            if ct.startswith("image/") and len(data) > 1000:
+                b64 = base64.b64encode(data).decode("ascii")
+                return {"ok": True, "mime": ct, "data_url": f"data:{ct};base64,{b64}", "prompt": clean}
+            last_err = f"Non-image response ({ct})"
+        except urllib.error.HTTPError as he:
+            body = ""
+            try:
+                body = he.read().decode("utf-8", errors="ignore")[:220]
+            except Exception:
+                pass
+            last_err = f"HTTP {he.code}: {body or he.reason}"
+        except Exception as e:
+            last_err = str(e)
+    raise RuntimeError(last_err)
+
+
+@app.post("/api/hf_image")
+async def api_hf_image(req: HFImageGenReq):
+    try:
+        return await asyncio.to_thread(_sync_hf_ai_image, req.prompt, req.api_key, req.model)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Hugging Face Image failed: {e}")
+
+
+def _get_video_effect_dirs():
+    candidates = []
+    for folder_name in ("Video Effects", "video_effects"):
+        for base in (DATA_DIR, BASE_DIR, _BUNDLE_DIR):
+            d = os.path.join(base, folder_name)
+            if d not in candidates and os.path.isdir(d):
+                candidates.append(d)
+    return candidates
+
+
+@app.get("/api/video_effects")
+async def list_video_effects():
+    seen = {}
+    vid_exts = {".mp4", ".webm", ".mov", ".m4v", ".gif"}
+    for vdir in _get_video_effect_dirs():
+        try:
+            for fn in os.listdir(vdir):
+                p = os.path.join(vdir, fn)
+                if os.path.isfile(p) and os.path.splitext(fn)[1].lower() in vid_exts and fn not in seen:
+                    seen[fn] = p
+        except Exception:
+            pass
+    items = []
+    for fn in sorted(seen.keys(), key=str.lower):
+        stem = os.path.splitext(fn)[0].replace("_", " ").replace("-", " ").strip()
+        items.append({
+            "id": fn,
+            "file": fn,
+            "name": stem or fn,
+            "url": f"/api/video_effects/{urllib.parse.quote(fn)}",
+        })
+    return {"ok": True, "effects": items}
+
+
+@app.get("/api/video_effects/{filename}")
+async def serve_video_effect(filename: str):
+    safe = os.path.basename(filename)
+    for vdir in _get_video_effect_dirs():
+        p = os.path.join(vdir, safe)
+        if os.path.isfile(p):
+            ext = os.path.splitext(p)[1].lower()
+            mt = _MEDIA_MIME_MAP.get(ext, "video/mp4")
+            return FileResponse(p, media_type=mt, headers={"Cache-Control": "public, max-age=86400"})
+    raise HTTPException(status_code=404, detail="Video effect not found")
+
+
+def _get_gimp_asset_dirs(subdir: str) -> list:
+    candidates = []
+    for base in (DATA_DIR, BASE_DIR, _BUNDLE_DIR):
+        d = os.path.join(base, "icon", subdir)
+        if d not in candidates and os.path.isdir(d):
+            candidates.append(d)
+    return candidates
+
+
+def _read_gimp_json(subdir: str, filename: str):
+    for d in _get_gimp_asset_dirs(subdir):
+        p = os.path.join(d, filename)
+        if os.path.isfile(p):
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+    return []
+
+
+@app.get("/api/gimp_patterns")
+async def list_gimp_patterns():
+    patterns = _read_gimp_json("gimp_patterns", "manifest.json")
+    gradients = _read_gimp_json("gimp_patterns", "gradients.json")
+    palettes = _read_gimp_json("gimp_patterns", "palettes.json")
+    return {"ok": True, "patterns": patterns, "gradients": gradients, "palettes": palettes}
+
+
+@app.get("/api/gimp_patterns/{filename}")
+async def serve_gimp_pattern(filename: str):
+    safe = os.path.basename(filename)
+    if not safe.lower().endswith(".png"):
+        raise HTTPException(status_code=404, detail="Pattern not found")
+    for d in _get_gimp_asset_dirs("gimp_patterns"):
+        p = os.path.join(d, safe)
+        if os.path.isfile(p):
+            return FileResponse(p, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    raise HTTPException(status_code=404, detail="Pattern not found")
+
+
+@app.get("/api/gimp_brushes")
+async def list_gimp_brushes():
+    brushes = _read_gimp_json("gimp_brushes", "manifest.json")
+    return {"ok": True, "brushes": brushes}
+
+
+@app.get("/api/gimp_brushes/{filename}")
+async def serve_gimp_brush(filename: str):
+    safe = os.path.basename(filename)
+    if not safe.lower().endswith(".png"):
+        raise HTTPException(status_code=404, detail="Brush not found")
+    for d in _get_gimp_asset_dirs("gimp_brushes"):
+        p = os.path.join(d, safe)
+        if os.path.isfile(p):
+            return FileResponse(p, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    raise HTTPException(status_code=404, detail="Brush not found")
 
 
 _MEDIA_MIME_MAP = {
@@ -10413,6 +12086,7 @@ async def _dispatch_bot_update(bot_row: dict, update_body: dict, chat_id_for_rep
         rules = _parse_bot_json_list(bot_row.get("auto_replies_json"))
         t_low = trigger_text.strip().lower()
         matched_rule = None
+        contains_rule = None
         fallback_rule = None
         for r in rules:
             if not isinstance(r, dict):
@@ -10425,7 +12099,9 @@ async def _dispatch_bot_update(bot_row: dict, update_body: dict, chat_id_for_rep
             elif t_low == trig or (trig.startswith("/") and t_low.startswith(trig + " ")):
                 matched_rule = r
                 break
-        chosen = matched_rule or fallback_rule
+            elif not trig.startswith("/") and contains_rule is None and trig in t_low:
+                contains_rule = r
+        chosen = matched_rule or contains_rule or fallback_rule
         if chosen and (chosen.get("reply") or chosen.get("reply_markup")):
             rm = chosen.get("reply_markup") if isinstance(chosen.get("reply_markup"), dict) else None
             await _bot_send_message_db(bid, chat_id_for_reply, str(chosen.get("reply") or ""), "text", "", "", rm)
@@ -10445,16 +12121,20 @@ async def _maybe_handle_bot_incoming(uid: str, sender_name: str, t_type: str, t_
                 target_bots.append(dict(b))
         elif t_type == "group":
             txt_s = (content or "").strip()
-            if txt_s.startswith("/") or "@" in txt_s:
-                rows = conn.execute(
-                    """
-                    SELECT b.* FROM bots b
-                    JOIN group_members gm ON gm.user_id = b.bot_id
-                    WHERE gm.group_id = ?
-                    """,
-                    (t_id,),
-                ).fetchall()
-                target_bots = [dict(x) for x in rows]
+            has_prefix = txt_s.startswith("/") or "@" in txt_s
+            rows = conn.execute(
+                """
+                SELECT b.* FROM bots b
+                JOIN group_members gm ON gm.user_id = b.bot_id
+                WHERE gm.group_id = ?
+                """,
+                (t_id,),
+            ).fetchall()
+            for r in rows:
+                rd = dict(r)
+                grp_all = rd.get("group_all_messages")
+                if (grp_all is None or bool(grp_all)) or has_prefix:
+                    target_bots.append(rd)
         conn.close()
 
     if not target_bots:
@@ -10664,6 +12344,7 @@ class BotCreateReq(BaseModel):
     webhook_secret: str = ""
     commands: list = []
     auto_replies: list = []
+    group_all_messages: bool = True
 
 
 class BotUpdateReq(BaseModel):
@@ -10675,6 +12356,7 @@ class BotUpdateReq(BaseModel):
     webhook_secret: str = ""
     commands: Optional[list] = None
     auto_replies: Optional[list] = None
+    group_all_messages: Optional[bool] = None
     rotate_token: bool = False
 
 
@@ -10700,6 +12382,7 @@ def _bot_row_to_dict(r: dict) -> dict:
         "webhook_secret": r["webhook_secret"] or "",
         "commands": _parse_bot_json_list(r.get("commands_json")),
         "auto_replies": _parse_bot_json_list(r.get("auto_replies_json")),
+        "group_all_messages": True if r.get("group_all_messages") is None else bool(r.get("group_all_messages")),
         "created_at": r["created_at"],
     }
 
@@ -10772,10 +12455,10 @@ async def create_bot_endpoint(req: BotCreateReq):
         )
         cur.execute(
             """
-            INSERT INTO bots (bot_id, owner_id, name, username, bio, avatar_url, token, webhook_url, webhook_secret, commands_json, auto_replies_json, created_at)
-            VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)
+            INSERT INTO bots (bot_id, owner_id, name, username, bio, avatar_url, token, webhook_url, webhook_secret, commands_json, auto_replies_json, group_all_messages, created_at)
+            VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)
             """,
-            (bot_id, oid, name, uname or bot_id.lower(), bio, token, wh_url, (req.webhook_secret or "").strip(), cmds_json, ar_json, now),
+            (bot_id, oid, name, uname or bot_id.lower(), bio, token, wh_url, (req.webhook_secret or "").strip(), cmds_json, ar_json, 1 if req.group_all_messages else 0, now),
         )
         cur.execute("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)", (oid, bot_id, now))
         cur.execute("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)", (bot_id, oid, now))
@@ -10810,12 +12493,14 @@ async def update_bot_endpoint(bot_id: str, req: BotUpdateReq):
         new_tok = f"{bid}:{secrets.token_urlsafe(24)}" if req.rotate_token else b["token"]
         cmds_json = json.dumps(req.commands, ensure_ascii=False) if req.commands is not None else b["commands_json"]
         ar_json = json.dumps(req.auto_replies, ensure_ascii=False) if req.auto_replies is not None else b["auto_replies_json"]
+        prev_grp_all = 1 if ("group_all_messages" not in b.keys() or b["group_all_messages"] is None) else int(b["group_all_messages"])
+        new_grp_all = prev_grp_all if req.group_all_messages is None else (1 if req.group_all_messages else 0)
         cur.execute(
             """
-            UPDATE bots SET name=?, username=?, bio=?, token=?, webhook_url=?, webhook_secret=?, commands_json=?, auto_replies_json=?
+            UPDATE bots SET name=?, username=?, bio=?, token=?, webhook_url=?, webhook_secret=?, commands_json=?, auto_replies_json=?, group_all_messages=?
             WHERE bot_id = ?
             """,
-            (new_name, new_uname, new_bio, new_tok, wh_url, (req.webhook_secret or "").strip(), cmds_json, ar_json, bid),
+            (new_name, new_uname, new_bio, new_tok, wh_url, (req.webhook_secret or "").strip(), cmds_json, ar_json, new_grp_all, bid),
         )
         cur.execute("UPDATE users SET username = ?, bio = ? WHERE user_id = ?", (new_name, new_bio, bid))
         updated = dict(cur.execute("SELECT * FROM bots WHERE bot_id = ?", (bid,)).fetchone())
@@ -10923,6 +12608,592 @@ class TTSRequest(BaseModel):
     rate: float = 1.0
     pitch: float = 1.0
     effect: str = "normal"
+    normalize_khmer: bool = True
+
+
+class KhmerNormReq(BaseModel):
+    text: str
+    force: bool = True
+
+
+class TTSSrtReq(BaseModel):
+    text: str
+    voice: str = "km-KH-SreymomNeural"
+    rate: float = 1.0
+    pitch: float = 1.0
+    normalize_khmer: bool = True
+
+
+# ==============================================================================
+# SMART KHMER NUMBER NORMALIZER, SRT BUILDER, CLONE PROFILES & VOXCPM2 PROXY
+# ==============================================================================
+_KHMER_DIGIT_TRANS = str.maketrans("០១២៣៤៥៦៧៨៩", "0123456789")
+_KM_UNITS = ("", "មួយ", "ពីរ", "បី", "បួន", "ប្រាំ", "ប្រាំមួយ", "ប្រាំពីរ", "ប្រាំបី", "ប្រាំបួន")
+_KM_TENS = ("", "ដប់", "ម្ភៃ", "សាមសិប", "សែសិប", "ហាសិប", "ហុកសិប", "ចិតសិប", "ប៉ែតសិប", "កៅសិប")
+
+_DEFAULT_VOXCPM_MODELS = ["ravuthz/VoxCPM2-khmer", "openbmb/VoxCPM2"]
+_DEFAULT_VOXCPM_PRESETS = {
+    "news_anchor": {
+        "style": "Clear, confident, articulate broadcast narrator, medium-steady pace, neutral studio tone",
+        "cfg_value": 2.0,
+        "inference_timesteps": 10,
+    },
+    "storyteller": {
+        "style": "Warm, expressive, gentle storytelling voice, natural pauses, engaging tone",
+        "cfg_value": 2.2,
+        "inference_timesteps": 12,
+    },
+    "short_reel": {
+        "style": "Energetic, youthful, crisp social media presenter, slightly faster upbeat pace",
+        "cfg_value": 2.0,
+        "inference_timesteps": 10,
+    },
+    "teacher": {
+        "style": "Calm, patient, encouraging educator voice, clear pronunciation, measured pace",
+        "cfg_value": 2.0,
+        "inference_timesteps": 10,
+    },
+}
+
+VOICE_CLONES_DIR = os.path.join(UPLOAD_DIR, "voice_clones")
+_VOICE_CLONES_META = os.path.join(VOICE_CLONES_DIR, "profiles.json")
+_VOICE_CLONES_LOCK = threading.Lock()
+
+
+def _khmer_int_to_words(n: int) -> str:
+    if n < 0:
+        return "ដក" + _khmer_int_to_words(-n)
+    if n == 0:
+        return "សូន្យ"
+    if n < 10:
+        return _KM_UNITS[n]
+    if n < 100:
+        t, u = divmod(n, 10)
+        return _KM_TENS[t] + (_KM_UNITS[u] if u else "")
+    if n < 1000:
+        h, r = divmod(n, 100)
+        return _KM_UNITS[h] + "រយ" + (_khmer_int_to_words(r) if r else "")
+    if n < 10000:
+        th, r = divmod(n, 1000)
+        return _KM_UNITS[th] + "ពាន់" + (_khmer_int_to_words(r) if r else "")
+    if n < 100000:
+        m, r = divmod(n, 10000)
+        return _KM_UNITS[m] + "ម៉ឺន" + (_khmer_int_to_words(r) if r else "")
+    if n < 1000000:
+        s, r = divmod(n, 100000)
+        return _KM_UNITS[s] + "សែន" + (_khmer_int_to_words(r) if r else "")
+    if n < 1000000000:
+        mil, r = divmod(n, 1000000)
+        return _khmer_int_to_words(mil) + "លាន" + (_khmer_int_to_words(r) if r else "")
+    if n < 1000000000000:
+        bil, r = divmod(n, 1000000000)
+        return _khmer_int_to_words(bil) + "ពាន់លាន" + (_khmer_int_to_words(r) if r else "")
+    return "".join("សូន្យ" if ch == "0" else _KM_UNITS[int(ch)] for ch in str(n))
+
+
+def _khmer_num_str_to_words(num_str: str) -> str:
+    clean = num_str.replace(",", "").strip()
+    if not clean:
+        return num_str
+    if "." in clean:
+        parts = clean.split(".", 1)
+        int_part = parts[0] or "0"
+        frac_part = parts[1]
+        if not int_part.isdigit() or not frac_part.isdigit():
+            return num_str
+        frac_words = "".join("សូន្យ" if c == "0" else _KM_UNITS[int(c)] for c in frac_part)
+        return _khmer_int_to_words(int(int_part)) + "ក្បៀស" + frac_words
+    if not clean.isdigit():
+        return num_str
+    if len(clean) > 1 and clean.startswith("0"):
+        return "".join("សូន្យ" if c == "0" else _KM_UNITS[int(c)] for c in clean)
+    return _khmer_int_to_words(int(clean))
+
+
+def _normalize_khmer_tts_text(text: str, force: bool = False) -> str:
+    s = str(text or "")
+    if not s.strip():
+        return s
+    has_khmer = bool(re.search(r"[\u1780-\u17FF]", s))
+    if not has_khmer and not force:
+        return s
+
+    out = s.translate(_KHMER_DIGIT_TRANS)
+    num_pat = r"\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?"
+    out = re.sub(rf"\$\s*({num_pat})", lambda m: _khmer_num_str_to_words(m.group(1)) + "ដុល្លារ", out)
+    out = re.sub(rf"({num_pat})\s*\$", lambda m: _khmer_num_str_to_words(m.group(1)) + "ដុល្លារ", out)
+    out = re.sub(rf"({num_pat})\s*៛", lambda m: _khmer_num_str_to_words(m.group(1)) + "រៀល", out)
+    out = re.sub(rf"({num_pat})\s*%", lambda m: _khmer_num_str_to_words(m.group(1)) + "ភាគរយ", out)
+    out = re.sub(rf"(?<![\w.])({num_pat})(?![\w.])", lambda m: _khmer_num_str_to_words(m.group(1)), out)
+    return out
+
+
+def _split_khmer_tts_sentences(text: str, max_chars: int = 160) -> List[str]:
+    cleaned = re.sub(r"\r\n?", "\n", text or "").strip()
+    if not cleaned:
+        return []
+    raw_parts = re.split(r"(?:\.{3,}|(?<=[។៕?!;\n]))\s*", cleaned)
+    chunks: List[str] = []
+    buf = ""
+    for part in raw_parts:
+        part = part.strip()
+        if not part:
+            continue
+        if len(part) > max_chars:
+            if buf:
+                chunks.append(buf)
+                buf = ""
+            words = re.split(r"([\s\u200b]+)", part)
+            sub = ""
+            for tok in words:
+                if len(sub) + len(tok) <= max_chars:
+                    sub += tok
+                else:
+                    if sub.strip():
+                        chunks.append(sub.strip())
+                    sub = tok.strip()
+                    while len(sub) > max_chars:
+                        chunks.append(sub[:max_chars])
+                        sub = sub[max_chars:]
+            if sub.strip():
+                chunks.append(sub.strip())
+            continue
+        cand = f"{buf} {part}".strip() if buf else part
+        if len(cand) <= max_chars:
+            buf = cand
+        else:
+            if buf:
+                chunks.append(buf)
+            buf = part
+    if buf:
+        chunks.append(buf)
+    return chunks
+
+
+def _format_srt_timestamp(seconds: float) -> str:
+    total_ms = max(0, int(round(seconds * 1000)))
+    hours, rem = divmod(total_ms, 3_600_000)
+    minutes, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{ms:03d}"
+
+
+def _build_srt_content(entries: List[tuple]) -> str:
+    blocks = []
+    for idx, (start, end, txt) in enumerate(entries, start=1):
+        blocks.append(f"{idx}\n{_format_srt_timestamp(start)} --> {_format_srt_timestamp(end)}\n{str(txt).strip()}\n")
+    return "\n".join(blocks)
+
+
+def _measure_mp3_duration_sec(mp3_bytes: bytes, fallback_text: str = "") -> float:
+    ffprobe_bin = shutil.which("ffprobe")
+    if ffprobe_bin and mp3_bytes:
+        import subprocess
+        tmp_path = ""
+        try:
+            fd, tmp_path = tempfile.mkstemp(prefix="srt_p_", suffix=".mp3")
+            os.close(fd)
+            with open(tmp_path, "wb") as f:
+                f.write(mp3_bytes)
+            proc = subprocess.run(
+                [ffprobe_bin, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", tmp_path],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=8,
+            )
+            val = (proc.stdout or "").strip()
+            if proc.returncode == 0 and val:
+                dur = float(val)
+                if dur > 0.05:
+                    return dur
+        except Exception:
+            pass
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
+    if mp3_bytes:
+        # Edge-TTS outputs 24kHz 48kbps mono MP3 (~6000 bytes/sec)
+        est = len(mp3_bytes) / 6000.0
+        if est > 0.2:
+            return est
+    return max(1.2, len(fallback_text or "") * 0.09)
+
+
+def _get_voxcpm_api_url() -> str:
+    return (os.environ.get("VOXCPM_API_URL", "").strip() or "http://127.0.0.1:8790").rstrip("/")
+
+
+def _load_clone_profiles_unlocked() -> List[dict]:
+    os.makedirs(VOICE_CLONES_DIR, exist_ok=True)
+    if not os.path.isfile(_VOICE_CLONES_META):
+        return []
+    try:
+        with open(_VOICE_CLONES_META, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return data
+    except Exception:
+        pass
+    return []
+
+
+def _save_clone_profiles_unlocked(profiles: List[dict]) -> None:
+    os.makedirs(VOICE_CLONES_DIR, exist_ok=True)
+    tmp_path = _VOICE_CLONES_META + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(profiles, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, _VOICE_CLONES_META)
+
+
+def _build_multipart_body(fields: List[tuple], files: List[tuple]) -> tuple:
+    boundary = f"----SivMeyVoxCPM{uuid.uuid4().hex}"
+    parts: List[bytes] = []
+    for name, value in fields:
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+    for field_name, filename, content_type, data in files:
+        safe_fn = re.sub(r'[^a-zA-Z0-9._-]', "_", filename or "ref.wav")
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{field_name}"; filename="{safe_fn}"\r\n'
+            f"Content-Type: {content_type or 'application/octet-stream'}\r\n\r\n".encode("utf-8")
+            + data
+            + b"\r\n"
+        )
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def _http_get_voxcpm_status(worker_url: str) -> dict:
+    req = urllib.request.Request(f"{worker_url}/health", method="GET")
+    with urllib.request.urlopen(req, timeout=2.5) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw)
+
+
+def _http_post_voxcpm_synth(worker_url: str, body: bytes, content_type: str) -> tuple:
+    req = urllib.request.Request(
+        f"{worker_url}/synthesize",
+        data=body,
+        headers={"Content-Type": content_type},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        wav_bytes = resp.read()
+        hdrs = {k.lower(): v for k, v in resp.headers.items()}
+        return wav_bytes, hdrs
+
+
+@app.post("/api/tts/normalize-khmer")
+async def api_normalize_khmer_tts(req: KhmerNormReq):
+    orig = str(req.text or "")
+    norm = _normalize_khmer_tts_text(orig, force=bool(req.force))
+    return {"ok": True, "original": orig, "normalized": norm}
+
+
+@app.get("/api/tts/voxcpm/status")
+async def api_voxcpm_status():
+    worker_url = _get_voxcpm_api_url()
+    try:
+        data = await asyncio.to_thread(_http_get_voxcpm_status, worker_url)
+        return {
+            "ok": True,
+            "online": True,
+            "worker_url": worker_url,
+            "default_model": data.get("default_model", _DEFAULT_VOXCPM_MODELS[0]),
+            "loaded_model": data.get("loaded_model", ""),
+            "models": data.get("models") or _DEFAULT_VOXCPM_MODELS,
+            "device": data.get("device", "cpu"),
+            "threads": data.get("threads", 0),
+            "presets": data.get("presets") or _DEFAULT_VOXCPM_PRESETS,
+        }
+    except Exception as exc:
+        return {
+            "ok": True,
+            "online": False,
+            "worker_url": worker_url,
+            "default_model": _DEFAULT_VOXCPM_MODELS[0],
+            "loaded_model": "",
+            "models": _DEFAULT_VOXCPM_MODELS,
+            "presets": _DEFAULT_VOXCPM_PRESETS,
+            "error": str(exc),
+        }
+
+
+@app.get("/api/tts/clone-profiles")
+async def api_list_clone_profiles():
+    with _VOICE_CLONES_LOCK:
+        profiles = _load_clone_profiles_unlocked()
+    return {"ok": True, "profiles": profiles}
+
+
+@app.post("/api/tts/clone-profiles")
+async def api_create_clone_profile(
+    name: str = Form(...),
+    prompt_text: str = Form(""),
+    file: UploadFile = File(...),
+):
+    clean_name = (name or "").strip()[:80]
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Profile name is required")
+    raw = await file.read()
+    if not raw or len(raw) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Reference audio must be between 1 byte and 15 MB")
+
+    os.makedirs(VOICE_CLONES_DIR, exist_ok=True)
+    profile_id = f"vc_{uuid.uuid4().hex[:12]}"
+    orig_ext = os.path.splitext(file.filename or "ref.wav")[1].lower()
+    if not re.match(r"^\.[a-z0-9]{1,8}$", orig_ext):
+        orig_ext = ".wav"
+
+    final_fname = f"{profile_id}.wav"
+    final_path = os.path.join(VOICE_CLONES_DIR, final_fname)
+    ffmpeg_bin = shutil.which("ffmpeg")
+    converted = False
+    if ffmpeg_bin:
+        import subprocess
+        tmp_in = os.path.join(VOICE_CLONES_DIR, f"{profile_id}_tmp{orig_ext}")
+        try:
+            with open(tmp_in, "wb") as f:
+                f.write(raw)
+            proc = subprocess.run(
+                [ffmpeg_bin, "-y", "-i", tmp_in, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", final_path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+            converted = proc.returncode == 0 and os.path.isfile(final_path) and os.path.getsize(final_path) > 44
+        except Exception:
+            converted = False
+        finally:
+            if os.path.exists(tmp_in):
+                try:
+                    os.remove(tmp_in)
+                except Exception:
+                    pass
+
+    if not converted:
+        final_fname = f"{profile_id}{orig_ext}"
+        final_path = os.path.join(VOICE_CLONES_DIR, final_fname)
+        with open(final_path, "wb") as f:
+            f.write(raw)
+
+    item = {
+        "id": profile_id,
+        "name": clean_name,
+        "prompt_text": (prompt_text or "").strip()[:500],
+        "filename": final_fname,
+        "audio_url": f"/api/tts/clone-profiles/{profile_id}/audio",
+        "size_bytes": os.path.getsize(final_path),
+        "created_at": _now_str(),
+    }
+    with _VOICE_CLONES_LOCK:
+        profiles = _load_clone_profiles_unlocked()
+        profiles.insert(0, item)
+        _save_clone_profiles_unlocked(profiles)
+    return {"ok": True, "profile": item}
+
+
+@app.get("/api/tts/clone-profiles/{profile_id}/audio")
+async def api_get_clone_profile_audio(profile_id: str):
+    if not re.match(r"^vc_[a-f0-9]{12}$", profile_id or ""):
+        raise HTTPException(status_code=400, detail="Invalid profile ID")
+    with _VOICE_CLONES_LOCK:
+        profiles = _load_clone_profiles_unlocked()
+    found = next((p for p in profiles if p.get("id") == profile_id), None)
+    if not found:
+        raise HTTPException(status_code=404, detail="Clone profile not found")
+    fpath = os.path.join(VOICE_CLONES_DIR, os.path.basename(str(found.get("filename") or "")))
+    if not os.path.isfile(fpath):
+        raise HTTPException(status_code=404, detail="Clone audio file missing")
+    ext = os.path.splitext(fpath)[1].lower()
+    mtype = "audio/wav" if ext == ".wav" else ("audio/mpeg" if ext == ".mp3" else ("audio/webm" if ext == ".webm" else "application/octet-stream"))
+    return FileResponse(fpath, media_type=mtype, headers={"Cache-Control": "no-cache"})
+
+
+@app.delete("/api/tts/clone-profiles/{profile_id}")
+async def api_delete_clone_profile(profile_id: str):
+    if not re.match(r"^vc_[a-f0-9]{12}$", profile_id or ""):
+        raise HTTPException(status_code=400, detail="Invalid profile ID")
+    with _VOICE_CLONES_LOCK:
+        profiles = _load_clone_profiles_unlocked()
+        kept = []
+        removed = None
+        for p in profiles:
+            if p.get("id") == profile_id:
+                removed = p
+            else:
+                kept.append(p)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Clone profile not found")
+        _save_clone_profiles_unlocked(kept)
+    fpath = os.path.join(VOICE_CLONES_DIR, os.path.basename(str(removed.get("filename") or "")))
+    if os.path.isfile(fpath):
+        try:
+            os.remove(fpath)
+        except Exception:
+            pass
+    return {"ok": True, "deleted_id": profile_id}
+
+
+@app.post("/api/tts/voxcpm")
+async def api_generate_voxcpm_tts(
+    text: str = Form(...),
+    model: str = Form("ravuthz/VoxCPM2-khmer"),
+    preset: str = Form(""),
+    style: str = Form(""),
+    cfg_value: float = Form(2.0),
+    inference_timesteps: int = Form(8),
+    normalize_khmer: bool = Form(True),
+    profile_id: str = Form(""),
+    prompt_text: str = Form(""),
+    reference_file: Optional[UploadFile] = File(None),
+):
+    txt = (text or "").strip()
+    if not txt:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    if len(txt) > 5000:
+        txt = txt[:5000]
+    if normalize_khmer and re.search(r"[\u1780-\u17FF]", txt):
+        txt = _normalize_khmer_tts_text(txt, force=False)
+
+    eff_prompt_text = (prompt_text or "").strip()
+    files_payload: List[tuple] = []
+
+    if reference_file is not None:
+        raw_ref = await reference_file.read()
+        if raw_ref:
+            if len(raw_ref) > 15 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail="Reference audio too large (max 15 MB)")
+            files_payload.append((
+                "reference_wav",
+                reference_file.filename or "reference.wav",
+                reference_file.content_type or "audio/wav",
+                raw_ref,
+            ))
+    elif profile_id and re.match(r"^vc_[a-f0-9]{12}$", profile_id.strip()):
+        pid = profile_id.strip()
+        with _VOICE_CLONES_LOCK:
+            profiles = _load_clone_profiles_unlocked()
+        found = next((p for p in profiles if p.get("id") == pid), None)
+        if not found:
+            raise HTTPException(status_code=404, detail="Selected clone profile not found")
+        fpath = os.path.join(VOICE_CLONES_DIR, os.path.basename(str(found.get("filename") or "")))
+        if not os.path.isfile(fpath):
+            raise HTTPException(status_code=404, detail="Clone profile audio missing")
+        with open(fpath, "rb") as f:
+            raw_ref = f.read()
+        files_payload.append(("reference_wav", os.path.basename(fpath), "audio/wav", raw_ref))
+        if not eff_prompt_text:
+            eff_prompt_text = str(found.get("prompt_text") or "").strip()
+
+    fields_payload = [
+        ("text", txt),
+        ("model", (model or _DEFAULT_VOXCPM_MODELS[0]).strip()),
+        ("preset", (preset or "").strip()),
+        ("style", (style or "").strip()),
+        ("cfg_value", str(max(0.5, min(5.0, float(cfg_value or 2.0))))),
+        ("inference_timesteps", str(max(2, min(30, int(inference_timesteps or 8))))),
+        ("prompt_text", eff_prompt_text),
+    ]
+    body, ctype = _build_multipart_body(fields_payload, files_payload)
+    worker_url = _get_voxcpm_api_url()
+    try:
+        wav_bytes, hdrs = await asyncio.to_thread(_http_post_voxcpm_synth, worker_url, body, ctype)
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", errors="replace")[:400]
+        except Exception:
+            detail = str(e)
+        raise HTTPException(status_code=502, detail=f"VoxCPM2 worker error: {detail}")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"VoxCPM2 Worker មិនទាន់បើកទេ ({worker_url})។ សូមចុចបើក START_VOXCPM_WORKER.bat ជាមុនសិន។ ({exc})",
+        )
+
+    out_headers = {"Cache-Control": "no-store"}
+    for h_in, h_out in (
+        ("x-srt-base64", "X-Srt-Base64"),
+        ("x-audio-duration", "X-Audio-Duration"),
+        ("x-sample-rate", "X-Sample-Rate"),
+        ("x-model-id", "X-Model-Id"),
+    ):
+        if h_in in hdrs:
+            out_headers[h_out] = hdrs[h_in]
+    return Response(content=wav_bytes, media_type="audio/wav", headers=out_headers)
+
+
+@app.post("/api/tts/srt")
+async def api_generate_tts_srt(req: TTSSrtReq):
+    raw_txt = (req.text or "").strip()
+    if not raw_txt:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    if len(raw_txt) > 5000:
+        raw_txt = raw_txt[:5000]
+
+    display_chunks = _split_khmer_tts_sentences(raw_txt, max_chars=160)
+    if not display_chunks:
+        raise HTTPException(status_code=400, detail="No text chunks found")
+
+    try:
+        import edge_tts  # type: ignore
+    except Exception:
+        edge_tts = None
+
+    has_khmer = bool(re.search(r"[\u1780-\u17FF]", raw_txt))
+    voice = (req.voice or "km-KH-SreymomNeural").strip()
+    if not re.match(r"^[a-zA-Z0-9_-]{3,80}$", voice):
+        voice = "km-KH-SreymomNeural"
+    if has_khmer and not voice.startswith("km-KH-"):
+        male_hints = ("male", "guy", "andrew", "ryan", "piseth", "niwat")
+        voice = "km-KH-PisethNeural" if any(m in voice.lower() for m in male_hints) else "km-KH-SreymomNeural"
+
+    rate_val = max(0.5, min(2.0, float(req.rate or 1.0)))
+    rate_str = f"{int(round((rate_val - 1.0) * 100)):+d}%"
+    pitch_val = max(0.5, min(2.0, float(req.pitch or 1.0)))
+    pitch_hz = max(-50, min(50, int(round((pitch_val - 1.0) * 40))))
+    pitch_str = f"{pitch_hz:+d}Hz"
+
+    entries: List[tuple] = []
+    cursor = 0.0
+    gap = 0.18
+    for idx, disp in enumerate(display_chunks):
+        spoken = _normalize_khmer_tts_text(disp, force=False) if (req.normalize_khmer and has_khmer) else disp
+        dur = 0.0
+        if edge_tts is not None:
+            try:
+                b = io.BytesIO()
+                max_end_sec = 0.0
+                comm = edge_tts.Communicate(spoken, voice, rate=rate_str, pitch=pitch_str)
+                async for ev in comm.stream():
+                    etype = ev.get("type")
+                    if etype == "audio" and ev.get("data"):
+                        b.write(ev["data"])
+                    elif etype in ("WordBoundary", "SentenceBoundary"):
+                        off = float(ev.get("offset") or 0.0) / 10_000_000.0
+                        d_s = float(ev.get("duration") or 0.0) / 10_000_000.0
+                        if off + d_s > max_end_sec:
+                            max_end_sec = off + d_s
+                dur = max_end_sec if max_end_sec > 0.2 else _measure_mp3_duration_sec(b.getvalue(), spoken)
+            except Exception:
+                dur = max(1.2, len(spoken) * 0.09)
+        else:
+            dur = max(1.2, len(spoken) * 0.09)
+
+        dur = max(0.5, dur)
+        entries.append((cursor, cursor + dur, disp))
+        cursor += dur + (gap if idx < len(display_chunks) - 1 else 0.0)
+
+    return {"ok": True, "srt": _build_srt_content(entries), "chunks": len(display_chunks)}
 
 
 @app.get("/api/voices")
@@ -10971,6 +13242,10 @@ async def api_generate_tts(req: TTSRequest):
     if len(txt) > 5000:
         txt = txt[:5000]
 
+    has_khmer = bool(re.search(r"[\u1780-\u17FF]", txt))
+    if req.normalize_khmer and has_khmer:
+        txt = _normalize_khmer_tts_text(txt, force=False)
+
     try:
         import edge_tts  # type: ignore
     except Exception:
@@ -10979,6 +13254,9 @@ async def api_generate_tts(req: TTSRequest):
     voice = (req.voice or "km-KH-SreymomNeural").strip()
     if not re.match(r"^[a-zA-Z0-9_-]{3,80}$", voice):
         voice = "km-KH-SreymomNeural"
+    if has_khmer and not voice.startswith("km-KH-"):
+        male_hints = ("male", "guy", "andrew", "ryan", "christopher", "eric", "davis", "tony", "brandon", "jacob", "davis", "piseth", "yunxi", "yunjian", "injoon", "niwat")
+        voice = "km-KH-PisethNeural" if any(m in voice.lower() for m in male_hints) else "km-KH-SreymomNeural"
 
     rate_val = max(0.5, min(2.0, float(req.rate or 1.0)))
     rate_pct = int(round((rate_val - 1.0) * 100))
@@ -10989,16 +13267,34 @@ async def api_generate_tts(req: TTSRequest):
     pitch_hz = max(-50, min(50, pitch_hz))
     pitch_str = f"{pitch_hz:+d}Hz"
 
-    buf = io.BytesIO()
-    try:
-        comm = edge_tts.Communicate(txt, voice, rate=rate_str, pitch=pitch_str)
+    async def _synth_once(v_name: str) -> bytes:
+        b = io.BytesIO()
+        comm = edge_tts.Communicate(txt, v_name, rate=rate_str, pitch=pitch_str)
         async for chunk in comm.stream():
             if chunk.get("type") == "audio" and chunk.get("data"):
-                buf.write(chunk["data"])
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Neural TTS failed: {e}")
+                b.write(chunk["data"])
+        return b.getvalue()
 
-    audio_bytes = buf.getvalue()
+    audio_bytes = b""
+    try:
+        audio_bytes = await _synth_once(voice)
+    except Exception as e:
+        fb_voice = "km-KH-SreymomNeural" if has_khmer else "en-US-AriaNeural"
+        if fb_voice != voice:
+            try:
+                audio_bytes = await _synth_once(fb_voice)
+            except Exception as e2:
+                raise HTTPException(status_code=502, detail=f"Neural TTS failed: {e2}")
+        else:
+            raise HTTPException(status_code=502, detail=f"Neural TTS failed: {e}")
+
+    if not audio_bytes:
+        fb_voice = "km-KH-SreymomNeural" if has_khmer else "en-US-AriaNeural"
+        if fb_voice != voice:
+            try:
+                audio_bytes = await _synth_once(fb_voice)
+            except Exception:
+                audio_bytes = b""
     if not audio_bytes:
         raise HTTPException(status_code=502, detail="Empty audio returned from Edge TTS")
     return Response(content=audio_bytes, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
