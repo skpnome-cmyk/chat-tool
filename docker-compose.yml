@@ -5,6 +5,10 @@ services:
     restart: unless-stopped
     ports:
       - "8765:8765"
+    environment:
+      - VOXCPM_API_URL=${VOXCPM_API_URL:-http://host.docker.internal:8790}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./chat_server.py:/app/chat_server.py
       - ./supabase_sync.py:/app/supabase_sync.py
@@ -15,5 +19,6 @@ services:
       - ./Ring:/app/Ring
       - "./Story Song:/app/Story Song"
       - "./Backgound Chat:/app/Backgound Chat"
+      - "./Video Effects:/app/Video Effects"
       - ./icon:/app/icon
       - ./vapid_keys.json:/app/vapid_keys.json
